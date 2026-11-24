@@ -94,6 +94,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var showSubtitle by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showRetranscribe by remember { mutableStateOf(false) }
+    var showSpeakerCount by remember { mutableStateOf(false) }
 
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
@@ -267,7 +268,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                                 enabled = !speakersBusy,
                                 onClick = {
                                     menuOpen = false
-                                    viewModel.identifySpeakers()
+                                    showSpeakerCount = true
                                 },
                             )
                         }
@@ -377,7 +378,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                             viewModel.renameSpeaker(index, name)
                             offerRegenerate(speakerRenamed)
                         },
-                        onIdentifySpeakers = viewModel::identifySpeakers,
+                        onIdentifySpeakers = { viewModel.identifySpeakers() },
                         onCancelSpeakers = viewModel::cancelTranscription,
                         onDismissSpeakersError = viewModel::dismissSpeakersError,
                         speakerProgress = viewModel.speakerProgress,
@@ -454,6 +455,16 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             onConfirm = {
                 showRetranscribe = false
                 viewModel.retranscribe()
+            },
+        )
+    }
+    if (showSpeakerCount) {
+        SpeakerCountDialog(
+            initial = recording?.numSpeakers ?: 0,
+            onDismiss = { showSpeakerCount = false },
+            onConfirm = { count ->
+                showSpeakerCount = false
+                viewModel.identifySpeakers(count)
             },
         )
     }

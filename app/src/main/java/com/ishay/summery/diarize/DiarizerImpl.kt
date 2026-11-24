@@ -84,7 +84,7 @@ class DiarizerImpl @Inject constructor(
             audioPath = audio.absolutePath,
             segmentationModel = segmentationPath,
             embeddingModel = embeddingPath,
-            numClusters = if (d.numSpeakers > 0) d.numSpeakers else -1,
+            numClusters = if (recording.numSpeakers > 0) recording.numSpeakers else -1,
             threshold = d.clusterThreshold,
             minDurationOnSec = d.minDurationOnSec,
             minDurationOffSec = d.minDurationOffSec,

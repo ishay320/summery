@@ -24,6 +24,8 @@ interface RecordingRepository {
     suspend fun setTranscriptStatus(id: Long, status: StageStatus, progress: Float = 0f, error: String? = null)
     suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String? = null)
     suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String? = null)
+    /** 0 = detect automatically, >0 = exactly this many speakers. */
+    suspend fun setNumSpeakers(id: Long, numSpeakers: Int)
     suspend fun rename(id: Long, title: String)
     /** Blank/null clears it. Reindexes search. */
     suspend fun setSubtitle(id: Long, subtitle: String?)

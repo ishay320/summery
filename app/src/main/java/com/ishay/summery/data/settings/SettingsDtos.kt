@@ -44,7 +44,6 @@ data class DiarizationDto(
     val autoRun: Boolean = true,
     val segmentationModelId: String? = DiarizationSettings().segmentationModelId,
     val embeddingModelId: String? = DiarizationSettings().embeddingModelId,
-    val numSpeakers: Int = 0,
     val clusterThreshold: Float = DiarizationSettings().clusterThreshold,
     val minDurationOnSec: Float = DiarizationSettings().minDurationOnSec,
     val minDurationOffSec: Float = DiarizationSettings().minDurationOffSec,
@@ -53,7 +52,7 @@ data class DiarizationDto(
 )
 
 fun DiarizationSettings.toDto() = DiarizationDto(
-    enabled, autoRun, segmentationModelId, embeddingModelId, numSpeakers,
+    enabled, autoRun, segmentationModelId, embeddingModelId,
     clusterThreshold, minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
 )
 
@@ -65,7 +64,7 @@ private fun String?.orDefaultEmbedding() = if (this == "dia-emb-wespeaker-resnet
 private fun Float.orDefaultThreshold() = if (this > 0.45f) DiarizationSettings().clusterThreshold else this
 
 fun DiarizationDto.toDomain() = DiarizationSettings(
-    enabled, autoRun, segmentationModelId.orDefaultSegmentation(), embeddingModelId.orDefaultEmbedding(), numSpeakers,
+    enabled, autoRun, segmentationModelId.orDefaultSegmentation(), embeddingModelId.orDefaultEmbedding(),
     clusterThreshold.orDefaultThreshold(), minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
 )
 

@@ -302,8 +302,10 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun identifySpeakers() {
+    /** [numSpeakers] is saved on the recording first; null keeps the stored count (used by retry). */
+    fun identifySpeakers(numSpeakers: Int? = null) {
         withId { id ->
+            numSpeakers?.let { recordings.setNumSpeakers(id, it) }
             recordings.setSpeakersStatus(id, StageStatus.QUEUED)
             try {
                 pipeline.identifySpeakers(id)

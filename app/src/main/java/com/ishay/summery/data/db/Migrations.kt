@@ -23,3 +23,10 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `recordings` ADD COLUMN `subtitle` TEXT")
     }
 }
+
+/** v3 -> v4: per-recording speaker count (moved out of the global diarization settings). */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `recordings` ADD COLUMN `numSpeakers` INTEGER NOT NULL DEFAULT 0")
+    }
+}

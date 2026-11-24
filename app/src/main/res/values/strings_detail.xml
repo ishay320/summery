@@ -92,6 +92,7 @@
     <string name="detail_speaker_rename_label">Name</string>
     <string name="detail_speaker_rename_hint">Leave blank to reset to the default name</string>
     <string name="detail_menu_identify_speakers">Identify speakers</string>
+    <string name="detail_speakers_identify_confirm">Identify</string>
     <string name="detail_menu_remove_speakers">Remove speakers</string>
     <string name="detail_speakers_identifying">Identifying speakers…</string>
     <string name="detail_speakers_failed">Speaker identification failed</string>

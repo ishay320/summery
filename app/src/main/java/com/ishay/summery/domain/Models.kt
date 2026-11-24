@@ -25,6 +25,8 @@ data class Recording(
     val summaryStatus: StageStatus = StageStatus.NONE,
     /** Speaker identification (diarization) stage. */
     val speakersStatus: StageStatus = StageStatus.NONE,
+    /** Speakers to find for this recording: 0 = detect automatically, >0 = exactly this many. */
+    val numSpeakers: Int = 0,
     /** Preset used / to use for the summary. Null = settings.defaultPresetId. */
     val presetId: String? = null,
     /** Last failure message (either stage), null when healthy. */
@@ -167,8 +169,6 @@ data class DiarizationSettings(
     /** Only the ivrit.ai pyannote 3.1 pipeline models are offered: pyannote segmentation 3.0 + wespeaker ResNet34-LM. */
     val segmentationModelId: String? = "dia-seg-pyannote3",
     val embeddingModelId: String? = "dia-emb-wespeaker-resnet34-lm",
-    /** 0 = detect automatically using [clusterThreshold]; >0 = exactly this many speakers. */
-    val numSpeakers: Int = 0,
     /** Clustering distance threshold (auto mode). Higher = fewer speakers (more merging). */
     val clusterThreshold: Float = 0.3f,
     /** Ignore speech turns shorter than this (seconds). */

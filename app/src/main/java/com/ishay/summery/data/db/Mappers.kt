@@ -18,6 +18,7 @@ fun RecordingEntity.toDomain() = Recording(
     transcriptProgress = transcriptProgress,
     summaryStatus = summaryStatus,
     speakersStatus = speakersStatus,
+    numSpeakers = numSpeakers,
     presetId = presetId,
     error = error,
 )
@@ -34,6 +35,7 @@ fun Recording.toEntity() = RecordingEntity(
     transcriptProgress = transcriptProgress,
     summaryStatus = summaryStatus,
     speakersStatus = speakersStatus,
+    numSpeakers = numSpeakers,
     presetId = presetId,
     error = error,
 )

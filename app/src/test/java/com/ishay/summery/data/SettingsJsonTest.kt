@@ -19,7 +19,6 @@ class SettingsJsonTest {
             autoRun = false,
             segmentationModelId = "dia-seg-pyannote3",
             embeddingModelId = "dia-emb-wespeaker-resnet34-lm",
-            numSpeakers = 3,
             clusterThreshold = 0.35f,
             minDurationOnSec = 0.3f,
             minDurationOffSec = 0.9f,

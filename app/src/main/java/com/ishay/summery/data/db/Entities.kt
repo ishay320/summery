@@ -24,6 +24,7 @@ data class RecordingEntity(
     val transcriptProgress: Float,
     val summaryStatus: StageStatus,
     @ColumnInfo(defaultValue = "'NONE'") val speakersStatus: StageStatus,
+    @ColumnInfo(defaultValue = "0") val numSpeakers: Int,
     val presetId: String?,
     val error: String?,
 )

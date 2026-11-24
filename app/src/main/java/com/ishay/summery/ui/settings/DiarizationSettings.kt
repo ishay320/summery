@@ -1,18 +1,14 @@
 package com.ishay.summery.ui.settings
 
 import android.content.Context
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -56,8 +51,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val SLIDER_DEBOUNCE_MS = 300L
-private val SPEAKER_CHOICES = listOf(2, 3, 4, 5, 6)
-private const val MAX_SPEAKERS = 20
 
 data class DiarizationModelsUi(
     val segmentation: List<ModelRow>,
@@ -174,17 +167,12 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
             SectionHeader(stringResource(R.string.set_dia_embedding))
             ModelGroup(ui.embedding, ui, modelsVm, ModelKind.SPEAKER_EMBEDDING) { deleteTarget = it }
 
-            SectionHeader(stringResource(R.string.set_dia_speakers))
-            SpeakerCountChooser(dia.numSpeakers) { value -> updateDia { it.copy(numSpeakers = value) } }
-
-            val auto = dia.numSpeakers == 0
             SectionHeader(stringResource(R.string.set_dia_sensitivity))
             DebouncedSlider(
                 value = dia.clusterThreshold,
                 onCommit = { value -> updateDia { it.copy(clusterThreshold = value) } },
                 range = 0.1f..0.6f,
                 steps = 11,
-                enabled = auto,
                 valueText = { String.format("%.2f", it) },
             )
             HelperText(stringResource(R.string.set_dia_sensitivity_help))
@@ -296,44 +284,6 @@ private fun ModelGroup(
             HorizontalDivider()
         }
     }
-}
-
-@Composable
-private fun SpeakerCountChooser(numSpeakers: Int, onChange: (Int) -> Unit) {
-    var customMode by remember { mutableStateOf(numSpeakers == 1 || numSpeakers > SPEAKER_CHOICES.last()) }
-    val custom = customMode || numSpeakers == 1 || numSpeakers > SPEAKER_CHOICES.last()
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-    ) {
-        FilterChip(
-            selected = !custom && numSpeakers == 0,
-            onClick = { customMode = false; onChange(0) },
-            label = { Text(stringResource(R.string.set_dia_speakers_auto)) },
-        )
-        SPEAKER_CHOICES.forEach { n ->
-            FilterChip(
-                selected = !custom && numSpeakers == n,
-                onClick = { customMode = false; onChange(n) },
-                label = { Text(n.toString()) },
-            )
-        }
-        FilterChip(
-            selected = custom,
-            onClick = { customMode = true },
-            label = { Text(stringResource(R.string.set_dia_speakers_custom)) },
-        )
-    }
-    if (custom) {
-        DebouncedTextField(
-            value = if (numSpeakers > 0) numSpeakers.toString() else "",
-            onCommit = { text -> text.trim().toIntOrNull()?.let { onChange(it.coerceIn(1, MAX_SPEAKERS)) } },
-            label = stringResource(R.string.set_dia_speakers_custom_field),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = FieldModifier,
-        )
-    }
-    HelperText(stringResource(R.string.set_dia_speakers_help))
 }
 
 /** Slider with local state that commits [SLIDER_DEBOUNCE_MS] after the last move; external changes replace it. */

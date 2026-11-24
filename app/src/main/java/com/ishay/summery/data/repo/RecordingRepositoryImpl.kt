@@ -53,6 +53,7 @@ class RecordingRepositoryImpl @Inject constructor(
 
     override suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String?) =
         dao.setSpeakersStatus(id, status, error)
+    override suspend fun setNumSpeakers(id: Long, numSpeakers: Int) = dao.setNumSpeakers(id, numSpeakers)
 
     override suspend fun setSubtitle(id: Long, subtitle: String?) = db.withTransaction {
         dao.setSubtitle(id, subtitle?.trim()?.takeIf { it.isNotEmpty() })

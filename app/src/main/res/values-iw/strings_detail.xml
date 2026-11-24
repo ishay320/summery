@@ -92,6 +92,7 @@
     <string name="detail_speaker_rename_label">שם</string>
     <string name="detail_speaker_rename_hint">השאירו ריק כדי לחזור לשם ברירת המחדל</string>
     <string name="detail_menu_identify_speakers">זיהוי דוברים</string>
+    <string name="detail_speakers_identify_confirm">זיהוי</string>
     <string name="detail_menu_remove_speakers">הסרת הדוברים</string>
     <string name="detail_speakers_identifying">מזהה דוברים…</string>
     <string name="detail_speakers_failed">זיהוי הדוברים נכשל</string>

@@ -35,6 +35,8 @@ interface RecordingDao {
 
     @Query("UPDATE recordings SET speakersStatus = :status, error = :error WHERE id = :id")
     suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String?)
+    @Query("UPDATE recordings SET numSpeakers = :numSpeakers WHERE id = :id")
+    suspend fun setNumSpeakers(id: Long, numSpeakers: Int)
 
     @Query("UPDATE recordings SET title = :title WHERE id = :id")
     suspend fun rename(id: Long, title: String)
