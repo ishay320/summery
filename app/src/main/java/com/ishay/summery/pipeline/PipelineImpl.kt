@@ -8,6 +8,9 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import android.content.Context
+import com.ishay.summery.R
+import com.ishay.summery.diarize.DiarizeWorker
 import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.Pipeline
 import com.ishay.summery.domain.RecordingRepository
@@ -21,6 +24,7 @@ import com.ishay.summery.transcribe.TranscribeWorker
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +36,7 @@ import kotlinx.coroutines.launch
  */
 @Singleton
 class PipelineImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val workManager: WorkManager,
     private val settingsRepository: SettingsRepository,
     private val recordings: RecordingRepository,
@@ -53,7 +58,10 @@ class PipelineImpl @Inject constructor(
         scope.launch {
             val s = settingsRepository.current()
             workManager.cancelUniqueWork(summarizeName(recordingId))
+            workManager.cancelUniqueWork(speakersName(recordingId))
             transcripts.clear(recordingId)
+            transcripts.clearSpeakers(recordingId)
+            recordings.setSpeakersStatus(recordingId, StageStatus.NONE)
             summaries.clear(recordingId)
             enqueueFullChain(recordingId, s, ExistingWorkPolicy.REPLACE)
         }
@@ -81,6 +89,7 @@ class PipelineImpl @Inject constructor(
     override fun cancel(recordingId: Long) {
         workManager.cancelUniqueWork(chainName(recordingId))
         workManager.cancelUniqueWork(summarizeName(recordingId))
+        workManager.cancelUniqueWork(speakersName(recordingId))
         scope.launch {
             val r = recordings.get(recordingId) ?: return@launch
             if (r.transcriptStatus == StageStatus.QUEUED || r.transcriptStatus == StageStatus.RUNNING) {
@@ -89,18 +98,47 @@ class PipelineImpl @Inject constructor(
             if (r.summaryStatus == StageStatus.QUEUED || r.summaryStatus == StageStatus.RUNNING) {
                 recordings.setSummaryStatus(recordingId, StageStatus.NONE)
             }
+            if (r.speakersStatus == StageStatus.QUEUED || r.speakersStatus == StageStatus.RUNNING) {
+                recordings.setSpeakersStatus(recordingId, StageStatus.NONE)
+            }
         }
     }
 
+    override fun identifySpeakers(recordingId: Long) {
+        scope.launch {
+            val s = settingsRepository.current()
+            if (!diarizationConfigured(s)) {
+                recordings.setSpeakersStatus(
+                    recordingId,
+                    StageStatus.FAILED,
+                    context.getString(R.string.pipe_speakers_not_configured),
+                )
+                return@launch
+            }
+            recordings.setSpeakersStatus(recordingId, StageStatus.QUEUED)
+            workManager.enqueueUniqueWork(
+                speakersName(recordingId),
+                ExistingWorkPolicy.REPLACE,
+                request<DiarizeWorker>(idData(recordingId), heavyConstraints(s)),
+            )
+        }
+    }
+
+    private fun diarizationConfigured(s: AppSettings): Boolean =
+        s.diarization.enabled && s.diarization.segmentationModelId != null && s.diarization.embeddingModelId != null
+
+    private fun heavyConstraints(s: AppSettings): Constraints =
+        Constraints.Builder().setRequiresCharging(s.transcribeOnlyWhileCharging).build()
+
     private suspend fun enqueueFullChain(recordingId: Long, s: AppSettings, policy: ExistingWorkPolicy) {
         recordings.setTranscriptStatus(recordingId, StageStatus.QUEUED)
+        val diarize = s.diarization.autoRun && diarizationConfigured(s)
+        if (diarize) recordings.setSpeakersStatus(recordingId, StageStatus.QUEUED)
         if (s.autoSummarize) recordings.setSummaryStatus(recordingId, StageStatus.QUEUED)
         val data = idData(recordingId)
-        val transcribeRequest = request<TranscribeWorker>(
-            data,
-            Constraints.Builder().setRequiresCharging(s.transcribeOnlyWhileCharging).build(),
-        )
-        var chain = workManager.beginUniqueWork(chainName(recordingId), policy, transcribeRequest)
+        val heavy = heavyConstraints(s)
+        var chain = workManager.beginUniqueWork(chainName(recordingId), policy, request<TranscribeWorker>(data, heavy))
+        if (diarize) chain = chain.then(request<DiarizeWorker>(data, heavy))
         if (s.autoSummarize) chain = chain.then(request<SummarizeWorker>(data))
         if (s.notifyOnDone) chain = chain.then(request<NotifyWorker>(data))
         chain.enqueue()
@@ -120,4 +158,5 @@ class PipelineImpl @Inject constructor(
 
     private fun chainName(id: Long) = "pipeline-$id"
     private fun summarizeName(id: Long) = "summarize-$id"
+    private fun speakersName(id: Long) = "speakers-$id"
 }

@@ -31,6 +31,7 @@ class ExporterImpl @Inject constructor(
         val recording = recordings.get(recordingId) ?: throw IllegalArgumentException("Recording $recordingId not found")
         val summary = summaries.get(recordingId)
         val transcript = if (includeTranscript) transcripts.get(recordingId) else null
+        val names = if (transcript?.segments?.any { it.speaker != null } == true) transcripts.getSpeakerNames(recordingId) else emptyMap()
         val presetName = summary?.let { presets.get(it.presetId)?.name ?: it.presetId }
         val dateText = JavaDateFormat
             .getDateTimeInstance(JavaDateFormat.LONG, JavaDateFormat.SHORT)
@@ -41,7 +42,13 @@ class ExporterImpl @Inject constructor(
             durationMs = recording.durationMs,
             presetName = presetName,
             summaryMarkdown = summary?.markdown,
-            segments = transcript?.segments?.map { MarkdownSegment(it.startMs, it.text) },
+            segments = transcript?.segments?.map { seg ->
+                MarkdownSegment(
+                    seg.startMs,
+                    seg.text,
+                    seg.speaker?.let { names[it]?.takeIf(String::isNotBlank) ?: context.getString(R.string.pipe_speaker_default, it + 1) },
+                )
+            },
             labels = MarkdownLabels(
                 summary = context.getString(R.string.pipe_export_summary),
                 transcript = context.getString(R.string.pipe_export_transcript),

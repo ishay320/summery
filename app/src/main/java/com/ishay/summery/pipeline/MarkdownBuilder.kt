@@ -7,7 +7,7 @@ data class MarkdownLabels(
     val preset: String = "Preset",
 )
 
-data class MarkdownSegment(val startMs: Long, val text: String)
+data class MarkdownSegment(val startMs: Long, val text: String, val speaker: String? = null)
 
 /** Pure markdown assembly, no Android dependencies. */
 object MarkdownBuilder {
@@ -34,7 +34,11 @@ object MarkdownBuilder {
         val lines = segments.orEmpty().filter { it.text.isNotBlank() }
         if (lines.isNotEmpty()) {
             append("\n## ").append(labels.transcript).append("\n\n")
-            lines.forEach { append("**[").append(formatTimestamp(it.startMs)).append("]** ").append(it.text.trim()).append("\n\n") }
+            lines.forEach {
+                append("**[").append(formatTimestamp(it.startMs))
+                if (it.speaker != null) append("] ").append(it.speaker).append(":** ") else append("]** ")
+                append(it.text.trim()).append("\n\n")
+            }
         }
     }.trimEnd() + "\n"
 

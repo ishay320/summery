@@ -162,4 +162,30 @@
     <string name="set_usage_fetch_done">עודכנו %1$d מחירים</string>
     <string name="set_usage_fetch_failed">לא ניתן להביא מחירים: %1$s</string>
     <string name="set_usage_fetch_note">המחירים הם מחירון השכבה בתשלום. אם אתם משתמשים במודל בשכבה החינמית אינכם מחויבים בפועל; המונה מציג כמה זה היה עולה בשכבה בתשלום.</string>
+
+    <!-- זיהוי דוברים -->
+    <string name="set_dia_title">זיהוי דוברים</string>
+    <string name="set_dia_enable">זיהוי דוברים</string>
+    <string name="set_dia_enable_desc">הפרדת דוברים באמצעות sherpa-onnx. רץ על הטלפון אחרי התמלול, מוסיף זמן עיבוד ודורש הורדה של שני מודלים קטנים. הפרדת דוברים בעברית לא נבדקה; נסו על ההקלטות שלכם.</string>
+    <string name="set_dia_auto_run">הפעלה אוטומטית אחרי התמלול</string>
+    <string name="set_dia_auto_run_desc">אחרת השתמשו ב\"זיהוי דוברים\" בתפריט ההקלטה.</string>
+    <string name="set_dia_models_missing">הורידו מודל פילוח אחד ומודל הטמעה אחד, והקישו \"שימוש\" על כל אחד.</string>
+    <string name="set_dia_segmentation">מודל פילוח</string>
+    <string name="set_dia_embedding">מודל הטמעה</string>
+    <string name="set_dia_no_models">אין מודלים זמינים.</string>
+    <string name="set_dia_speakers">מספר דוברים</string>
+    <string name="set_dia_speakers_auto">אוטומטי</string>
+    <string name="set_dia_speakers_custom">מותאם</string>
+    <string name="set_dia_speakers_custom_field">מספר מדויק של דוברים</string>
+    <string name="set_dia_speakers_help">אם ידוע לכם כמה אנשים דיברו, קביעת המספר בדרך כלל מדויקת יותר מאוטומטי.</string>
+    <string name="set_dia_sensitivity">רגישות</string>
+    <string name="set_dia_sensitivity_help">נמוך = יותר דוברים, גבוה = פחות. פועל רק במצב אוטומטי.</string>
+    <string name="set_dia_min_turn">אורך מינימלי של קטע דיבור</string>
+    <string name="set_dia_min_turn_help">דיבור קצר מזה מתעלמים ממנו.</string>
+    <string name="set_dia_merge">איחוד הפסקות קצרות מ-</string>
+    <string name="set_dia_merge_help">הפסקות קצרות בין קטעים של אותו דובר מאוחדות לקטע אחד.</string>
+    <string name="set_dia_threads">תהליכוני מעבד</string>
+    <string name="set_dia_labels">שמות דוברים בסיכומים ובצ\'אט</string>
+    <string name="set_dia_labels_desc">הוספת שם הדובר בתחילת כל שורת תמלול בעת שליחת הטקסט למסכם.</string>
+    <string name="set_dia_reset">איפוס לברירות מחדל</string>
 </resources>

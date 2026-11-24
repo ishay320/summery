@@ -21,6 +21,8 @@ data class Recording(
     /** 0f..1f while transcriptStatus == RUNNING. */
     val transcriptProgress: Float = 0f,
     val summaryStatus: StageStatus = StageStatus.NONE,
+    /** Speaker identification (diarization) stage. */
+    val speakersStatus: StageStatus = StageStatus.NONE,
     /** Preset used / to use for the summary. Null = settings.defaultPresetId. */
     val presetId: String? = null,
     /** Last failure message (either stage), null when healthy. */
@@ -31,6 +33,8 @@ data class Segment(
     val startMs: Long,
     val endMs: Long,
     val text: String,
+    /** 0-based speaker index from diarization, null = not identified. */
+    val speaker: Int? = null,
 )
 
 data class Transcript(
@@ -54,6 +58,9 @@ data class Summary(
 
 // ---------------------------------------------------------------- whisper models
 
+/** Which pipeline stage a downloadable model file belongs to. */
+enum class ModelKind { WHISPER, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING }
+
 data class ModelSpec(
     val id: String,
     val label: String,
@@ -63,6 +70,7 @@ data class ModelSpec(
     /** Lower-case hex SHA-256, null = skip verification (custom models). */
     val sha256: String?,
     val minRamMb: Int,
+    val kind: ModelKind = ModelKind.WHISPER,
 )
 
 data class InstalledModel(
@@ -137,6 +145,27 @@ data class PromptPreset(
 
 // ---------------------------------------------------------------- settings
 
+/** Speaker identification (diarization) with sherpa-onnx: pyannote segmentation + speaker embedding + clustering. */
+data class DiarizationSettings(
+    val enabled: Boolean = false,
+    /** Run automatically after transcription (when enabled and both models are installed). */
+    val autoRun: Boolean = true,
+    val segmentationModelId: String? = null,
+    val embeddingModelId: String? = null,
+    /** 0 = detect automatically using [clusterThreshold]; >0 = exactly this many speakers. */
+    val numSpeakers: Int = 0,
+    /** Clustering distance threshold (auto mode). Higher = fewer speakers (more merging). */
+    val clusterThreshold: Float = 0.5f,
+    /** Ignore speech turns shorter than this (seconds). */
+    val minDurationOnSec: Float = 0.2f,
+    /** Merge gaps between turns of the same speaker shorter than this (seconds). */
+    val minDurationOffSec: Float = 0.5f,
+    /** 0 = auto. */
+    val threads: Int = 0,
+    /** Prefix transcript lines with speaker names when summarizing / chatting. */
+    val labelsInSummary: Boolean = true,
+)
+
 data class AppSettings(
     // transcription
     val activeModelId: String? = null,
@@ -160,6 +189,7 @@ data class AppSettings(
     val transcribeOnlyWhileCharging: Boolean = false,
     /** Privacy: delete the audio file once transcript exists. */
     val deleteAudioAfterTranscribe: Boolean = false,
+    val diarization: DiarizationSettings = DiarizationSettings(),
 )
 
 sealed interface RecorderState {

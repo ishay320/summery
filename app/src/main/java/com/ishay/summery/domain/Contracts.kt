@@ -23,6 +23,7 @@ interface RecordingRepository {
     suspend fun update(recording: Recording)
     suspend fun setTranscriptStatus(id: Long, status: StageStatus, progress: Float = 0f, error: String? = null)
     suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String? = null)
+    suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String? = null)
     suspend fun rename(id: Long, title: String)
     /** Deletes row + transcript + summary + audio file. */
     suspend fun delete(id: Long)
@@ -39,6 +40,14 @@ interface TranscriptRepository {
     suspend fun clear(recordingId: Long)
     /** User edits to transcript text (fixing mis-hearings). */
     suspend fun updateSegmentText(recordingId: Long, startMs: Long, text: String)
+    /** Sets Segment.speaker for the given segments (key = segment startMs). Segments not in the map get null. */
+    suspend fun setSpeakers(recordingId: Long, speakerByStartMs: Map<Long, Int>)
+    suspend fun clearSpeakers(recordingId: Long)
+    /** User-chosen display names, key = speaker index. Missing key = default "Speaker N" (N = index + 1). */
+    fun observeSpeakerNames(recordingId: Long): Flow<Map<Int, String>>
+    suspend fun getSpeakerNames(recordingId: Long): Map<Int, String>
+    /** Blank name removes the custom name. */
+    suspend fun renameSpeaker(recordingId: Long, speaker: Int, name: String)
 }
 
 /** Impl: data slice. */
@@ -111,7 +120,9 @@ interface ModelManager {
     fun enqueueDownload(modelId: String)
     fun cancelDownload(modelId: String)
     suspend fun delete(modelId: String)
-    /** Path of settings.activeModelId if installed, else null. */
+    /** Absolute path of an installed model by id (any kind), else null. */
+    suspend fun pathOf(modelId: String): String?
+    /** Path of settings.activeModelId (the WHISPER model) if installed, else null. */
     suspend fun activeModelPath(): String?
     /** Registers a user-provided ggml file/url as a custom catalog entry (no sha256). */
     suspend fun addCustom(label: String, url: String, sizeBytes: Long): ModelSpec
@@ -126,6 +137,15 @@ interface ModelManager {
  */
 interface Transcriber {
     suspend fun transcribe(recordingId: Long)
+}
+
+/**
+ * Impl: diarize slice. Decodes audio, runs sherpa-onnx speaker diarization, assigns a speaker to each transcript segment
+ * (TranscriptRepository.setSpeakers) and updates Recording.speakersStatus. Requires a transcript and both diarization models
+ * (settings.diarization.segmentationModelId / embeddingModelId). Throws on failure.
+ */
+interface Diarizer {
+    suspend fun diarize(recordingId: Long)
 }
 
 /**
@@ -163,6 +183,8 @@ interface Pipeline {
     fun transcribe(recordingId: Long)
     fun summarize(recordingId: Long, presetId: String?)
     fun cancel(recordingId: Long)
+    /** Runs speaker identification only (needs a transcript). Honors settings; chains nothing else. */
+    fun identifySpeakers(recordingId: Long)
 }
 
 /** Impl: pipeline slice. Markdown export + system share. */

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dia_notif_title">מזהה דוברים: %1$s</string>
+    <string name="dia_notif_cancel">ביטול</string>
+    <string name="dia_error_recording_missing">ההקלטה כבר לא קיימת.</string>
+    <string name="dia_error_audio_missing">קובץ האודיו חסר.</string>
+    <string name="dia_error_no_transcript">יש לתמלל את ההקלטה לפני זיהוי דוברים.</string>
+    <string name="dia_error_no_models">לא נבחרו מודלים לזיהוי דוברים. בחרו והורידו אותם בהגדרות.</string>
+    <string name="dia_error_models_missing">מודל לזיהוי דוברים שנבחר אינו מותקן. הורידו אותו בהגדרות.</string>
+    <string name="dia_error_too_long">ההקלטה ארוכה מדי לזיהוי דוברים (מקסימום %1$d דקות).</string>
+    <string name="dia_error_decode">לא ניתן לפענח את קובץ האודיו.</string>
+    <string name="dia_error_memory">אין מספיק זיכרון לזיהוי דוברים בהקלטה זו.</string>
+    <string name="dia_error_engine">זיהוי הדוברים נכשל: %1$s</string>
+</resources>

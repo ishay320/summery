@@ -4,7 +4,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Rewrites the FTS row of one recording from its title, transcript segments and summary.
+ * Rewrites the FTS row of one recording from its title, transcript segments, speaker names and summary.
  * Call inside the caller's transaction after any change to those three.
  */
 @Singleton
@@ -23,7 +23,9 @@ class SearchIndexer @Inject constructor(
             RecordingFtsEntity(
                 rowId = recordingId,
                 title = title,
-                transcript = transcripts.segmentTexts(recordingId).joinToString(" "),
+                // Speaker names share the transcript column: a person's name finds the recording.
+                transcript = (transcripts.segmentTexts(recordingId) + transcripts.speakerNameTexts(recordingId))
+                    .joinToString(" "),
                 summary = summaries.markdownOf(recordingId).orEmpty(),
             ),
         )

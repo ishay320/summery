@@ -7,3 +7,4 @@
 -keepclasseswithmembers class com.ishay.summery.** { kotlinx.serialization.KSerializer serializer(...); }
 -keepclasseswithmembernames class * { native <methods>; }
 -keep class com.ishay.summery.whisper.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** { *; }

@@ -87,4 +87,13 @@
     <string name="detail_share_no_summary_hint">אין עדיין סיכום</string>
     <string name="detail_share_button">שיתוף</string>
     <string name="detail_share_copy">העתקה</string>
+    <string name="detail_speaker_default">דובר %1$d</string>
+    <string name="detail_speaker_rename_title">שינוי שם הדובר</string>
+    <string name="detail_speaker_rename_label">שם</string>
+    <string name="detail_speaker_rename_hint">השאירו ריק כדי לחזור לשם ברירת המחדל</string>
+    <string name="detail_menu_identify_speakers">זיהוי דוברים</string>
+    <string name="detail_menu_remove_speakers">הסרת הדוברים</string>
+    <string name="detail_speakers_identifying">מזהה דוברים…</string>
+    <string name="detail_speakers_failed">זיהוי הדוברים נכשל</string>
+    <string name="detail_speakers_dismiss">סגירה</string>
 </resources>

@@ -22,6 +22,7 @@ data class RecordingEntity(
     val transcriptStatus: StageStatus,
     val transcriptProgress: Float,
     val summaryStatus: StageStatus,
+    @ColumnInfo(defaultValue = "'NONE'") val speakersStatus: StageStatus,
     val presetId: String?,
     val error: String?,
 )
@@ -60,6 +61,25 @@ data class SegmentEntity(
     val startMs: Long,
     val endMs: Long,
     val text: String,
+    val speaker: Int?,
+)
+
+@Entity(
+    tableName = "speaker_names",
+    primaryKeys = ["recordingId", "speaker"],
+    foreignKeys = [
+        ForeignKey(
+            entity = RecordingEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class SpeakerNameEntity(
+    val recordingId: Long,
+    val speaker: Int,
+    val name: String,
 )
 
 @Entity(

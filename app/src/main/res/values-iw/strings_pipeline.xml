@@ -7,4 +7,6 @@
     <string name="pipe_export_transcript">תמלול</string>
     <string name="pipe_export_duration">משך</string>
     <string name="pipe_export_preset">תבנית</string>
+    <string name="pipe_speaker_default">דובר %1$d</string>
+    <string name="pipe_speakers_not_configured">זיהוי דוברים לא מוגדר. הפעילו אותו והתקינו את המודלים בהגדרות.</string>
 </resources>

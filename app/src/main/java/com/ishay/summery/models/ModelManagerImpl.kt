@@ -14,6 +14,7 @@ import com.ishay.summery.domain.InstalledModel
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.ModelSpec
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.ModelKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,9 +74,23 @@ class ModelManagerImpl @Inject constructor(
             store.refresh()
         }
         settings.update { s ->
-            if (s.activeModelId != modelId) s
-            else s.copy(activeModelId = store.installed.value.firstOrNull { it.id != modelId }?.id)
+            val others = store.installed.value.filter { it.id != modelId }
+            fun next(kind: ModelKind) = others.firstOrNull { store.find(it.id)?.kind == kind }?.id
+            var r = s
+            if (r.activeModelId == modelId) r = r.copy(activeModelId = next(ModelKind.WHISPER))
+            if (r.diarization.segmentationModelId == modelId) {
+                r = r.copy(diarization = r.diarization.copy(segmentationModelId = next(ModelKind.SPEAKER_SEGMENTATION)))
+            }
+            if (r.diarization.embeddingModelId == modelId) {
+                r = r.copy(diarization = r.diarization.copy(embeddingModelId = next(ModelKind.SPEAKER_EMBEDDING)))
+            }
+            r
         }
+    }
+
+    override suspend fun pathOf(modelId: String): String? = withContext(Dispatchers.IO) {
+        store.refresh()
+        store.installed.value.firstOrNull { it.id == modelId }?.path
     }
 
     override suspend fun activeModelPath(): String? {

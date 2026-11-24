@@ -3,6 +3,7 @@ package com.ishay.summery.data.repo
 import androidx.room.withTransaction
 import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.SearchIndexer
+import com.ishay.summery.data.db.SpeakerNameEntity
 import com.ishay.summery.data.db.TranscriptEntity
 import com.ishay.summery.data.db.toDomain
 import com.ishay.summery.data.db.toEntity
@@ -11,6 +12,7 @@ import com.ishay.summery.domain.Transcript
 import com.ishay.summery.domain.TranscriptRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,17 +44,52 @@ class TranscriptRepositoryImpl @Inject constructor(
         // Recording may have been deleted while transcription was running.
         if (!recordings.exists(recordingId)) return@withTransaction
         dao.upsertTranscript(TranscriptEntity(recordingId, modelId, language))
-        if (segments.isNotEmpty()) dao.upsertSegments(segments.map { it.toEntity(recordingId) })
+        // Update-then-insert (not REPLACE) so an existing speaker survives re-checkpointing.
+        for (s in segments) {
+            if (dao.updateSegment(recordingId, s.startMs, s.endMs, s.text, s.speaker) == 0) {
+                dao.insertSegment(s.toEntity(recordingId))
+            }
+        }
     }
 
     override suspend fun clear(recordingId: Long) = db.withTransaction {
         dao.deleteSegments(recordingId)
+        dao.deleteSpeakerNames(recordingId)
         dao.deleteTranscript(recordingId)
         indexer.reindex(recordingId)
     }
 
     override suspend fun updateSegmentText(recordingId: Long, startMs: Long, text: String) = db.withTransaction {
         dao.updateSegmentText(recordingId, startMs, text)
+        indexer.reindex(recordingId)
+    }
+
+    override suspend fun setSpeakers(recordingId: Long, speakerByStartMs: Map<Long, Int>) = db.withTransaction {
+        dao.clearSegmentSpeakers(recordingId)
+        for ((startMs, speaker) in speakerByStartMs) dao.setSegmentSpeaker(recordingId, startMs, speaker)
+    }
+
+    /** Also drops custom names: they are keyed by speaker index, which a new run reassigns. */
+    override suspend fun clearSpeakers(recordingId: Long) = db.withTransaction {
+        dao.clearSegmentSpeakers(recordingId)
+        dao.deleteSpeakerNames(recordingId)
+        indexer.reindex(recordingId)
+    }
+
+    override fun observeSpeakerNames(recordingId: Long): Flow<Map<Int, String>> =
+        dao.observeSpeakerNames(recordingId).map { rows -> rows.associate { it.speaker to it.name } }
+
+    override suspend fun getSpeakerNames(recordingId: Long): Map<Int, String> =
+        dao.getSpeakerNames(recordingId).associate { it.speaker to it.name }
+
+    override suspend fun renameSpeaker(recordingId: Long, speaker: Int, name: String) = db.withTransaction {
+        if (!recordings.exists(recordingId)) return@withTransaction
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) {
+            dao.deleteSpeakerName(recordingId, speaker)
+        } else {
+            dao.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, trimmed))
+        }
         indexer.reindex(recordingId)
     }
 }

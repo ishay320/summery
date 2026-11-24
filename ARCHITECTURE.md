@@ -92,3 +92,11 @@ Export: Markdown to share sheet (summary + optional transcript) and copy-to-clip
 ```
 Routes in `ui/app/AppNavHost.kt`: `library`, `detail/{id}`, `settings`. Notification tap -> deep link `summery://recording/{id}`.
 `ui/app` also handles the first-run flow: RECORD_AUDIO + POST_NOTIFICATIONS permission requests, battery-optimization exemption explainer.
+
+## Speaker identification (diarization), added later
+Optional stage after transcription using **sherpa-onnx** (separate native library; `whisper.cpp` stays the only ASR).
+Pipeline: Transcribe -> (Diarize if `settings.diarization.enabled && autoRun` and both models installed) -> Summarize -> Notify; also manual `Pipeline.identifySpeakers(id)`.
+Models (single ONNX files, downloaded by the existing Wi-Fi-only downloader, `ModelSpec.kind`): `SPEAKER_SEGMENTATION` (pyannote segmentation 3.0) and `SPEAKER_EMBEDDING` (e.g. CAM++ / ResNet34 / TitaNet small). `AppSettings.diarization` holds the user options (see `DiarizationSettings`).
+Data: `Segment.speaker: Int?`, speaker display names per recording (`TranscriptRepository.renameSpeaker`), `Recording.speakersStatus`.
+Slice ownership additions: `diarize/` (new slice: DiarizerImpl, DiarizeWorker, assignment algorithm; strings prefix `dia_`); data/models/pipeline/summarize/ui slices extend their own parts as above.
+Contract additions are in domain/Models.kt + Contracts.kt (ModelKind, DiarizationSettings, Segment.speaker, Recording.speakersStatus, ModelManager.pathOf, TranscriptRepository.setSpeakers/clearSpeakers/observeSpeakerNames/getSpeakerNames/renameSpeaker, RecordingRepository.setSpeakersStatus, Diarizer, Pipeline.identifySpeakers). Re-read both contract files.

@@ -150,6 +150,8 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     }
 
     val recording = state.recording
+    val hasSegments = state.transcript?.segments?.isNotEmpty() == true
+    val hasSpeakers = remember(state.transcript) { state.transcript?.segments?.any { it.speaker != null } == true }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -192,6 +194,28 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                                 showRetranscribe = true
                             },
                         )
+                        val speakersBusy = recording?.speakersStatus == StageStatus.QUEUED ||
+                            recording?.speakersStatus == StageStatus.RUNNING
+                        if (state.diarizationEnabled && hasSegments && state.audioAvailable) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.detail_menu_identify_speakers)) },
+                                enabled = !speakersBusy,
+                                onClick = {
+                                    menuOpen = false
+                                    viewModel.identifySpeakers()
+                                },
+                            )
+                        }
+                        if (hasSpeakers) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.detail_menu_remove_speakers)) },
+                                enabled = !speakersBusy,
+                                onClick = {
+                                    menuOpen = false
+                                    viewModel.removeSpeakers()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.detail_menu_delete), color = MaterialTheme.colorScheme.error) },
                             onClick = {
@@ -293,6 +317,10 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                             }
                         },
                         onCancelTranscribe = viewModel::cancelTranscription,
+                        onRenameSpeaker = viewModel::renameSpeaker,
+                        onIdentifySpeakers = viewModel::identifySpeakers,
+                        onCancelSpeakers = viewModel::cancelTranscription,
+                        onDismissSpeakersError = viewModel::dismissSpeakersError,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

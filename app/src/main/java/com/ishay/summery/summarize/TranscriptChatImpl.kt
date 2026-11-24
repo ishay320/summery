@@ -39,12 +39,14 @@ class TranscriptChatImpl @Inject constructor(
         val segments = transcripts.get(recordingId)?.segments.orEmpty().filter { it.text.isNotBlank() }
         if (segments.isEmpty()) throw SummarizeException(errors.emptyTranscript())
 
-        val config = settings.current().provider
+        val current = settings.current()
+        val config = current.provider
         val apiKey = secrets.get(config.type).orEmpty()
         if (apiKey.isBlank() && requiresApiKey(config)) throw SummarizeException(errors.noKey(config.type))
         if (config.model.isBlank()) throw SummarizeException(errors.noModel())
 
-        val lines = PromptBuilder.formatTranscript(segments)
+        val labelled = current.diarization.labelsInSummary && PromptBuilder.hasSpeakers(segments)
+        val lines = PromptBuilder.formatTranscript(segments, if (labelled) transcripts.getSpeakerNames(recordingId) else null)
         val body = selectRelevant(lines, question + " " + history.takeLast(2).joinToString(" ") { it.text })
 
         val prompt = buildString {
@@ -55,7 +57,7 @@ class TranscriptChatImpl @Inject constructor(
             }
             append("\n\nQuestion: ").append(question)
         }
-        val result = providers.get(config.type).generate(SYSTEM, prompt, config, apiKey)
+        val result = providers.get(config.type).generate(PromptBuilder.systemPrompt(SYSTEM, labelled), prompt, config, apiKey)
         usage.record(
             UsageRecord(
                 recordingId = recordingId,

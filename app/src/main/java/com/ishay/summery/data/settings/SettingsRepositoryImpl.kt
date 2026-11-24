@@ -53,10 +53,11 @@ class SettingsRepositoryImpl @Inject constructor(
         val notifyOnDone = booleanPreferencesKey("notifyOnDone")
         val transcribeOnlyWhileCharging = booleanPreferencesKey("transcribeOnlyWhileCharging")
         val deleteAudioAfterTranscribe = booleanPreferencesKey("deleteAudioAfterTranscribe")
+        val diarization = stringPreferencesKey("diarization")
     }
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val json = settingsJson
         val pricesSerializer = ListSerializer(ModelPriceDto.serializer())
 
         fun Preferences.toSettings(): AppSettings {
@@ -80,6 +81,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 notifyOnDone = this[Keys.notifyOnDone] ?: d.notifyOnDone,
                 transcribeOnlyWhileCharging = this[Keys.transcribeOnlyWhileCharging] ?: d.transcribeOnlyWhileCharging,
                 deleteAudioAfterTranscribe = this[Keys.deleteAudioAfterTranscribe] ?: d.deleteAudioAfterTranscribe,
+                diarization = decodeDiarization(this[Keys.diarization]),
             )
         }
 
@@ -98,6 +100,7 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.notifyOnDone] = s.notifyOnDone
             this[Keys.transcribeOnlyWhileCharging] = s.transcribeOnlyWhileCharging
             this[Keys.deleteAudioAfterTranscribe] = s.deleteAudioAfterTranscribe
+            this[Keys.diarization] = encodeDiarization(s.diarization)
         }
 
         fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {

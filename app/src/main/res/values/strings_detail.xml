@@ -87,4 +87,13 @@
     <string name="detail_share_no_summary_hint">No summary yet</string>
     <string name="detail_share_button">Share</string>
     <string name="detail_share_copy">Copy</string>
+    <string name="detail_speaker_default">Speaker %1$d</string>
+    <string name="detail_speaker_rename_title">Rename speaker</string>
+    <string name="detail_speaker_rename_label">Name</string>
+    <string name="detail_speaker_rename_hint">Leave blank to reset to the default name</string>
+    <string name="detail_menu_identify_speakers">Identify speakers</string>
+    <string name="detail_menu_remove_speakers">Remove speakers</string>
+    <string name="detail_speakers_identifying">Identifying speakers…</string>
+    <string name="detail_speakers_failed">Speaker identification failed</string>
+    <string name="detail_speakers_dismiss">Dismiss</string>
 </resources>

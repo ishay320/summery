@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dia_notif_title">Identifying speakers: %1$s</string>
+    <string name="dia_notif_cancel">Cancel</string>
+    <string name="dia_error_recording_missing">The recording no longer exists.</string>
+    <string name="dia_error_audio_missing">The audio file is missing.</string>
+    <string name="dia_error_no_transcript">Transcribe the recording before identifying speakers.</string>
+    <string name="dia_error_no_models">Speaker identification models are not selected. Choose and download them in Settings.</string>
+    <string name="dia_error_models_missing">A selected speaker identification model is not installed. Download it in Settings.</string>
+    <string name="dia_error_too_long">This recording is too long for speaker identification (limit %1$d min).</string>
+    <string name="dia_error_decode">Could not decode this audio file.</string>
+    <string name="dia_error_memory">Not enough memory to identify speakers in this recording.</string>
+    <string name="dia_error_engine">Speaker identification failed: %1$s</string>
+</resources>

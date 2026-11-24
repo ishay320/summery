@@ -43,6 +43,7 @@ import com.ishay.summery.R
 import com.ishay.summery.domain.DownloadState
 import com.ishay.summery.domain.DownloadStatus
 import com.ishay.summery.domain.InstalledModel
+import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.ModelSpec
 import com.ishay.summery.domain.SettingsRepository
@@ -99,8 +100,9 @@ class ModelsViewModel @Inject constructor(
         added,
         unmeteredFlow(context),
     ) { installed, downloads, settings, addedSpecs, unmetered ->
-        val specs = (models.catalog + addedSpecs).distinctBy { it.id }.toMutableList()
-        val known = specs.mapTo(HashSet()) { it.id }
+        val all = (models.catalog + addedSpecs).distinctBy { it.id }
+        val specs = all.filter { it.kind == ModelKind.WHISPER }.toMutableList()
+        val known = all.mapTo(HashSet()) { it.id }
         // Models present on disk or downloading but absent from the catalog (e.g. custom ones after restart).
         installed.filter { it.id !in known }.forEach {
             specs += ModelSpec(it.id, it.id, "", "", it.sizeBytes, null, 0)
@@ -151,7 +153,7 @@ class ModelsViewModel @Inject constructor(
     }
 }
 
-private fun unmeteredFlow(context: Context): Flow<Boolean> = callbackFlow {
+internal fun unmeteredFlow(context: Context): Flow<Boolean> = callbackFlow {
     val cm = context.getSystemService(ConnectivityManager::class.java)
     fun unmeteredNow(): Boolean {
         val caps = cm.getNetworkCapabilities(cm.activeNetwork)
@@ -293,7 +295,7 @@ fun ModelsSettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModelRowItem(
+internal fun ModelRowItem(
     row: ModelRow,
     waitingForWifi: Boolean,
     deviceRamMb: Long,

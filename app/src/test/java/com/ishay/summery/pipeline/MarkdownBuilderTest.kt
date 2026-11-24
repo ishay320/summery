@@ -37,4 +37,14 @@ class MarkdownBuilderTest {
         assertEquals("ab_c", MarkdownBuilder.sanitizeFileName(" a/b: c? "))
         assertEquals("recording", MarkdownBuilder.sanitizeFileName("///"))
     }
+
+    @Test
+    fun speakerLabelsUseNameFormat() {
+        val md = MarkdownBuilder.build(
+            "T", "d", 1000, null, null,
+            listOf(MarkdownSegment(0, "hi", "Speaker 1"), MarkdownSegment(5_000, "yo")),
+        )
+        assertTrue(md.contains("**[00:00] Speaker 1:** hi"))
+        assertTrue(md.contains("**[00:05]** yo"))
+    }
 }

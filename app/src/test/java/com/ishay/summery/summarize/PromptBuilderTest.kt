@@ -189,3 +189,42 @@ class ProviderRulesTest {
         assertTrue(requiresApiKey(local.copy(type = com.ishay.summery.domain.ProviderType.GEMINI)))
     }
 }
+
+class SpeakerLabelTest {
+    private val segs = listOf(
+        Segment(0, 1000, "שלום", speaker = 0),
+        Segment(5_000, 6000, "hi", speaker = 1),
+        Segment(9_000, 10_000, "no speaker"),
+    )
+
+    @Test
+    fun noNamesMeansNoPrefix() {
+        assertEquals(
+            listOf("[00:00] שלום", "[00:05] hi", "[00:09] no speaker"),
+            PromptBuilder.formatTranscript(segs),
+        )
+    }
+
+    @Test
+    fun customNameElseEnglishDefault() {
+        assertEquals(
+            listOf("[00:00] Dana: שלום", "[00:05] Speaker 2: hi", "[00:09] no speaker"),
+            PromptBuilder.formatTranscript(segs, mapOf(0 to " Dana ", 1 to "  ")),
+        )
+    }
+
+    @Test
+    fun prefixCountsTowardTokenEstimate() {
+        val plain = PromptBuilder.formatTranscript(segs).joinToString("\n")
+        val labelled = PromptBuilder.formatTranscript(segs, emptyMap()).joinToString("\n")
+        assertTrue(TranscriptChunker.estimateTokens(labelled) > TranscriptChunker.estimateTokens(plain))
+    }
+
+    @Test
+    fun systemHintOnlyWhenLabelled() {
+        assertEquals("base", PromptBuilder.systemPrompt("base", false))
+        assertEquals("base " + PromptBuilder.SPEAKER_HINT, PromptBuilder.systemPrompt("base", true))
+        assertTrue(PromptBuilder.hasSpeakers(segs))
+        assertFalse(PromptBuilder.hasSpeakers(listOf(Segment(0, 1, "x"))))
+    }
+}

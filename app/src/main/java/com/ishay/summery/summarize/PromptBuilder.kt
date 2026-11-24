@@ -55,10 +55,30 @@ class PromptBuilder @Inject constructor(
         const val TRANSCRIPT_DELIMITER = "\n\n---\n"
         private val PLACEHOLDER = Regex("""\{\{\s*(\w+)\s*\}\}""")
 
-        /** One line per non-blank segment: `[mm:ss] text` (minutes keep growing past 59). */
-        fun formatTranscript(segments: List<Segment>): List<String> =
-            segments.filter { it.text.isNotBlank() }
-                .map { "[${formatClock(it.startMs)}] ${it.text.trim().replace('\n', ' ')}" }
+        const val SPEAKER_HINT =
+            "Lines start with the speaker name; attribute statements, decisions and tasks to the right speaker."
+
+        fun hasSpeakers(segments: List<Segment>): Boolean = segments.any { it.speaker != null }
+
+        /** [base] plus [SPEAKER_HINT] when the transcript text carries speaker labels. */
+        fun systemPrompt(base: String, labelled: Boolean): String = if (labelled) "$base $SPEAKER_HINT" else base
+
+        /**
+         * One line per non-blank segment: `[mm:ss] text` (minutes keep growing past 59). With [speakerNames] non-null
+         * (labels enabled) a segment with a speaker becomes `[mm:ss] Name: text`; name = custom name, else English
+         * "Speaker N" (N = index + 1). Segments without a speaker get no prefix.
+         */
+        fun formatTranscript(segments: List<Segment>, speakerNames: Map<Int, String>? = null): List<String> =
+            segments.filter { it.text.isNotBlank() }.map { s ->
+                val text = s.text.trim().replace('\n', ' ')
+                val label = if (speakerNames != null && s.speaker != null) {
+                    val name = speakerNames[s.speaker]?.trim().orEmpty().ifEmpty { "Speaker ${s.speaker + 1}" }
+                    "$name: "
+                } else {
+                    ""
+                }
+                "[${formatClock(s.startMs)}] $label$text"
+            }
 
         fun formatClock(ms: Long): String {
             val totalSeconds = (ms.coerceAtLeast(0) / 1000)

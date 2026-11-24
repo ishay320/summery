@@ -16,6 +16,7 @@ fun RecordingEntity.toDomain() = Recording(
     transcriptStatus = transcriptStatus,
     transcriptProgress = transcriptProgress,
     summaryStatus = summaryStatus,
+    speakersStatus = speakersStatus,
     presetId = presetId,
     error = error,
 )
@@ -30,14 +31,15 @@ fun Recording.toEntity() = RecordingEntity(
     transcriptStatus = transcriptStatus,
     transcriptProgress = transcriptProgress,
     summaryStatus = summaryStatus,
+    speakersStatus = speakersStatus,
     presetId = presetId,
     error = error,
 )
 
-fun SegmentEntity.toDomain() = Segment(startMs = startMs, endMs = endMs, text = text)
+fun SegmentEntity.toDomain() = Segment(startMs = startMs, endMs = endMs, text = text, speaker = speaker)
 
 fun Segment.toEntity(recordingId: Long) =
-    SegmentEntity(recordingId = recordingId, startMs = startMs, endMs = endMs, text = text)
+    SegmentEntity(recordingId = recordingId, startMs = startMs, endMs = endMs, text = text, speaker = speaker)
 
 fun SummaryEntity.toDomain() = Summary(
     recordingId = recordingId,

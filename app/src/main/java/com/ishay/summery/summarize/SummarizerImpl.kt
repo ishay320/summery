@@ -67,8 +67,9 @@ class SummarizerImpl @Inject constructor(
         val preset = promptBuilder.resolvePreset(wanted) ?: throw SummarizeException(errors.presetMissing(wanted))
 
         val provider = providers.get(config.type)
-        val call = LlmCaller(recordingId, config, apiKey, provider)
-        val lines = PromptBuilder.formatTranscript(segments)
+        val labelled = current.diarization.labelsInSummary && PromptBuilder.hasSpeakers(segments)
+        val call = LlmCaller(recordingId, config, apiKey, provider, PromptBuilder.systemPrompt(SYSTEM_PROMPT, labelled))
+        val lines = PromptBuilder.formatTranscript(segments, if (labelled) transcripts.getSpeakerNames(recordingId) else null)
         val promptContext = PromptContext(recording.title, recording.createdAt, recording.durationMs, current.language)
 
         val transcriptText = lines.joinToString("\n")
@@ -123,9 +124,10 @@ class SummarizerImpl @Inject constructor(
         private val config: ProviderConfig,
         private val apiKey: String,
         private val provider: LlmProvider,
+        private val system: String,
     ) {
         suspend fun generate(user: String): String {
-            val result = provider.generate(SYSTEM_PROMPT, user, config, apiKey)
+            val result = provider.generate(system, user, config, apiKey)
             currentCoroutineContext()[LlmLog]?.log("Got answer: ${result.inputTokens} in / ${result.outputTokens} out tokens")
             usage.record(
                 UsageRecord(

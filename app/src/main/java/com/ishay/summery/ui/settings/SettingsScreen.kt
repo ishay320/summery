@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 private const val ROUTE_MAIN = "main"
 private const val ROUTE_MODELS = "models"
 private const val ROUTE_OPTIONS = "options"
+private const val ROUTE_DIARIZATION = "diarization"
 private const val ROUTE_IMPORT = "import"
 private const val ROUTE_PROVIDER = "provider"
 private const val ROUTE_PRESETS = "presets"
@@ -70,6 +71,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         route == ROUTE_MAIN -> SettingsMain(onBack = onBack, onNavigate = { route = it })
         route == ROUTE_MODELS -> ModelsSettingsScreen(onBack = toMain)
         route == ROUTE_OPTIONS -> TranscriptionOptionsScreen(onBack = toMain)
+        route == ROUTE_DIARIZATION -> DiarizationSettingsScreen(onBack = toMain)
         route == ROUTE_IMPORT -> ImportSettingsScreen(onBack = toMain)
         route == ROUTE_PROVIDER -> ProviderSettingsScreen(onBack = toMain)
         route == ROUTE_PRESETS -> PresetsSettingsScreen(
@@ -111,6 +113,10 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
                 stringResource(R.string.set_options_title),
                 stringResource(R.string.set_summary_options, s.language, if (s.whisperThreads == 0) stringResource(R.string.set_options_threads_auto) else s.whisperThreads.toString()),
             ) { onNavigate(ROUTE_OPTIONS) }
+            NavRow(
+                stringResource(R.string.set_dia_title),
+                stringResource(if (s.diarization.enabled) R.string.set_summary_on else R.string.set_summary_off),
+            ) { onNavigate(ROUTE_DIARIZATION) }
 
             SectionHeader(stringResource(R.string.set_group_import))
             NavRow(

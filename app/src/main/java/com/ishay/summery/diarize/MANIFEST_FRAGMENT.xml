@@ -1,0 +1,4 @@
+<!-- Merge into app/src/main/AndroidManifest.xml. DiarizeWorker is a plain HiltWorker; it runs under WorkManager's SystemForegroundService (dataSync). -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+<!-- Needs android:largeHeap="true" on <application>: the whole recording is held as one float array (~230 MB per hour). -->

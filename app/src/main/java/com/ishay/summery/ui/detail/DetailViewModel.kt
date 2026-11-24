@@ -56,6 +56,9 @@ data class DetailUiState(
     val presets: List<PromptPreset> = emptyList(),
     /** Preset the Summarize / Regenerate controls will use (null only when no presets exist). */
     val selectedPresetId: String? = null,
+    val diarizationEnabled: Boolean = false,
+    /** Custom speaker names by speaker index; missing = default "Speaker N". */
+    val speakerNames: Map<Int, String> = emptyMap(),
 ) {
     val notFound: Boolean get() = loaded && recording == null
     val audioPath: String? get() = recording?.audioPath?.takeIf { audioAvailable }
@@ -154,13 +157,24 @@ class DetailViewModel @Inject constructor(
                 usage = u,
             )
         }
-        return combine(base, presets.observeAll(), settings.settings, pickedPreset) { b, all, st, picked ->
+        return combine(
+            base,
+            presets.observeAll(),
+            settings.settings,
+            pickedPreset,
+            transcripts.observeSpeakerNames(id),
+        ) { b, all, st, picked, names ->
             val known = all.mapTo(HashSet()) { it.id }
             val selected = picked?.takeIf { it in known }
                 ?: b.recording?.presetId?.takeIf { it in known }
                 ?: st.defaultPresetId.takeIf { it in known }
                 ?: all.firstOrNull()?.id
-            b.copy(presets = all, selectedPresetId = selected)
+            b.copy(
+                presets = all,
+                selectedPresetId = selected,
+                diarizationEnabled = st.diarization.enabled,
+                speakerNames = names,
+            )
         }
     }
 
@@ -260,6 +274,35 @@ class DetailViewModel @Inject constructor(
                 _chat.update { it.copy(waiting = false, failed = true, error = e.message) }
             }
         }
+    }
+
+    fun identifySpeakers() {
+        withId { id ->
+            recordings.setSpeakersStatus(id, StageStatus.QUEUED)
+            try {
+                pipeline.identifySpeakers(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                recordings.setSpeakersStatus(id, StageStatus.FAILED, e.message)
+            }
+        }
+    }
+
+    fun removeSpeakers() {
+        withId {
+            transcripts.clearSpeakers(it)
+            recordings.setSpeakersStatus(it, StageStatus.NONE)
+        }
+    }
+
+    fun dismissSpeakersError() {
+        withId { recordings.setSpeakersStatus(it, StageStatus.NONE) }
+    }
+
+    /** Blank [name] resets to the default "Speaker N". */
+    fun renameSpeaker(index: Int, name: String) {
+        withId { transcripts.renameSpeaker(it, index, name.trim()) }
     }
 
     fun cancelSummary() {

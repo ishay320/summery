@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -54,8 +57,45 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val sherpaVersion = "2.0.3"
+val sherpaSha256 = "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50"
+val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").asFile
+
+val fetchSherpaOnnx by tasks.registering {
+    description = "Downloads the sherpa-onnx release AAR (not committed) into app/libs."
+    outputs.file(sherpaAar)
+    onlyIf { !sherpaAar.exists() }
+    doLast {
+        fun sha256(f: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { ins ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+        sherpaAar.parentFile.mkdirs()
+        val tmp = File(sherpaAar.parentFile, sherpaAar.name + ".part")
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
+        URI(url).toURL().openStream().use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
+        val actual = sha256(tmp)
+        if (actual != sherpaSha256) {
+            tmp.delete()
+            throw GradleException("sherpa-onnx AAR checksum mismatch: expected $sherpaSha256 got $actual")
+        }
+        check(tmp.renameTo(sherpaAar)) { "cannot move $tmp to $sherpaAar" }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(fetchSherpaOnnx) }
+
 dependencies {
     implementation(project(":whisper"))
+    implementation(files("libs/sherpa-onnx-$sherpaVersion.aar"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

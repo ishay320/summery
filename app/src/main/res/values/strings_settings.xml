@@ -169,4 +169,30 @@
     <string name="set_usage_fetch_done">Updated %1$d prices</string>
     <string name="set_usage_fetch_failed">Could not fetch prices: %1$s</string>
     <string name="set_usage_fetch_note">Prices are the paid-tier list prices. If you use a free-tier model you are not actually charged; the meter then shows what it would cost on paid tier.</string>
+
+    <!-- Speaker identification -->
+    <string name="set_dia_title">Speaker identification</string>
+    <string name="set_dia_enable">Identify speakers</string>
+    <string name="set_dia_enable_desc">Separate speakers using sherpa-onnx. Runs on the phone after transcription, adds processing time and needs two small model downloads. Speaker separation on Hebrew is untested; try it on your own recordings.</string>
+    <string name="set_dia_auto_run">Run automatically after transcription</string>
+    <string name="set_dia_auto_run_desc">Otherwise use \"Identify speakers\" in the recording\'s menu.</string>
+    <string name="set_dia_models_missing">Download one segmentation and one embedding model, and tap Use on each.</string>
+    <string name="set_dia_segmentation">Segmentation model</string>
+    <string name="set_dia_embedding">Embedding model</string>
+    <string name="set_dia_no_models">No models available.</string>
+    <string name="set_dia_speakers">Number of speakers</string>
+    <string name="set_dia_speakers_auto">Auto</string>
+    <string name="set_dia_speakers_custom">Custom</string>
+    <string name="set_dia_speakers_custom_field">Exact number of speakers</string>
+    <string name="set_dia_speakers_help">If you know how many people spoke, fixing the number is usually more accurate than Auto.</string>
+    <string name="set_dia_sensitivity">Sensitivity</string>
+    <string name="set_dia_sensitivity_help">Lower = more speakers, higher = fewer. Only used in Auto.</string>
+    <string name="set_dia_min_turn">Minimum speech turn</string>
+    <string name="set_dia_min_turn_help">Speech shorter than this is ignored.</string>
+    <string name="set_dia_merge">Merge pauses shorter than</string>
+    <string name="set_dia_merge_help">Short pauses between turns of the same speaker are joined into one turn.</string>
+    <string name="set_dia_threads">CPU threads</string>
+    <string name="set_dia_labels">Use speaker names in summaries and chat</string>
+    <string name="set_dia_labels_desc">Prefix transcript lines with the speaker\'s name when sending text to the summarizer.</string>
+    <string name="set_dia_reset">Reset to defaults</string>
 </resources>

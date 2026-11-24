@@ -9,11 +9,12 @@ import androidx.room.TypeConverters
         RecordingEntity::class,
         TranscriptEntity::class,
         SegmentEntity::class,
+        SpeakerNameEntity::class,
         SummaryEntity::class,
         UsageEntity::class,
         RecordingFtsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

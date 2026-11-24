@@ -56,6 +56,10 @@ fun TranscriptTab(
     onSeek: (Long) -> Unit,
     onSaveSegment: (startMs: Long, text: String) -> Unit,
     onCancelTranscribe: () -> Unit,
+    onRenameSpeaker: (Int, String) -> Unit,
+    onIdentifySpeakers: () -> Unit,
+    onCancelSpeakers: () -> Unit,
+    onDismissSpeakersError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val recording = state.recording ?: return
@@ -66,6 +70,7 @@ fun TranscriptTab(
 
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Segment?>(null) }
+    var renamingSpeaker by remember { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
     val playing = playerState.collectAsStateWithLifecycle()
 
@@ -122,6 +127,15 @@ fun TranscriptTab(
             }
         }
 
+        SpeakersStatusCard(
+            status = recording.speakersStatus,
+            error = recording.error,
+            canRetry = state.audioAvailable && segments.isNotEmpty(),
+            onCancel = onCancelSpeakers,
+            onRetry = onIdentifySpeakers,
+            onDismiss = onDismissSpeakersError,
+        )
+
         if (segments.isNotEmpty()) {
             OutlinedTextField(
                 value = query,
@@ -160,8 +174,20 @@ fun TranscriptTab(
         } else {
             val highlight = MaterialTheme.colorScheme.tertiaryContainer
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                itemsIndexed(visible) { _, item ->
+                itemsIndexed(visible) { position, item ->
                     val segment = item.value
+                    val speaker = segment.speaker
+                    val previous = segments.getOrNull(item.index - 1)?.speaker
+                    val contiguous = position > 0 && visible[position - 1].index == item.index - 1
+                    if (speaker != null && (item.index == 0 || previous != speaker || (searching && !contiguous))) {
+                        SpeakerLabel(
+                            index = speaker,
+                            name = state.speakerNames[speaker]?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.detail_speaker_default, speaker + 1),
+                            onClick = { renamingSpeaker = speaker },
+                            modifier = Modifier.padding(start = 16.dp, top = 10.dp),
+                        )
+                    }
                     val active = item.index == activeIndex
                     val rowColor by animateColorAsState(
                         if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -202,6 +228,18 @@ fun TranscriptTab(
                 }
             }
         }
+    }
+
+    renamingSpeaker?.let { index ->
+        RenameSpeakerDialog(
+            initial = state.speakerNames[index].orEmpty(),
+            defaultName = stringResource(R.string.detail_speaker_default, index + 1),
+            onDismiss = { renamingSpeaker = null },
+            onSave = { name ->
+                renamingSpeaker = null
+                onRenameSpeaker(index, name)
+            },
+        )
     }
 
     editing?.let { segment ->

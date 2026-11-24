@@ -51,6 +51,9 @@ class RecordingRepositoryImpl @Inject constructor(
     override suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String?) =
         dao.setSummaryStatus(id, status, error)
 
+    override suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String?) =
+        dao.setSpeakersStatus(id, status, error)
+
     override suspend fun rename(id: Long, title: String) = db.withTransaction {
         dao.rename(id, title)
         indexer.reindex(id)

@@ -13,6 +13,7 @@ import com.ishay.summery.NotificationChannels
 import com.ishay.summery.R
 import com.ishay.summery.domain.DownloadState
 import com.ishay.summery.domain.DownloadStatus
+import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelSpec
 import com.ishay.summery.domain.SettingsRepository
 import dagger.assisted.Assisted
@@ -190,7 +191,15 @@ class ModelDownloadWorker @AssistedInject constructor(
         if (!part.renameTo(target)) throw IOException("Could not move model into place")
         store.refresh()
         states.set(DownloadState(id, DownloadStatus.DONE, size, size))
-        settings.update { if (it.activeModelId == null) it.copy(activeModelId = id) else it }
+        settings.update { s ->
+            when (spec.kind) {
+                ModelKind.WHISPER -> if (s.activeModelId == null) s.copy(activeModelId = id) else s
+                ModelKind.SPEAKER_SEGMENTATION ->
+                    if (s.diarization.segmentationModelId == null) s.copy(diarization = s.diarization.copy(segmentationModelId = id)) else s
+                ModelKind.SPEAKER_EMBEDDING ->
+                    if (s.diarization.embeddingModelId == null) s.copy(diarization = s.diarization.copy(embeddingModelId = id)) else s
+            }
+        }
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {

@@ -33,6 +33,9 @@ interface RecordingDao {
     @Query("UPDATE recordings SET summaryStatus = :status, error = :error WHERE id = :id")
     suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String?)
 
+    @Query("UPDATE recordings SET speakersStatus = :status, error = :error WHERE id = :id")
+    suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String?)
+
     @Query("UPDATE recordings SET title = :title WHERE id = :id")
     suspend fun rename(id: Long, title: String)
 
@@ -79,8 +82,40 @@ interface TranscriptDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTranscript(entity: TranscriptEntity)
 
+    /** Insert-if-absent; pair with [updateSegment] so an existing speaker survives (no REPLACE). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSegment(entity: SegmentEntity): Long
+
+    /** Returns rows changed. A null [speaker] keeps the stored one. */
+    @Query(
+        "UPDATE segments SET endMs = :endMs, text = :text, speaker = COALESCE(:speaker, speaker) " +
+            "WHERE recordingId = :id AND startMs = :startMs",
+    )
+    suspend fun updateSegment(id: Long, startMs: Long, endMs: Long, text: String, speaker: Int?): Int
+
+    @Query("UPDATE segments SET speaker = :speaker WHERE recordingId = :id AND startMs = :startMs")
+    suspend fun setSegmentSpeaker(id: Long, startMs: Long, speaker: Int)
+
+    @Query("UPDATE segments SET speaker = NULL WHERE recordingId = :id")
+    suspend fun clearSegmentSpeakers(id: Long)
+
+    @Query("SELECT * FROM speaker_names WHERE recordingId = :id")
+    fun observeSpeakerNames(id: Long): Flow<List<SpeakerNameEntity>>
+
+    @Query("SELECT * FROM speaker_names WHERE recordingId = :id")
+    suspend fun getSpeakerNames(id: Long): List<SpeakerNameEntity>
+
+    @Query("SELECT name FROM speaker_names WHERE recordingId = :id ORDER BY speaker")
+    suspend fun speakerNameTexts(id: Long): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertSegments(entities: List<SegmentEntity>)
+    suspend fun upsertSpeakerName(entity: SpeakerNameEntity)
+
+    @Query("DELETE FROM speaker_names WHERE recordingId = :id AND speaker = :speaker")
+    suspend fun deleteSpeakerName(id: Long, speaker: Int)
+
+    @Query("DELETE FROM speaker_names WHERE recordingId = :id")
+    suspend fun deleteSpeakerNames(id: Long)
 
     @Query("UPDATE segments SET text = :text WHERE recordingId = :id AND startMs = :startMs")
     suspend fun updateSegmentText(id: Long, startMs: Long, text: String)
