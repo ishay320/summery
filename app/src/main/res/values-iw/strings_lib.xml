@@ -99,4 +99,9 @@
         <item quantity="many">למחוק %d הקלטות?</item>
         <item quantity="other">למחוק %d הקלטות?</item>
     </plurals>
+    <string name="lib_chip_speakers_none">אין דוברים</string>
+    <string name="lib_chip_speakers_queued">זיהוי דוברים בתור</string>
+    <string name="lib_chip_speakers_running">מזהה דוברים</string>
+    <string name="lib_chip_speakers_done">הדוברים זוהו</string>
+    <string name="lib_chip_speakers_failed">זיהוי הדוברים נכשל</string>
 </resources>

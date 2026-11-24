@@ -95,4 +95,9 @@
         <item quantity="one">Delete %d recording?</item>
         <item quantity="other">Delete %d recordings?</item>
     </plurals>
+    <string name="lib_chip_speakers_none">No speakers</string>
+    <string name="lib_chip_speakers_queued">Speakers queued</string>
+    <string name="lib_chip_speakers_running">Identifying speakers</string>
+    <string name="lib_chip_speakers_done">Speakers identified</string>
+    <string name="lib_chip_speakers_failed">Speakers failed</string>
 </resources>

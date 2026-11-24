@@ -76,6 +76,7 @@ fun RecordingListItem(
     actions: RecordingActions,
     selectionMode: Boolean,
     selected: Boolean,
+    speakersEnabled: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val requestDelete by rememberUpdatedState { actions.onDelete(recording) }
@@ -114,13 +115,19 @@ fun RecordingListItem(
                 }
             }
         },
-        content = { RecordingCard(recording, actions, selectionMode, selected) },
+        content = { RecordingCard(recording, actions, selectionMode, selected, speakersEnabled) },
     )
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun RecordingCard(recording: Recording, actions: RecordingActions, selectionMode: Boolean, selected: Boolean) {
+private fun RecordingCard(
+    recording: Recording,
+    actions: RecordingActions,
+    selectionMode: Boolean,
+    selected: Boolean,
+    speakersEnabled: Boolean,
+) {
     val context = LocalContext.current
     val checkboxDescription = stringResource(
         if (selected) R.string.lib_item_selected else R.string.lib_item_not_selected,
@@ -205,6 +212,11 @@ private fun RecordingCard(recording: Recording, actions: RecordingActions, selec
                 ) {
                     TranscriptChip(recording.transcriptStatus, recording.transcriptProgress)
                     SummaryChip(recording.summaryStatus)
+                    if (recording.speakersStatus != StageStatus.NONE ||
+                        (speakersEnabled && recording.transcriptStatus == StageStatus.DONE)
+                    ) {
+                        SpeakersChip(recording.speakersStatus)
+                    }
                 }
                 if (recording.transcriptStatus == StageStatus.RUNNING) {
                     LinearProgressIndicator(

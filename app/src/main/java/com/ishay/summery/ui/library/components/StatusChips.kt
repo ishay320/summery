@@ -38,6 +38,18 @@ fun SummaryChip(status: StageStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun SpeakersChip(status: StageStatus, modifier: Modifier = Modifier) {
+    val label = when (status) {
+        StageStatus.NONE -> stringResource(R.string.lib_chip_speakers_none)
+        StageStatus.QUEUED -> stringResource(R.string.lib_chip_speakers_queued)
+        StageStatus.RUNNING -> stringResource(R.string.lib_chip_speakers_running)
+        StageStatus.DONE -> stringResource(R.string.lib_chip_speakers_done)
+        StageStatus.FAILED -> stringResource(R.string.lib_chip_speakers_failed)
+    }
+    StatusChip(label, status, modifier)
+}
+
+@Composable
 private fun StatusChip(label: String, status: StageStatus, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val (container: Color, content: Color) = when (status) {

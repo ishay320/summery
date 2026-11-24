@@ -88,6 +88,7 @@ fun LibraryScreen(
     val recorderState by viewModel.recorderState.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val needsModel by viewModel.needsModel.collectAsStateWithLifecycle()
+    val speakersEnabled by viewModel.speakersEnabled.collectAsStateWithLifecycle()
     val needsLlm by viewModel.needsLlm.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -283,6 +284,7 @@ fun LibraryScreen(
                                 actions = actions,
                                 selectionMode = selecting,
                                 selected = recording.id in selection,
+                                speakersEnabled = speakersEnabled,
                             )
                         }
                     }

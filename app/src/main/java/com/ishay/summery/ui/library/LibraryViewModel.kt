@@ -97,6 +97,11 @@ class LibraryViewModel @Inject constructor(
         .map { it > 0 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val speakersEnabled: StateFlow<Boolean> = settingsRepository.settings
+        .map { it.diarization.enabled }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val needsModel: StateFlow<Boolean> =
         combine(modelManager.observeInstalled(), settingsRepository.settings) { installed, settings ->
             val active = if (settings.transcriptionEngine == TranscriptionEngine.ZIPFORMER_HE) settings.zipformerModelId else settings.activeModelId
