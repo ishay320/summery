@@ -35,6 +35,7 @@ internal object RecordingNotifications {
             else -> context.getString(R.string.rec_notif_text_paused, time)
         }
         val builder = NotificationCompat.Builder(context, NotificationChannels.RECORDING)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(if (paused) android.R.drawable.ic_media_pause else android.R.drawable.ic_btn_speak_now)
             .setContentTitle(context.getString(R.string.rec_notif_title))
             .setContentText(text)
@@ -61,6 +62,7 @@ internal object RecordingNotifications {
 
     fun buildFinishing(context: Context): Notification =
         NotificationCompat.Builder(context, NotificationChannels.RECORDING)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(context.getString(R.string.rec_notif_title))
             .setContentText(context.getString(R.string.rec_notif_finishing))

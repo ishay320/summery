@@ -36,17 +36,17 @@ class SummeryApp : Application(), Configuration.Provider {
                     NotificationChannels.RECORDING,
                     getString(R.string.channel_recording),
                     NotificationManager.IMPORTANCE_LOW,
-                ),
+                ).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC },
                 NotificationChannel(
                     NotificationChannels.TRANSCRIBE,
                     getString(R.string.channel_transcribe),
                     NotificationManager.IMPORTANCE_LOW,
-                ),
+                ).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC },
                 NotificationChannel(
                     NotificationChannels.PIPELINE,
                     getString(R.string.channel_pipeline),
                     NotificationManager.IMPORTANCE_DEFAULT,
-                ),
+                ).apply { lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC },
             ),
         )
     }

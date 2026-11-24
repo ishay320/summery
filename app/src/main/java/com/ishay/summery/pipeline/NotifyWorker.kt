@@ -51,6 +51,7 @@ class NotifyWorker @AssistedInject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(
                 context.getString(if (hasSummary) R.string.pipe_notify_summary_ready else R.string.pipe_notify_transcript_ready),

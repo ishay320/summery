@@ -226,6 +226,7 @@ class ModelDownloadWorker @AssistedInject constructor(
 
     private fun foregroundInfo(spec: ModelSpec?, done: Long, total: Long): ForegroundInfo {
         val n = NotificationCompat.Builder(appContext, NotificationChannels.PIPELINE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(appContext.getString(R.string.model_notif_downloading))
             .setContentText(spec?.label)

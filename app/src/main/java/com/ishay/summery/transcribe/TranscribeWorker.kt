@@ -133,6 +133,7 @@ class TranscribeWorker @AssistedInject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(ctx, NotificationChannels.TRANSCRIBE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(ctx.getString(R.string.tr_notif_title, title, percent))
             .setProgress(100, percent, false)
