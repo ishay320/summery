@@ -5045,6 +5045,22 @@ vk_device ggml_vk_get_device(size_t idx) {
         device_create_info.setPNext(&device_features2);
         device->device = device->physical_device.createDevice(device_create_info);
 
+        // Summery patch: some drivers (Adreno) report the bufferDeviceAddress feature but the Vulkan-Hpp dispatcher ends up
+        // with a null vkGetBufferDeviceAddress (core 1.2 name not resolvable through the instance). Resolve it through the
+        // device (core name, then KHR alias); if neither exists, do not use buffer device addresses (calling null crashes).
+        if (device->buffer_device_address && VULKAN_HPP_DEFAULT_DISPATCHER.vkGetBufferDeviceAddress == nullptr) {
+            PFN_vkGetBufferDeviceAddress fn = (PFN_vkGetBufferDeviceAddress) vkGetDeviceProcAddr(device->device, "vkGetBufferDeviceAddress");
+            if (fn == nullptr) {
+                fn = (PFN_vkGetBufferDeviceAddress) vkGetDeviceProcAddr(device->device, "vkGetBufferDeviceAddressKHR");
+            }
+            if (fn != nullptr) {
+                VULKAN_HPP_DEFAULT_DISPATCHER.vkGetBufferDeviceAddress = fn;
+            } else {
+                GGML_LOG_WARN("ggml_vulkan: vkGetBufferDeviceAddress unavailable, disabling buffer device address\n");
+                device->buffer_device_address = false;
+            }
+        }
+
         if (device->device_fault) {
             device->pfn_vkGetDeviceFaultInfoEXT = (PFN_vkGetDeviceFaultInfoEXT)
                 vkGetDeviceProcAddr(device->device, "vkGetDeviceFaultInfoEXT");

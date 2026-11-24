@@ -13,4 +13,8 @@
     <string name="tr_gpu_reason_error">GPU error: %1$s</string>
     <string name="tr_gpu_reason_decode">The GPU failed during transcription: %1$s</string>
     <string name="tr_gpu_not_in_build">This build has no GPU support.</string>
+    <string name="tr_gpu_reason_probe_failed">GPU test failed: %1$s</string>
+    <string name="tr_gpu_reason_probe_crashed">The GPU test crashed (driver problem)</string>
+    <string name="tr_gpu_reason_probe_timeout">The GPU test timed out</string>
+    <string name="tr_gpu_backend_probed">%1$s (isolated GPU test passed)</string>
 </resources>

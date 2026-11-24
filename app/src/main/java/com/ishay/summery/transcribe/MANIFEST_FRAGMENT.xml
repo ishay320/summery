@@ -12,3 +12,9 @@
     android:name="androidx.work.impl.foreground.SystemForegroundService"
     android:foregroundServiceType="dataSync"
     tools:node="merge" />
+
+<!-- Isolated GPU probe: a driver crash kills only this process. -->
+<service
+    android:name=".transcribe.GpuProbeService"
+    android:process=":gpuprobe"
+    android:exported="false" />

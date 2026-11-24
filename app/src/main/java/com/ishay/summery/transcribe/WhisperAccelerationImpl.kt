@@ -65,20 +65,67 @@ class WhisperAccelerationImpl @Inject constructor(
     )
     override val status: StateFlow<AccelerationStatus> = _status.asStateFlow()
 
+    private val probeStore = PrefsGuardStore(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+    private val probeCache = GpuProbeCache(probeStore)
+    private val probeClient = GpuProbeClient(context)
+
     override fun resetGpuFailure() {
         guard.reset()
+        probeCache.clear()
         publishDisabledReason()
+    }
+
+    // ---------------------------------------------------------------- GPU gate (suspend; callers hold jobLock)
+
+    /**
+     * Decides whether an in-process GPU load may be attempted. Before the first in-process GPU use for a given
+     * (model, app build, GPU library) the GPU is exercised in the isolated ":gpuprobe" process: a driver crash then
+     * only kills that process. Any non-OK probe disables the GPU until [resetGpuFailure].
+     */
+    internal suspend fun gpuAllowed(modelPath: String, useGpuSetting: Boolean): Boolean {
+        when {
+            !useGpuSetting -> Log.i(TAG, "GPU not requested (setting off)")
+            !WhisperGpu.availableInBuild -> Log.i(TAG, "GPU not in this build")
+            guard.isDisabled -> Log.i(TAG, "GPU disabled (${guard.disabledReason})")
+            else -> return probeGate(modelPath)
+        }
+        return false
+    }
+
+    private suspend fun probeGate(modelPath: String): Boolean {
+        val key = probeKey(modelPath)
+        val outcome = probeCache.lookup(key) ?: run {
+            Log.i(TAG, "No cached GPU probe for this model/build: probing in isolated process")
+            probeClient.probe(modelPath).also {
+                probeCache.save(key, it)
+                Log.i(TAG, "GPU probe finished: ${it.kind} ${it.message.orEmpty()}")
+            }
+        }
+        if (outcome.ok) {
+            Log.i(TAG, "GPU probe OK (${outcome.message}): in-process GPU load allowed")
+            return true
+        }
+        if (!guard.isDisabled) fail(probeReason(outcome))
+        return false
+    }
+
+    private fun probeReason(o: ProbeOutcome): String = when (o.kind) {
+        ProbeKind.CRASHED -> context.getString(R.string.tr_gpu_reason_probe_crashed)
+        ProbeKind.TIMEOUT -> context.getString(R.string.tr_gpu_reason_probe_timeout)
+        else -> context.getString(R.string.tr_gpu_reason_probe_failed, o.message?.takeIf { it.isNotBlank() } ?: "?")
+    }
+
+    private fun probeKey(modelPath: String): String {
+        val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+        val lib = java.io.File(context.applicationInfo.nativeLibraryDir, "libwhisper_vulkan.so").lastModified()
+        return GpuProbeKey.of(modelPath, java.io.File(modelPath).length(), pi.longVersionCode, if (lib > 0) lib else pi.lastUpdateTime)
     }
 
     // ---------------------------------------------------------------- loading (blocking, whisper thread)
 
-    internal fun load(modelPath: String, useGpuSetting: Boolean): LoadedWhisper {
-        when {
-            !useGpuSetting -> Log.i(TAG, "GPU not requested (setting off): loading CPU")
-            !WhisperGpu.availableInBuild -> Log.i(TAG, "GPU not in this build: loading CPU")
-            guard.isDisabled -> Log.i(TAG, "GPU disabled (${guard.disabledReason}): loading CPU")
-            else -> tryLoadGpu(modelPath)?.let { return it }
-        }
+    /** [tryGpu] must come from [gpuAllowed]. */
+    internal fun load(modelPath: String, tryGpu: Boolean): LoadedWhisper {
+        if (tryGpu) tryLoadGpu(modelPath)?.let { return it }
         return loadCpu(modelPath)
     }
 
@@ -149,7 +196,8 @@ class WhisperAccelerationImpl @Inject constructor(
     private fun detail(e: Throwable): String = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
 
     private fun publishBackend(w: LoadedWhisper) {
-        val name = runCatching { w.context.backendName }.getOrNull()?.takeIf { it.isNotBlank() } ?: "CPU"
+        val base = runCatching { w.context.backendName }.getOrNull()?.takeIf { it.isNotBlank() } ?: "CPU"
+        val name = if (w.gpu) context.getString(R.string.tr_gpu_backend_probed, base) else base
         Log.i(TAG, "Loaded backend: $name")
         _status.update { it.copy(lastBackend = name) }
     }
@@ -187,6 +235,7 @@ class WhisperAccelerationImpl @Inject constructor(
             when {
                 !WhisperGpu.availableInBuild -> gpuError = context.getString(R.string.tr_gpu_not_in_build)
                 guard.isDisabled -> gpuError = guard.disabledReason
+                !gpuAllowed(modelPath, useGpuSetting = true) -> gpuError = guard.disabledReason
                 else -> {
                     val result = withContext(dispatcher) {
                         val loaded = tryLoadGpu(modelPath) ?: return@withContext null

@@ -95,7 +95,8 @@ class TranscriberImpl @Inject constructor(
         val executor = Executors.newSingleThreadExecutor { r -> Thread(null, r, "summery-whisper") }
         val dispatcher = executor.asCoroutineDispatcher()
         try {
-            var loaded = withContext(dispatcher) { acceleration.load(modelPath, s.whisperUseGpu) }
+            val tryGpu = acceleration.gpuAllowed(modelPath, s.whisperUseGpu)
+            var loaded = withContext(dispatcher) { acceleration.load(modelPath, tryGpu) }
             try {
                 val decoder = withContext(dispatcher) { AudioDecoder(audio.absolutePath, resumeMs) }
                 try {

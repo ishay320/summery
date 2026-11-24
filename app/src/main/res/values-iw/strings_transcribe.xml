@@ -13,4 +13,8 @@
     <string name="tr_gpu_reason_error">שגיאת GPU: %1$s</string>
     <string name="tr_gpu_reason_decode">ה-GPU נכשל במהלך התמלול: %1$s</string>
     <string name="tr_gpu_not_in_build">בגרסה זו אין תמיכה ב-GPU.</string>
+    <string name="tr_gpu_reason_probe_failed">בדיקת ה-GPU נכשלה: %1$s</string>
+    <string name="tr_gpu_reason_probe_crashed">בדיקת ה-GPU קרסה (בעיית דרייבר)</string>
+    <string name="tr_gpu_reason_probe_timeout">בדיקת ה-GPU חרגה מהזמן המוקצב</string>
+    <string name="tr_gpu_backend_probed">%1$s (בדיקת GPU מבודדת עברה)</string>
 </resources>
