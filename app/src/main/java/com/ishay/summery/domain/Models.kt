@@ -170,7 +170,7 @@ data class DiarizationSettings(
     /** 0 = detect automatically using [clusterThreshold]; >0 = exactly this many speakers. */
     val numSpeakers: Int = 0,
     /** Clustering distance threshold (auto mode). Higher = fewer speakers (more merging). */
-    val clusterThreshold: Float = 0.7f,
+    val clusterThreshold: Float = 0.3f,
     /** Ignore speech turns shorter than this (seconds). */
     val minDurationOnSec: Float = 0.2f,
     /** Merge gaps between turns of the same speaker shorter than this (seconds). */

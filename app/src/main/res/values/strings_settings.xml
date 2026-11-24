@@ -186,7 +186,7 @@
     <string name="set_dia_speakers_custom_field">Exact number of speakers</string>
     <string name="set_dia_speakers_help">If you know how many people spoke, fixing the number is usually more accurate than Auto.</string>
     <string name="set_dia_sensitivity">Sensitivity</string>
-    <string name="set_dia_sensitivity_help">Lower = more speakers, higher = fewer. Only used in Auto.</string>
+    <string name="set_dia_sensitivity_help">Lower = more speakers, higher = fewer. Only used in Auto. Around 0.3 worked on a real 4-person recording; 0.5 and above merged everyone into one speaker. If it still finds one speaker, lower it or set the number of speakers.</string>
     <string name="set_dia_min_turn">Minimum speech turn</string>
     <string name="set_dia_min_turn_help">Speech shorter than this is ignored.</string>
     <string name="set_dia_merge">Merge pauses shorter than</string>

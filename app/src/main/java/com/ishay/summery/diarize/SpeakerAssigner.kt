@@ -87,4 +87,33 @@ object SpeakerAssigner {
         }
         return lo
     }
+
+    /** Speakers with less than this share of the total speaking time are treated as clustering noise and merged away. */
+    const val MIN_SPEAKER_SHARE = 0.02
+
+    /**
+     * Clustering often leaves one or two spurious "speakers" that talk for a few seconds. Segments of speakers below
+     * [minShare] of the total talk time are given to the neighbouring speaker (previous kept speaker, else the next),
+     * then labels are compacted to 0..N-1 by first appearance. Never merges away every speaker.
+     */
+    fun mergeTinySpeakers(segments: List<Segment>, assignment: Map<Long, Int>, minShare: Double = MIN_SPEAKER_SHARE): Map<Long, Int> {
+        if (assignment.isEmpty()) return assignment
+        val ordered = segments.filter { it.startMs in assignment }.sortedBy { it.startMs }
+        val talk = HashMap<Int, Long>()
+        for (s in ordered) talk[assignment.getValue(s.startMs)] = (talk[assignment.getValue(s.startMs)] ?: 0L) + (s.endMs - s.startMs).coerceAtLeast(0)
+        val total = talk.values.sum().coerceAtLeast(1)
+        val tiny = talk.filter { it.value.toDouble() / total < minShare }.keys
+        if (tiny.isEmpty() || tiny.size >= talk.size) return assignment
+
+        val labels = ordered.map { assignment.getValue(it.startMs) }.toMutableList()
+        for (i in labels.indices) {
+            if (labels[i] !in tiny) continue
+            labels[i] = labels.subList(0, i).lastOrNull { it !in tiny }
+                ?: labels.subList(i + 1, labels.size).first { it !in tiny }
+        }
+        val remap = HashMap<Int, Int>()
+        val result = LinkedHashMap<Long, Int>()
+        for ((i, s) in ordered.withIndex()) result[s.startMs] = remap.getOrPut(labels[i]) { remap.size }
+        return result
+    }
 }

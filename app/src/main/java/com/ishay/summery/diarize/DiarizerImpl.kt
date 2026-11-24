@@ -97,7 +97,7 @@ class DiarizerImpl @Inject constructor(
             client.run(request) { stage, local -> progress.update(id, stage, local) }
         } ?: throw timedOut(budgetMs / 60_000L)
 
-        val assignment = SpeakerAssigner.assign(segments, turns)
+        val assignment = SpeakerAssigner.mergeTinySpeakers(segments, SpeakerAssigner.assign(segments, turns))
         progress.update(id, SpeakerStage.SAVING, 0f)
         transcripts.clearSpeakers(id)
         if (assignment.isNotEmpty()) transcripts.setSpeakers(id, assignment)

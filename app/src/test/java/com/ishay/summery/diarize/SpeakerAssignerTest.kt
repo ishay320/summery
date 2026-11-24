@@ -101,4 +101,26 @@ class SpeakerAssignerTest {
         )
         assertEquals(mapOf(50_000L to 0), result)
     }
+
+    @Test
+    fun tinySpeakerIsMergedIntoThePreviousOne() {
+        val segments = listOf(seg(0, 20000), seg(20000, 21000), seg(21000, 60000), seg(60000, 100000))
+        val assignment = mapOf(0L to 0, 20000L to 2, 21000L to 1, 60000L to 0)
+        val merged = SpeakerAssigner.mergeTinySpeakers(segments, assignment)
+        assertEquals(mapOf(0L to 0, 20000L to 0, 21000L to 1, 60000L to 0), merged)
+    }
+
+    @Test
+    fun speakersAboveTheShareAreKept() {
+        val segments = listOf(seg(0, 10000), seg(10000, 20000))
+        val assignment = mapOf(0L to 0, 10000L to 1)
+        assertEquals(assignment, SpeakerAssigner.mergeTinySpeakers(segments, assignment))
+    }
+
+    @Test
+    fun firstSegmentOfATinySpeakerTakesTheNextSpeaker() {
+        val segments = listOf(seg(0, 500), seg(500, 50000))
+        val merged = SpeakerAssigner.mergeTinySpeakers(segments, mapOf(0L to 1, 500L to 0))
+        assertEquals(mapOf(0L to 0, 500L to 0), merged)
+    }
 }

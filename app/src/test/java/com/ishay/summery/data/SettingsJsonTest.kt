@@ -20,7 +20,7 @@ class SettingsJsonTest {
             segmentationModelId = "dia-seg-pyannote3",
             embeddingModelId = "dia-emb-wespeaker-resnet34-lm",
             numSpeakers = 3,
-            clusterThreshold = 0.7f,
+            clusterThreshold = 0.35f,
             minDurationOnSec = 0.3f,
             minDurationOffSec = 0.9f,
             threads = 4,
@@ -34,6 +34,13 @@ class SettingsJsonTest {
         val old = decodeDiarization("""{"segmentationModelId":"dia-seg-pyannote3-int8","embeddingModelId":"dia-emb-campplus-zhen"}""")
         assertEquals("dia-seg-pyannote3", old.segmentationModelId)
         assertEquals("dia-emb-wespeaker-resnet34-lm", old.embeddingModelId)
+    }
+
+    @Test
+    fun oldHighClusterThresholdsAreReplacedByTheNewDefault() {
+        assertEquals(0.3f, decodeDiarization("""{"clusterThreshold":0.7}""").clusterThreshold, 0f)
+        assertEquals(0.3f, decodeDiarization("""{"clusterThreshold":0.5}""").clusterThreshold, 0f)
+        assertEquals(0.4f, decodeDiarization("""{"clusterThreshold":0.4}""").clusterThreshold, 0f)
     }
 
     @Test

@@ -182,7 +182,7 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
             DebouncedSlider(
                 value = dia.clusterThreshold,
                 onCommit = { value -> updateDia { it.copy(clusterThreshold = value) } },
-                range = 0.3f..0.9f,
+                range = 0.1f..0.6f,
                 steps = 11,
                 enabled = auto,
                 valueText = { String.format("%.2f", it) },

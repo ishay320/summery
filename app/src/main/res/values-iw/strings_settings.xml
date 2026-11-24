@@ -179,7 +179,7 @@
     <string name="set_dia_speakers_custom_field">מספר מדויק של דוברים</string>
     <string name="set_dia_speakers_help">אם ידוע לכם כמה אנשים דיברו, קביעת המספר בדרך כלל מדויקת יותר מאוטומטי.</string>
     <string name="set_dia_sensitivity">רגישות</string>
-    <string name="set_dia_sensitivity_help">נמוך = יותר דוברים, גבוה = פחות. פועל רק במצב אוטומטי.</string>
+    <string name="set_dia_sensitivity_help">נמוך = יותר דוברים, גבוה = פחות. פועל רק במצב אוטומטי. סביב 0.3 עבד בהקלטה אמיתית של 4 אנשים; 0.5 ומעלה איחד את כולם לדובר אחד. אם עדיין מזוהה דובר אחד, הורידו את הערך או קבעו מספר דוברים.</string>
     <string name="set_dia_min_turn">אורך מינימלי של קטע דיבור</string>
     <string name="set_dia_min_turn_help">דיבור קצר מזה מתעלמים ממנו.</string>
     <string name="set_dia_merge">איחוד הפסקות קצרות מ-</string>

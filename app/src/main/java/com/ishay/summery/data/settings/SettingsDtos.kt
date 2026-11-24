@@ -61,9 +61,12 @@ fun DiarizationSettings.toDto() = DiarizationDto(
 private fun String?.orDefaultSegmentation() = if (this == "dia-seg-pyannote3") this else DiarizationSettings().segmentationModelId
 private fun String?.orDefaultEmbedding() = if (this == "dia-emb-wespeaker-resnet34-lm") this else DiarizationSettings().embeddingModelId
 
+/** Earlier defaults (0.5 and 0.7) merged every voice into one speaker on real recordings; values above 0.45 are replaced. */
+private fun Float.orDefaultThreshold() = if (this > 0.45f) DiarizationSettings().clusterThreshold else this
+
 fun DiarizationDto.toDomain() = DiarizationSettings(
     enabled, autoRun, segmentationModelId.orDefaultSegmentation(), embeddingModelId.orDefaultEmbedding(), numSpeakers,
-    clusterThreshold, minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
+    clusterThreshold.orDefaultThreshold(), minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
 )
 
 internal val settingsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
