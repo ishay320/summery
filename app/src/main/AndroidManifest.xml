@@ -79,6 +79,11 @@
             android:exported="false" />
 
         <service
+            android:name=".diarize.DiarizeProcessService"
+            android:process=":diarize"
+            android:exported="false" />
+
+        <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />

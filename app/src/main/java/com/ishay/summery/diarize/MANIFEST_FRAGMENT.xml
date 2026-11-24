@@ -1,4 +1,10 @@
 <!-- Merge into app/src/main/AndroidManifest.xml. DiarizeWorker is a plain HiltWorker; it runs under WorkManager's SystemForegroundService (dataSync). -->
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-<!-- Needs android:largeHeap="true" on <application>: the whole recording is held as one float array (~230 MB per hour). -->
+<!-- android:largeHeap="true" on <application> also applies to the :diarize process, which holds the whole signal (~230 MB per hour). -->
+
+<!-- Isolated process for sherpa-onnx: cancelling kills it (it kills itself on unbind). Goes inside <application>. -->
+<service
+    android:name=".diarize.DiarizeProcessService"
+    android:process=":diarize"
+    android:exported="false" />

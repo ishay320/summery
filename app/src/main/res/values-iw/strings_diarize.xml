@@ -11,4 +11,6 @@
     <string name="dia_error_decode">לא ניתן לפענח את קובץ האודיו.</string>
     <string name="dia_error_memory">אין מספיק זיכרון לזיהוי דוברים בהקלטה זו.</string>
     <string name="dia_error_engine">זיהוי הדוברים נכשל: %1$s</string>
+    <string name="dia_error_process_died">תהליך זיהוי הדוברים נעצר במפתיע (חוסר זיכרון?). נסו שוב.</string>
+    <string name="dia_error_timeout">זיהוי הדוברים ארך זמן רב מדי ונעצר (%1$d דקות).</string>
 </resources>

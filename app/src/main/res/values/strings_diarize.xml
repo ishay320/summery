@@ -11,4 +11,6 @@
     <string name="dia_error_decode">Could not decode this audio file.</string>
     <string name="dia_error_memory">Not enough memory to identify speakers in this recording.</string>
     <string name="dia_error_engine">Speaker identification failed: %1$s</string>
+    <string name="dia_error_process_died">The speaker identification process stopped unexpectedly (out of memory?). Try again.</string>
+    <string name="dia_error_timeout">Speaker identification took too long and was stopped (%1$d min).</string>
 </resources>
