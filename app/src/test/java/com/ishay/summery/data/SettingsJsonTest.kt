@@ -70,4 +70,12 @@ class SettingsJsonTest {
         prefs[stringPreferencesKey("transcriptionEngine")] = "BOGUS"
         assertEquals(TranscriptionEngine.WHISPER, prefs.toSettings().transcriptionEngine)
     }
+
+    @Test
+    fun liveTranscribeDefaultsToFalseAndRoundTrips() = with(SettingsRepositoryImpl) {
+        assertEquals(false, mutablePreferencesOf().toSettings().liveTranscribe)
+        val prefs = mutablePreferencesOf()
+        prefs.write(AppSettings(liveTranscribe = true))
+        assertEquals(true, prefs.toSettings().liveTranscribe)
+    }
 }

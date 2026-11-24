@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import com.ishay.summery.R
+import com.ishay.summery.domain.LiveTranscriber
 import com.ishay.summery.domain.Pipeline
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
@@ -47,6 +48,7 @@ class RecordingService : Service() {
     @Inject lateinit var storage: AudioStorage
     @Inject lateinit var recordings: RecordingRepository
     @Inject lateinit var pipeline: Pipeline
+    @Inject lateinit var liveTranscriber: LiveTranscriber
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ticker: Job? = null
@@ -64,6 +66,7 @@ class RecordingService : Service() {
         var pauseReason: PauseReason? = null
         var pausedAt = 0L
         var finishing = false
+        var capture: LiveCapture? = null
 
         fun elapsedMs(): Long =
             accumulatedMs + if (paused) 0L else SystemClock.elapsedRealtime() - runningSince
@@ -164,7 +167,13 @@ class RecordingService : Service() {
         wakeLock.acquire()
 
         requestFocus()
-        session = ActiveSession(files, recorder, wakeLock)
+        val active = ActiveSession(files, recorder, wakeLock)
+        // The file stays the source of truth: any live-capture problem only drops live text.
+        if (liveTranscriber.start()) {
+            val capture = LiveCapture(liveTranscriber) { scope.launch { onLiveFailure(active) } }
+            if (capture.start()) active.capture = capture else liveTranscriber.abort()
+        }
+        session = active
         holder.activeFile = files.audio.absolutePath
         lastPublished = null
         publish()
@@ -193,6 +202,10 @@ class RecordingService : Service() {
             stop(getString(R.string.rec_error_failed, e.message ?: e.javaClass.simpleName))
             return
         }
+        s.capture?.let {
+            it.setPaused(true)
+            liveTranscriber.pause()
+        }
         val now = SystemClock.elapsedRealtime()
         s.accumulatedMs += now - s.runningSince
         s.paused = true
@@ -212,6 +225,10 @@ class RecordingService : Service() {
         }
         s.runningSince = SystemClock.elapsedRealtime()
         s.paused = false
+        s.capture?.let {
+            liveTranscriber.resume()
+            it.setPaused(false)
+        }
         s.pauseReason = null
         requestFocus()
         publish()
@@ -227,6 +244,16 @@ class RecordingService : Service() {
 
     private suspend fun finish(s: ActiveSession, errorMessage: String?) {
         val elapsed = s.elapsedMs()
+        // Capture thread first, so no feed() races with finish().
+        var liveOpen = s.capture != null
+        s.capture?.let { capture ->
+            withContext(Dispatchers.IO) { capture.stop() }
+            s.capture = null
+            if (capture.failed) {
+                liveTranscriber.abort()
+                liveOpen = false
+            }
+        }
         try {
             s.recorder.stop()
         } catch (e: RuntimeException) {
@@ -243,6 +270,10 @@ class RecordingService : Service() {
             val duration = if (probed > 0) probed else elapsed
             if (duration < MIN_DURATION_MS || !audio.exists() || audio.length() == 0L) {
                 withContext(Dispatchers.IO) { storage.discard(s.files) }
+                if (liveOpen) {
+                    liveTranscriber.abort()
+                    liveOpen = false
+                }
                 if (error == null) {
                     Toast.makeText(applicationContext, R.string.rec_toast_too_short, Toast.LENGTH_LONG).show()
                 }
@@ -257,11 +288,23 @@ class RecordingService : Service() {
                     ),
                 )
                 storage.clearMarker(s.files)
+                if (liveOpen) {
+                    getSystemService(NotificationManager::class.java)
+                        .notify(RecordingNotifications.ID, RecordingNotifications.buildFinishing(this))
+                    try {
+                        withContext(NonCancellable) { liveTranscriber.finish(id) }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Live transcript finish failed; offline transcription will run", e)
+                        liveTranscriber.abort()
+                    }
+                    liveOpen = false
+                }
                 pipeline.onNewRecording(id)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Saving recording failed", e)
             error = getString(R.string.rec_error_save, e.message ?: e.javaClass.simpleName)
+            if (liveOpen) liveTranscriber.abort()
         }
 
         session = null
@@ -269,6 +312,14 @@ class RecordingService : Service() {
         holder.set(error?.let { RecorderState.Error(it) } ?: RecorderState.Idle)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun onLiveFailure(s: ActiveSession) {
+        val capture = s.capture ?: return
+        if (s.finishing) return
+        s.capture = null
+        liveTranscriber.abort()
+        scope.launch(Dispatchers.IO) { capture.stop() }
     }
 
     private fun fail(message: String) {
@@ -314,6 +365,11 @@ class RecordingService : Service() {
         val s = session
         if (s != null && !s.finishing) {
             // Killed mid-recording: keep file and marker, RecordingRecovery adopts it on the next app start.
+            if (s.capture != null) {
+                s.capture?.stop()
+                s.capture = null
+                liveTranscriber.abort()
+            }
             try {
                 s.recorder.stop()
             } catch (e: RuntimeException) {

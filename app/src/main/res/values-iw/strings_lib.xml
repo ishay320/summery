@@ -104,4 +104,11 @@
     <string name="lib_chip_speakers_running">מזהה דוברים</string>
     <string name="lib_chip_speakers_done">הדוברים זוהו</string>
     <string name="lib_chip_speakers_failed">זיהוי הדוברים נכשל</string>
+
+    <!-- live transcript -->
+    <string name="lib_live_badge">חי</string>
+    <string name="lib_live_finishing">מסיים את התמלול…</string>
+    <string name="lib_live_listening">מאזין…</string>
+    <string name="lib_live_expand">הרחבת התמלול החי</string>
+    <string name="lib_live_collapse">כיווץ התמלול החי</string>
 </resources>

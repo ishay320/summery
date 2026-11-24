@@ -46,6 +46,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val whisperUseGpu = booleanPreferencesKey("whisperUseGpu")
         val transcriptionEngine = stringPreferencesKey("transcriptionEngine")
         val zipformerModelId = stringPreferencesKey("zipformerModelId")
+        val liveTranscribe = booleanPreferencesKey("liveTranscribe")
         val language = stringPreferencesKey("language")
         val glossary = stringPreferencesKey("glossary")
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
@@ -74,6 +75,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 transcriptionEngine = TranscriptionEngine.entries.firstOrNull { it.name == this[Keys.transcriptionEngine] }
                     ?: TranscriptionEngine.WHISPER,
                 zipformerModelId = this[Keys.zipformerModelId],
+                liveTranscribe = this[Keys.liveTranscribe] ?: d.liveTranscribe,
                 language = this[Keys.language] ?: d.language,
                 glossary = this[Keys.glossary] ?: d.glossary,
                 watchedFolderUri = this[Keys.watchedFolderUri],
@@ -100,6 +102,7 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.whisperUseGpu] = s.whisperUseGpu
             this[Keys.transcriptionEngine] = s.transcriptionEngine.name
             setOrRemove(Keys.zipformerModelId, s.zipformerModelId)
+            this[Keys.liveTranscribe] = s.liveTranscribe
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
             setOrRemove(Keys.watchedFolderUri, s.watchedFolderUri)

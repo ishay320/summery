@@ -261,3 +261,29 @@ interface WhisperAcceleration {
     /** Times one 30 s window on CPU and on GPU with the active model (synthetic audio; encoder-dominated). A failed GPU run auto-disables the GPU. */
     suspend fun benchmark(): AccelerationBenchmark
 }
+
+// ------------------------------------------------------------------ live transcription while recording
+
+/**
+ * Impl: transcribe slice (streaming Zipformer via sherpa-onnx). Driven by the recording service, which feeds 16 kHz mono
+ * float PCM from its own AudioRecord. Only works when settings.liveTranscribe && engine == ZIPFORMER_HE && the model is
+ * installed; otherwise [start] returns false and recording proceeds without live text.
+ * Timeline = audio actually fed (paused time is not fed), which matches the recorded file's timeline.
+ */
+interface LiveTranscriber {
+    val state: kotlinx.coroutines.flow.StateFlow<LiveTranscriptState>
+    /** Starts a session; false = not available (reason logged). */
+    fun start(): Boolean
+    /** Called from the capture thread, ~every 100 ms; must not block. [length] valid samples in [pcm]. */
+    fun feed(pcm: FloatArray, length: Int)
+    fun pause()
+    fun resume()
+    /**
+     * Flushes the recognizer and persists all segments (TranscriptRepository.appendSegments, modelId/language),
+     * then sets Recording.transcriptStatus = DONE (progress 1f). Returns true when a complete transcript was stored
+     * (so the pipeline can skip offline transcription). Clears the live state.
+     */
+    suspend fun finish(recordingId: Long): Boolean
+    /** Drops the session without saving (recording discarded/failed). */
+    fun abort()
+}

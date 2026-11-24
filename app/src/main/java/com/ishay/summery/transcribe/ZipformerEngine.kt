@@ -48,8 +48,8 @@ internal class ZipformerEngine private constructor(private val recognizer: Onlin
 
     companion object {
         private const val TAG = "Asr"
-        private const val SAMPLE_RATE = 16_000
-        private const val TAIL_PAD_SAMPLES = SAMPLE_RATE * 3 / 2
+        const val SAMPLE_RATE = 16_000
+        const val TAIL_PAD_SAMPLES = SAMPLE_RATE * 3 / 2
 
         const val ENCODER = "encoder.int8.onnx"
         const val DECODER = "decoder.int8.onnx"
@@ -59,7 +59,11 @@ internal class ZipformerEngine private constructor(private val recognizer: Onlin
         fun filesPresent(dir: File): Boolean =
             dir.isDirectory && listOf(ENCODER, DECODER, JOINER, TOKENS).all { File(dir, it).isFile }
 
-        fun create(dir: File, threads: Int): ZipformerEngine {
+        fun create(dir: File, threads: Int): ZipformerEngine =
+            ZipformerEngine(createRecognizer(dir, threads, endpointDetection = false))
+
+        /** int8 CPU recognizer. [endpointDetection] uses sherpa's default endpoint rules (2.4 s / 1.2 s trailing silence, 20 s utterance). */
+        fun createRecognizer(dir: File, threads: Int, endpointDetection: Boolean): OnlineRecognizer {
             val config = OnlineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                 modelConfig = OnlineModelConfig(
@@ -74,9 +78,9 @@ internal class ZipformerEngine private constructor(private val recognizer: Onlin
                     modelType = "zipformer2",
                 ),
                 decodingMethod = "greedy_search",
-                enableEndpoint = false,
+                enableEndpoint = endpointDetection,
             )
-            return ZipformerEngine(OnlineRecognizer(assetManager = null, config = config))
+            return OnlineRecognizer(assetManager = null, config = config)
         }
     }
 }

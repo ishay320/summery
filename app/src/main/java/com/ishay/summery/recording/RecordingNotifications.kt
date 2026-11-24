@@ -59,6 +59,19 @@ internal object RecordingNotifications {
         return builder.build()
     }
 
+    fun buildFinishing(context: Context): Notification =
+        NotificationCompat.Builder(context, NotificationChannels.RECORDING)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(context.getString(R.string.rec_notif_title))
+            .setContentText(context.getString(R.string.rec_notif_finishing))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setProgress(0, 0, true)
+            .build()
+
     private fun servicePendingIntent(context: Context, action: String, requestCode: Int): PendingIntent =
         PendingIntent.getService(
             context,

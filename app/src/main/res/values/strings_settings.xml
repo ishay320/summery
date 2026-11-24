@@ -236,4 +236,8 @@
     <string name="set_dia_preset_note">Same models as pyannote 3.1 (ivrit.ai fork); the Hebrew-specific segmentation weights are not available in a format the app can use yet.</string>
     <string name="set_dia_preset_threshold_note">Sets automatic speaker count, sensitivity 0.70 and no pause merging. The pyannote threshold (0.7045) is on a different scale from this app\'s clustering, so treat 0.70 as a starting suggestion and adjust the slider.</string>
     <string name="set_dia_preset_missing">The wespeaker-resnet34-lm embedding model is not in the catalog of this build; the preset leaves your embedding choice unchanged.</string>
+
+    <string name="set_live_title">Transcribe while recording</string>
+    <string name="set_live_desc">Shows the transcript live and has it ready when you stop. Uses the Zipformer engine (not Whisper) and extra CPU/battery while recording.</string>
+    <string name="set_live_unavailable">Select the Zipformer engine and download its model first.</string>
 </resources>

@@ -5,6 +5,7 @@
     <string name="rec_notif_text_recording">מקליט %1$s</string>
     <string name="rec_notif_text_paused">מושהה %1$s</string>
     <string name="rec_notif_text_paused_focus">מושהה: אפליקציה אחרת תפסה את השמע (%1$s)</string>
+    <string name="rec_notif_finishing">מסיים תמלול…</string>
     <string name="rec_action_pause">השהה</string>
     <string name="rec_action_resume">המשך</string>
     <string name="rec_action_stop">עצור</string>

@@ -100,4 +100,11 @@
     <string name="lib_chip_speakers_running">Identifying speakers</string>
     <string name="lib_chip_speakers_done">Speakers identified</string>
     <string name="lib_chip_speakers_failed">Speakers failed</string>
+
+    <!-- live transcript -->
+    <string name="lib_live_badge">Live</string>
+    <string name="lib_live_finishing">Finishing transcript…</string>
+    <string name="lib_live_listening">Listening…</string>
+    <string name="lib_live_expand">Expand live transcript</string>
+    <string name="lib_live_collapse">Collapse live transcript</string>
 </resources>

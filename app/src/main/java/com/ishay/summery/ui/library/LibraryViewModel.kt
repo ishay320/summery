@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.domain.TranscriptionEngine
 import com.ishay.summery.domain.Exporter
+import com.ishay.summery.domain.LiveTranscriber
+import com.ishay.summery.domain.LiveTranscriptState
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.Pipeline
 import com.ishay.summery.domain.ProviderConfig
@@ -71,6 +73,7 @@ class LibraryViewModel @Inject constructor(
     private val importer: RecordingImporter,
     private val pipeline: Pipeline,
     private val exporter: Exporter,
+    liveTranscriber: LiveTranscriber,
     modelManager: ModelManager,
     settingsRepository: SettingsRepository,
     private val secretStore: SecretStore,
@@ -91,6 +94,8 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val recorderState: StateFlow<RecorderState> = recorder.state
+
+    val liveState: StateFlow<LiveTranscriptState> = liveTranscriber.state
 
     private val _importing = MutableStateFlow(0)
     val importing: StateFlow<Boolean> = _importing

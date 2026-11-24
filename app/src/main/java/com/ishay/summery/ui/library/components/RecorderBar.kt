@@ -36,11 +36,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
+import com.ishay.summery.domain.LiveTranscriptState
 import com.ishay.summery.domain.RecorderState
 
 @Composable
 fun RecorderBar(
     state: RecorderState,
+    live: LiveTranscriptState,
     importing: Boolean,
     showImport: Boolean,
     onRecord: () -> Unit,
@@ -56,9 +58,17 @@ fun RecorderBar(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            when (state) {
-                is RecorderState.Recording -> RecordingControls(state, onPause, onResume, onStop)
-                else -> IdleControls(importing, showImport, onRecord, onImport)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val recording = state is RecorderState.Recording
+                // Not recording but still active = the live transcriber is flushing the last window.
+                if (live.active && !recording) LiveTranscriptPanel(live, finishing = true)
+                when (state) {
+                    is RecorderState.Recording -> {
+                        RecordingControls(state, onPause, onResume, onStop)
+                        if (live.active) LiveTranscriptPanel(live, finishing = false)
+                    }
+                    else -> IdleControls(importing, showImport, onRecord, onImport)
+                }
             }
         }
     }

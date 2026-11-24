@@ -211,6 +211,15 @@ data class AppSettings(
     /** Which ASR engine transcribes (default: the fast Hebrew zipformer). ZIPFORMER_HE needs the model in [zipformerModelId] (sherpa-onnx, CPU, much faster). */
     val transcriptionEngine: TranscriptionEngine = TranscriptionEngine.ZIPFORMER_HE,
     val zipformerModelId: String? = null,
+    /** Transcribe live while recording (needs the Zipformer engine + its model). The transcript is ready when recording stops. */
+    val liveTranscribe: Boolean = false,
+)
+
+/** Live transcript shown while recording. [lines] are finished segments (recording timeline), [partial] the current unfinished text. */
+data class LiveTranscriptState(
+    val active: Boolean = false,
+    val lines: List<Segment> = emptyList(),
+    val partial: String = "",
 )
 
 data class AccelerationStatus(

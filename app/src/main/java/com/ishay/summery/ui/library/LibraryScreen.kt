@@ -86,6 +86,7 @@ fun LibraryScreen(
     val recordings by viewModel.recordingList.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val recorderState by viewModel.recorderState.collectAsStateWithLifecycle()
+    val liveState by viewModel.liveState.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val needsModel by viewModel.needsModel.collectAsStateWithLifecycle()
     val speakersEnabled by viewModel.speakersEnabled.collectAsStateWithLifecycle()
@@ -230,6 +231,7 @@ fun LibraryScreen(
         bottomBar = {
             RecorderBar(
                 state = recorderState,
+                live = liveState,
                 importing = importing,
                 showImport = !selecting,
                 onRecord = onRecord,

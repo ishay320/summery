@@ -79,6 +79,8 @@ data class ModelsUi(
     val rows: List<ModelRow>,
     val zipformerRows: List<ModelRow>,
     val engine: TranscriptionEngine,
+    val liveTranscribe: Boolean,
+    val zipformerReady: Boolean,
     val wifiOnly: Boolean,
     /** True when the current default network is metered or absent. */
     val onMeteredNetwork: Boolean,
@@ -126,6 +128,8 @@ class ModelsViewModel @Inject constructor(
             zipformerRows = all.filter { it.kind == ModelKind.ASR_ZIPFORMER }
                 .map { ModelRow(it, installedById[it.id], downloads[it.id], it.id == settings.zipformerModelId) },
             engine = settings.transcriptionEngine,
+            liveTranscribe = settings.liveTranscribe,
+            zipformerReady = settings.zipformerModelId?.let { it in installedById } == true,
             wifiOnly = settings.wifiOnlyDownloads,
             onMeteredNetwork = !unmetered,
         )
@@ -141,6 +145,10 @@ class ModelsViewModel @Inject constructor(
 
     fun use(id: String) {
         settingsWriteScope.launch { settingsRepository.update { it.copy(activeModelId = id) } }
+    }
+
+    fun setLiveTranscribe(value: Boolean) {
+        settingsWriteScope.launch { settingsRepository.update { it.copy(liveTranscribe = value) } }
     }
 
     fun useZipformer(id: String) {
@@ -227,6 +235,19 @@ fun ModelsSettingsScreen(onBack: () -> Unit) {
         }
         LazyColumn(Modifier.fillMaxWidth()) {
             item { EngineSelector(state.engine, vm::setEngine) }
+            item {
+                val available = state.engine == TranscriptionEngine.ZIPFORMER_HE && state.zipformerReady
+                Column {
+                    SwitchRow(
+                        title = stringResource(R.string.set_live_title),
+                        supporting = stringResource(R.string.set_live_desc),
+                        checked = state.liveTranscribe && available,
+                        enabled = available,
+                        onCheckedChange = vm::setLiveTranscribe,
+                    )
+                    if (!available) HelperText(stringResource(R.string.set_live_unavailable))
+                }
+            }
             item {
                 Column {
                     SwitchRow(

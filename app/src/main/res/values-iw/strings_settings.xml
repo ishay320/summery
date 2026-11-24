@@ -229,4 +229,8 @@
     <string name="set_dia_preset_note">אותם מודלים כמו pyannote 3.1 (הפיצול של ivrit.ai); משקלות הפילוח הייעודיים לעברית עדיין לא זמינים בפורמט שהאפליקציה יכולה להשתמש בו.</string>
     <string name="set_dia_preset_threshold_note">מגדיר מספר דוברים אוטומטי, רגישות 0.70 וללא איחוד הפסקות. סף pyannote ‏(0.7045) הוא בסולם שונה מהאשכול באפליקציה, לכן 0.70 הוא הצעה להתחלה; כווננו בהתאם במחוון.</string>
     <string name="set_dia_preset_missing">מודל ההטמעה wespeaker-resnet34-lm אינו בקטלוג של הגרסה הזו; התבנית משאירה את בחירת ההטמעה שלכם ללא שינוי.</string>
+
+    <string name="set_live_title">תמלול בזמן הקלטה</string>
+    <string name="set_live_desc">מציג את התמלול בזמן אמת והוא מוכן כשעוצרים. משתמש במנוע Zipformer (לא Whisper) וצורך מעבד וסוללה נוספים בזמן ההקלטה.</string>
+    <string name="set_live_unavailable">בחרו קודם את מנוע Zipformer והורידו את המודל שלו.</string>
 </resources>

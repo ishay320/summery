@@ -50,7 +50,8 @@ class PipelineImpl @Inject constructor(
         scope.launch {
             val s = settingsRepository.current()
             if (!s.autoTranscribe) return@launch
-            enqueueFullChain(recordingId, s, ExistingWorkPolicy.KEEP)
+            val transcribed = recordings.get(recordingId)?.transcriptStatus == StageStatus.DONE
+            enqueueFullChain(recordingId, s, ExistingWorkPolicy.KEEP, skipTranscribe = transcribed)
         }
     }
 
@@ -130,17 +131,28 @@ class PipelineImpl @Inject constructor(
     private fun heavyConstraints(s: AppSettings): Constraints =
         Constraints.Builder().setRequiresCharging(s.transcribeOnlyWhileCharging).build()
 
-    private suspend fun enqueueFullChain(recordingId: Long, s: AppSettings, policy: ExistingWorkPolicy) {
-        recordings.setTranscriptStatus(recordingId, StageStatus.QUEUED)
+    /** [skipTranscribe]: transcript already complete (live transcription), chain starts at the next stage. */
+    private suspend fun enqueueFullChain(
+        recordingId: Long,
+        s: AppSettings,
+        policy: ExistingWorkPolicy,
+        skipTranscribe: Boolean = false,
+    ) {
+        if (!skipTranscribe) recordings.setTranscriptStatus(recordingId, StageStatus.QUEUED)
         val diarize = s.diarization.autoRun && diarizationConfigured(s)
         if (diarize) recordings.setSpeakersStatus(recordingId, StageStatus.QUEUED)
         if (s.autoSummarize) recordings.setSummaryStatus(recordingId, StageStatus.QUEUED)
         val data = idData(recordingId)
         val heavy = heavyConstraints(s)
-        var chain = workManager.beginUniqueWork(chainName(recordingId), policy, request<TranscribeWorker>(data, heavy))
-        if (diarize) chain = chain.then(request<DiarizeWorker>(data, heavy))
-        if (s.autoSummarize) chain = chain.then(request<SummarizeWorker>(data))
-        if (s.notifyOnDone) chain = chain.then(request<NotifyWorker>(data))
+        val requests = buildList {
+            if (!skipTranscribe) add(request<TranscribeWorker>(data, heavy))
+            if (diarize) add(request<DiarizeWorker>(data, heavy))
+            if (s.autoSummarize) add(request<SummarizeWorker>(data))
+            if (s.notifyOnDone) add(request<NotifyWorker>(data))
+        }
+        if (requests.isEmpty()) return
+        var chain = workManager.beginUniqueWork(chainName(recordingId), policy, requests.first())
+        for (r in requests.drop(1)) chain = chain.then(r)
         chain.enqueue()
     }
 
