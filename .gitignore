@@ -12,3 +12,4 @@ build/
 *.keystore
 *.jks
 /app/libs/*.aar
+.kotlin/
