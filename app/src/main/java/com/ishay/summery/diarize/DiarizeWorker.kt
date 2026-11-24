@@ -53,8 +53,10 @@ class DiarizeWorker @AssistedInject constructor(
             withContext(NonCancellable) { releaseQueuedIfUserCancelled(recordingId) }
             Result.retry()
         } catch (e: Exception) {
-            val message = if (e is DiarizeException) e.localized(applicationContext) else e.message ?: e.javaClass.simpleName
-            Result.failure(workDataOf(KEY_ERROR to message))
+            // Speaker identification is optional: the failure is already stored in Recording.speakersStatus/error, and
+            // returning failure would cancel the rest of the chain (the summary). Report success so the chain continues.
+            Log.w("DiarizeWorker", "speaker identification failed: " + (e.message ?: e.javaClass.simpleName))
+            Result.success(workDataOf(WorkKeys.RECORDING_ID to recordingId, KEY_ERROR to (if (e is DiarizeException) e.localized(applicationContext) else e.message ?: e.javaClass.simpleName)))
         }
     }
 
