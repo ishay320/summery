@@ -62,6 +62,8 @@ interface TranscriptRepository {
 /** Impl: diarize slice. In-memory live progress of the running speaker identification; null when not running. */
 interface SpeakerProgress {
     fun observe(recordingId: Long): Flow<SpeakerProgressState?>
+    /** Progress of every running identification, keyed by recording id (for the library list). */
+    fun observeAll(): Flow<Map<Long, SpeakerProgressState>>
 }
 
 /** Impl: data slice. */

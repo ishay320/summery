@@ -16,6 +16,8 @@ import com.ishay.summery.domain.ProviderType
 import com.ishay.summery.domain.RecorderController
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.SpeakerProgressState
+import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.RecordingImporter
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SecretStore
@@ -74,6 +76,7 @@ class LibraryViewModel @Inject constructor(
     private val pipeline: Pipeline,
     private val exporter: Exporter,
     liveTranscriber: LiveTranscriber,
+    speakerProgressSource: SpeakerProgress,
     modelManager: ModelManager,
     settingsRepository: SettingsRepository,
     private val secretStore: SecretStore,
@@ -101,6 +104,9 @@ class LibraryViewModel @Inject constructor(
     val importing: StateFlow<Boolean> = _importing
         .map { it > 0 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val speakerProgress: StateFlow<Map<Long, SpeakerProgressState>> = speakerProgressSource.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val speakersEnabled: StateFlow<Boolean> = settingsRepository.settings
         .map { it.diarization.enabled }

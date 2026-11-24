@@ -38,6 +38,8 @@ class SpeakerProgressImpl @Inject constructor() : SpeakerProgress {
 
     override fun observe(recordingId: Long): Flow<SpeakerProgressState?> = states.map { it[recordingId] }.distinctUntilChanged()
 
+    override fun observeAll(): Flow<Map<Long, SpeakerProgressState>> = states
+
     fun update(recordingId: Long, stage: SpeakerStage, localFraction: Float) {
         val startedAt = states.value[recordingId]?.startedAtMs?.takeIf { it > 0 } ?: System.currentTimeMillis()
         val state = SpeakerProgressState(stage, SpeakerProgressMath.overall(stage, localFraction), startedAt)

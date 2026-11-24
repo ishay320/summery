@@ -77,6 +77,7 @@ fun RecordingListItem(
     selectionMode: Boolean,
     selected: Boolean,
     speakersEnabled: Boolean = false,
+    speakerProgress: Float? = null,
     modifier: Modifier = Modifier,
 ) {
     val requestDelete by rememberUpdatedState { actions.onDelete(recording) }
@@ -115,7 +116,7 @@ fun RecordingListItem(
                 }
             }
         },
-        content = { RecordingCard(recording, actions, selectionMode, selected, speakersEnabled) },
+        content = { RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress) },
     )
 }
 
@@ -127,6 +128,7 @@ private fun RecordingCard(
     selectionMode: Boolean,
     selected: Boolean,
     speakersEnabled: Boolean,
+    speakerProgress: Float?,
 ) {
     val context = LocalContext.current
     val checkboxDescription = stringResource(
@@ -215,12 +217,18 @@ private fun RecordingCard(
                     if (recording.speakersStatus != StageStatus.NONE ||
                         (speakersEnabled && recording.transcriptStatus == StageStatus.DONE)
                     ) {
-                        SpeakersChip(recording.speakersStatus)
+                        SpeakersChip(recording.speakersStatus, speakerProgress)
                     }
                 }
                 if (recording.transcriptStatus == StageStatus.RUNNING) {
                     LinearProgressIndicator(
                         progress = { recording.transcriptProgress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (recording.speakersStatus == StageStatus.RUNNING && speakerProgress != null) {
+                    LinearProgressIndicator(
+                        progress = { speakerProgress.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

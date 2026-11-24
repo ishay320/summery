@@ -111,4 +111,5 @@
     <string name="lib_live_listening">מאזין…</string>
     <string name="lib_live_expand">הרחבת התמלול החי</string>
     <string name="lib_live_collapse">כיווץ התמלול החי</string>
+    <string name="lib_chip_speakers_running_pct">מזהה דוברים %1$d%%</string>
 </resources>

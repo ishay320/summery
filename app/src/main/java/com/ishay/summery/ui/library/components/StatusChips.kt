@@ -38,11 +38,13 @@ fun SummaryChip(status: StageStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SpeakersChip(status: StageStatus, modifier: Modifier = Modifier) {
+fun SpeakersChip(status: StageStatus, progress: Float?, modifier: Modifier = Modifier) {
     val label = when (status) {
         StageStatus.NONE -> stringResource(R.string.lib_chip_speakers_none)
         StageStatus.QUEUED -> stringResource(R.string.lib_chip_speakers_queued)
-        StageStatus.RUNNING -> stringResource(R.string.lib_chip_speakers_running)
+        StageStatus.RUNNING ->
+            if (progress != null) stringResource(R.string.lib_chip_speakers_running_pct, (progress.coerceIn(0f, 1f) * 100).toInt())
+            else stringResource(R.string.lib_chip_speakers_running)
         StageStatus.DONE -> stringResource(R.string.lib_chip_speakers_done)
         StageStatus.FAILED -> stringResource(R.string.lib_chip_speakers_failed)
     }
