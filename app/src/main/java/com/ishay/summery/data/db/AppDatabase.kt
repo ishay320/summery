@@ -1,0 +1,25 @@
+package com.ishay.summery.data.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+
+@Database(
+    entities = [
+        RecordingEntity::class,
+        TranscriptEntity::class,
+        SegmentEntity::class,
+        SummaryEntity::class,
+        UsageEntity::class,
+        RecordingFtsEntity::class,
+    ],
+    version = 1,
+    exportSchema = false,
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun recordingDao(): RecordingDao
+    abstract fun transcriptDao(): TranscriptDao
+    abstract fun summaryDao(): SummaryDao
+    abstract fun usageDao(): UsageDao
+}

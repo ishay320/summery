@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_notif_downloading">Downloading model</string>
+    <string name="model_notif_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="model_err_network">Network error, will retry</string>
+    <string name="model_err_unknown">Download failed</string>
+    <string name="model_err_space">Not enough free storage (%1$d MB needed)</string>
+    <string name="model_err_http">Server returned HTTP %1$d</string>
+    <string name="model_err_hash">Downloaded file is corrupt (checksum mismatch)</string>
+</resources>

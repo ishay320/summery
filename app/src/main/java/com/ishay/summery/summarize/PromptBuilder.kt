@@ -1,0 +1,144 @@
+package com.ishay.summery.summarize
+
+import com.ishay.summery.domain.PromptPreset
+import com.ishay.summery.domain.PromptPresetRepository
+import com.ishay.summery.domain.Segment
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Recording facts available to prompt placeholders. */
+data class PromptContext(
+    val title: String,
+    val createdAt: Long,
+    val durationMs: Long,
+    /** Transcript language code from settings (`he`, `en`, ...). */
+    val languageCode: String,
+)
+
+@Singleton
+class PromptBuilder @Inject constructor(
+    private val presets: PromptPresetRepository,
+) {
+    /** The requested preset, else the built-in `meeting`; null when neither exists. */
+    suspend fun resolvePreset(id: String): PromptPreset? =
+        presets.get(id) ?: presets.get(FALLBACK_PRESET_ID)
+
+    /**
+     * Renders [preset] into the user message. Placeholders are replaced in a single pass, so text inside
+     * [transcriptBody] that looks like a placeholder is never expanded. Without `{{transcript}}` the body is appended.
+     */
+    fun build(
+        preset: PromptPreset,
+        context: PromptContext,
+        transcriptBody: String,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val template = preset.prompt
+        val values = mapOf(
+            "title" to context.title,
+            "date" to DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT, locale)
+                .format(Date(context.createdAt)),
+            "duration" to formatDuration(context.durationMs),
+            "language" to languageName(context.languageCode, hebrewUi = containsHebrew(template)),
+            "transcript" to transcriptBody,
+        )
+        val hasTranscript = PLACEHOLDER.findAll(template).any { it.groupValues[1].lowercase() == "transcript" }
+        val rendered = PLACEHOLDER.replace(template) { m -> values[m.groupValues[1].lowercase()] ?: m.value }
+        return if (hasTranscript) rendered else rendered + TRANSCRIPT_DELIMITER + transcriptBody
+    }
+
+    companion object {
+        const val FALLBACK_PRESET_ID = "meeting"
+        const val TRANSCRIPT_DELIMITER = "\n\n---\n"
+        private val PLACEHOLDER = Regex("""\{\{\s*(\w+)\s*\}\}""")
+
+        /** One line per non-blank segment: `[mm:ss] text` (minutes keep growing past 59). */
+        fun formatTranscript(segments: List<Segment>): List<String> =
+            segments.filter { it.text.isNotBlank() }
+                .map { "[${formatClock(it.startMs)}] ${it.text.trim().replace('\n', ' ')}" }
+
+        fun formatClock(ms: Long): String {
+            val totalSeconds = (ms.coerceAtLeast(0) / 1000)
+            return String.format(Locale.ROOT, "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+        }
+
+        fun formatDuration(ms: Long): String {
+            val totalSeconds = (ms.coerceAtLeast(0) / 1000)
+            return String.format(
+                Locale.ROOT, "%d:%02d:%02d",
+                totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60,
+            )
+        }
+
+        fun languageName(code: String, hebrewUi: Boolean): String {
+            val normalized = code.trim().lowercase().substringBefore('-')
+            val inLocale = if (hebrewUi) Locale.forLanguageTag("he") else Locale.ENGLISH
+            return when (normalized) {
+                "he", "iw" -> if (hebrewUi) "עברית" else "Hebrew"
+                "" -> ""
+                else -> Locale.forLanguageTag(normalized).getDisplayLanguage(inLocale).ifBlank { normalized }
+            }
+        }
+
+        private fun containsHebrew(text: String) = text.any { it in '\u0590'..'\u05FF' }
+    }
+}
+
+/** Splits long transcripts for map-reduce summarization. */
+object TranscriptChunker {
+    /** Single call up to this many estimated tokens. */
+    const val SINGLE_CALL_MAX_TOKENS = 24_000
+
+    /** Target size of each map-step chunk. */
+    const val CHUNK_TOKENS = 12_000
+
+    private const val CHARS_PER_TOKEN = 2.5
+
+    /** Conservative for Hebrew: ~2.5 characters per token. */
+    fun estimateTokens(text: String): Int = estimateTokens(text.length)
+
+    fun estimateTokens(chars: Int): Int = ((chars * 2L + 4) / 5).toInt()
+
+    /**
+     * Greedy split on line (segment) boundaries into chunks of at most [maxTokens] estimated tokens,
+     * no overlap. A single line longer than the limit is cut at whitespace.
+     */
+    fun split(lines: List<String>, maxTokens: Int = CHUNK_TOKENS): List<String> {
+        val maxChars = (maxTokens * CHARS_PER_TOKEN).toInt().coerceAtLeast(1)
+        val chunks = ArrayList<String>()
+        val current = StringBuilder()
+
+        fun flush() {
+            if (current.isNotEmpty()) {
+                chunks += current.toString()
+                current.setLength(0)
+            }
+        }
+
+        for (line in lines.flatMap { cutLine(it, maxChars) }) {
+            val extra = if (current.isEmpty()) line.length else line.length + 1
+            if (current.isNotEmpty() && current.length + extra > maxChars) flush()
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(line)
+        }
+        flush()
+        return chunks
+    }
+
+    private fun cutLine(line: String, maxChars: Int): List<String> {
+        if (line.length <= maxChars) return listOf(line)
+        val parts = ArrayList<String>()
+        var rest = line
+        while (rest.length > maxChars) {
+            val window = rest.substring(0, maxChars)
+            val cut = window.lastIndexOf(' ').takeIf { it > maxChars / 2 } ?: maxChars
+            parts += rest.substring(0, cut)
+            rest = rest.substring(cut).trimStart()
+        }
+        if (rest.isNotEmpty()) parts += rest
+        return parts
+    }
+}

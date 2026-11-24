@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pipe_channel_name">Processing finished</string>
+    <string name="pipe_notify_summary_ready">Summary ready</string>
+    <string name="pipe_notify_transcript_ready">Transcript ready</string>
+    <string name="pipe_export_summary">Summary</string>
+    <string name="pipe_export_transcript">Transcript</string>
+    <string name="pipe_export_duration">Duration</string>
+    <string name="pipe_export_preset">Preset</string>
+</resources>

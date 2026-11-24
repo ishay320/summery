@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Merge into AndroidManifest.xml (build worker). The summarize slice declares no components:
+    SummarizeWorker is a plain HiltWorker run by WorkManager.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- LLM provider calls (Gemini / OpenAI-compatible / Anthropic) and model listing. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+        REQUIRED on <application>: android:usesCleartextTraffic="true"
+        Why: the OpenAI-compatible provider must reach local/LAN LLM servers (Ollama http://192.168.x.x:11434/v1,
+        LM Studio, ...) which usually have no TLS. targetSdk 35 blocks cleartext by default.
+        The app itself restricts http:// to private hosts (loopback, RFC1918, link-local, 100.64/10, *.local, *.lan,
+        *.ts.net, single-label names) and rejects http for public hosts, so the flag does not weaken hosted providers.
+    -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -1,0 +1,12 @@
+<!-- Models slice manifest needs -->
+<!-- network access for downloads -->
+<uses-permission android:name="android.permission.INTERNET" />
+<!-- foreground notification for long downloads -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<!-- WorkManager foreground service must declare dataSync type (merge with other slices' types) -->
+<service
+    android:name="androidx.work.impl.foreground.SystemForegroundService"
+    android:foregroundServiceType="dataSync"
+    tools:node="merge" />

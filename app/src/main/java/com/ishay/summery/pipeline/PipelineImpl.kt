@@ -1,0 +1,123 @@
+package com.ishay.summery.pipeline
+
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.Pipeline
+import com.ishay.summery.domain.RecordingRepository
+import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.SummaryRepository
+import com.ishay.summery.domain.TranscriptRepository
+import com.ishay.summery.domain.WorkKeys
+import com.ishay.summery.summarize.SummarizeWorker
+import com.ishay.summery.transcribe.TranscribeWorker
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Chain semantics: WorkManager default. If a stage fails (or is cancelled) the following stages
+ * do not run; the failing worker records FAILED + error on the Recording itself.
+ */
+@Singleton
+class PipelineImpl @Inject constructor(
+    private val workManager: WorkManager,
+    private val settingsRepository: SettingsRepository,
+    private val recordings: RecordingRepository,
+    private val transcripts: TranscriptRepository,
+    private val summaries: SummaryRepository,
+) : Pipeline {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNewRecording(recordingId: Long) {
+        scope.launch {
+            val s = settingsRepository.current()
+            if (!s.autoTranscribe) return@launch
+            enqueueFullChain(recordingId, s, ExistingWorkPolicy.KEEP)
+        }
+    }
+
+    override fun transcribe(recordingId: Long) {
+        scope.launch {
+            val s = settingsRepository.current()
+            workManager.cancelUniqueWork(summarizeName(recordingId))
+            transcripts.clear(recordingId)
+            summaries.clear(recordingId)
+            enqueueFullChain(recordingId, s, ExistingWorkPolicy.REPLACE)
+        }
+    }
+
+    override fun summarize(recordingId: Long, presetId: String?) {
+        scope.launch {
+            val s = settingsRepository.current()
+            recordings.setSummaryStatus(recordingId, StageStatus.QUEUED)
+            val data = if (presetId != null) {
+                workDataOf(WorkKeys.RECORDING_ID to recordingId, WorkKeys.PRESET_ID to presetId)
+            } else {
+                idData(recordingId)
+            }
+            var chain = workManager.beginUniqueWork(
+                summarizeName(recordingId),
+                ExistingWorkPolicy.REPLACE,
+                request<SummarizeWorker>(data),
+            )
+            if (s.notifyOnDone) chain = chain.then(request<NotifyWorker>(idData(recordingId)))
+            chain.enqueue()
+        }
+    }
+
+    override fun cancel(recordingId: Long) {
+        workManager.cancelUniqueWork(chainName(recordingId))
+        workManager.cancelUniqueWork(summarizeName(recordingId))
+        scope.launch {
+            val r = recordings.get(recordingId) ?: return@launch
+            if (r.transcriptStatus == StageStatus.QUEUED || r.transcriptStatus == StageStatus.RUNNING) {
+                recordings.setTranscriptStatus(recordingId, StageStatus.NONE)
+            }
+            if (r.summaryStatus == StageStatus.QUEUED || r.summaryStatus == StageStatus.RUNNING) {
+                recordings.setSummaryStatus(recordingId, StageStatus.NONE)
+            }
+        }
+    }
+
+    private suspend fun enqueueFullChain(recordingId: Long, s: AppSettings, policy: ExistingWorkPolicy) {
+        recordings.setTranscriptStatus(recordingId, StageStatus.QUEUED)
+        if (s.autoSummarize) recordings.setSummaryStatus(recordingId, StageStatus.QUEUED)
+        val data = idData(recordingId)
+        val transcribeRequest = request<TranscribeWorker>(
+            data,
+            Constraints.Builder().setRequiresCharging(s.transcribeOnlyWhileCharging).build(),
+        )
+        var chain = workManager.beginUniqueWork(chainName(recordingId), policy, transcribeRequest)
+        if (s.autoSummarize) chain = chain.then(request<SummarizeWorker>(data))
+        if (s.notifyOnDone) chain = chain.then(request<NotifyWorker>(data))
+        chain.enqueue()
+    }
+
+    private fun idData(id: Long): Data = workDataOf(WorkKeys.RECORDING_ID to id)
+
+    private inline fun <reified W : androidx.work.ListenableWorker> request(
+        data: Data,
+        constraints: Constraints = Constraints.NONE,
+    ): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<W>()
+            .setInputData(data)
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+
+    private fun chainName(id: Long) = "pipeline-$id"
+    private fun summarizeName(id: Long) = "summarize-$id"
+}

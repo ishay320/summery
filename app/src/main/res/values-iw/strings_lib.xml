@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app-level: first run -->
+    <string name="app_first_run_title">ברוכים הבאים ל-סיכומי</string>
+    <string name="app_first_run_privacy">האודיו שלכם לעולם לא עוזב את הטלפון. התמלול מתבצע על המכשיר; רק טקסט התמלול נשלח למודל השפה שבחרתם כדי לכתוב את הסיכום.</string>
+    <string name="app_first_run_mic_title">מיקרופון</string>
+    <string name="app_first_run_mic_body">נדרש כדי להקליט פגישות ושיחות.</string>
+    <string name="app_first_run_notif_title">התראות</string>
+    <string name="app_first_run_notif_body">מציג את פקדי ההקלטה ומודיע כשהסיכום מוכן.</string>
+    <string name="app_first_run_battery_title">הקלטה ברקע</string>
+    <string name="app_first_run_battery_body">אפשרו ל-Summery להמשיך להקליט ולעבד כשהמסך כבוי על ידי החרגה מאופטימיזציית סוללה.</string>
+    <string name="app_action_allow">אפשר</string>
+    <string name="app_action_allow_background">אפשר הקלטה ברקע</string>
+    <string name="app_allowed">מאופשר</string>
+    <string name="app_first_run_done">בואו נתחיל</string>
+
+    <!-- library -->
+    <string name="lib_title">סיכומי</string>
+    <string name="lib_search">חיפוש</string>
+    <string name="lib_search_hint">חיפוש בכותרות, תמלולים וסיכומים</string>
+    <string name="lib_search_close">סגירת החיפוש</string>
+    <string name="lib_search_clear">ניקוי החיפוש</string>
+    <string name="lib_settings">הגדרות</string>
+    <string name="lib_record">הקלטה</string>
+    <string name="lib_pause">השהיית ההקלטה</string>
+    <string name="lib_resume">המשך הקלטה</string>
+    <string name="lib_stop">עצירה ושמירת ההקלטה</string>
+    <string name="lib_import">ייבוא אודיו</string>
+    <string name="lib_recording">מקליט</string>
+    <string name="lib_paused">מושהה</string>
+    <string name="lib_empty_title">אין הקלטות עדיין</string>
+    <string name="lib_empty_body">לחצו על המיקרופון כדי להקליט פגישה, או ייבאו קובץ אודיו כמו הקלטת שיחה.</string>
+    <string name="lib_empty_search">אין תוצאות עבור \"%1$s\"</string>
+    <string name="lib_banner_model">אין מודל תמלול פעיל. הורידו או בחרו מודל בהגדרות לפני התמלול.</string>
+    <string name="lib_banner_llm">סיכומים דורשים ספק בינה מלאכותית: בחרו מודל והוסיפו מפתח API בהגדרות.</string>
+    <string name="lib_banner_open_settings">פתיחת הגדרות</string>
+    <string name="lib_import_done">יובאו הקלטות: %1$d</string>
+    <string name="lib_import_failed">הייבוא נכשל: %1$s</string>
+    <string name="lib_recording_error">שגיאת הקלטה: %1$s</string>
+    <string name="lib_start_failed">לא ניתן להתחיל הקלטה: %1$s</string>
+    <string name="lib_mic_denied">נדרשת הרשאת מיקרופון כדי להקליט.</string>
+    <string name="lib_open_app_settings">הגדרות האפליקציה</string>
+    <string name="lib_unknown_error">שגיאה לא ידועה</string>
+    <string name="lib_source_mic">הוקלט במיקרופון</string>
+    <string name="lib_source_import">קובץ אודיו מיובא</string>
+
+    <string name="lib_chip_transcript_none">אין תמלול</string>
+    <string name="lib_chip_transcript_queued">תמלול בתור</string>
+    <string name="lib_chip_transcript_running">מתמלל %1$d%%</string>
+    <string name="lib_chip_transcript_done">תומלל</string>
+    <string name="lib_chip_transcript_failed">התמלול נכשל</string>
+    <string name="lib_chip_summary_none">אין סיכום</string>
+    <string name="lib_chip_summary_queued">סיכום בתור</string>
+    <string name="lib_chip_summary_running">מסכם</string>
+    <string name="lib_chip_summary_done">סוכם</string>
+    <string name="lib_chip_summary_failed">הסיכום נכשל</string>
+
+    <string name="lib_menu_more">פעולות נוספות</string>
+    <string name="lib_menu_rename">שינוי שם</string>
+    <string name="lib_menu_retranscribe">תמלול מחדש</string>
+    <string name="lib_menu_summarize">סיכום</string>
+    <string name="lib_menu_cancel">ביטול העיבוד</string>
+    <string name="lib_menu_delete">מחיקה</string>
+    <string name="lib_delete_title">למחוק את ההקלטה?</string>
+    <string name="lib_delete_body">\"%1$s\" יימחק לצמיתות יחד עם האודיו, התמלול והסיכום.</string>
+    <string name="lib_dialog_cancel">ביטול</string>
+    <string name="lib_rename_title">שינוי שם ההקלטה</string>
+    <string name="lib_rename_label">כותרת</string>
+    <string name="lib_save">שמירה</string>
+
+    <!-- batch selection -->
+    <string name="lib_item_selected">%1$s, נבחר</string>
+    <string name="lib_item_not_selected">%1$s, לא נבחר</string>
+    <string name="lib_batch_exit">יציאה ממצב בחירה</string>
+    <string name="lib_batch_select_all">בחירת הכול</string>
+    <string name="lib_batch_share">שיתוף סיכומים</string>
+    <string name="lib_batch_share_chooser">שיתוף סיכומים</string>
+    <string name="lib_batch_share_nothing">לאף אחת מההקלטות שנבחרו אין סיכום לשיתוף.</string>
+    <string name="lib_batch_share_failed">השיתוף נכשל: %1$s</string>
+    <string name="lib_batch_summarize_started">התחיל סיכום: %1$d</string>
+    <string name="lib_batch_transcribe_started">התחיל תמלול: %1$d</string>
+    <string name="lib_batch_skipped_no_transcript">דולגו (אין תמלול): %1$d</string>
+    <string name="lib_batch_skipped_busy">דולגו (כבר בעיבוד): %1$d</string>
+    <string name="lib_batch_skipped_no_summary">דולגו (אין סיכום): %1$d</string>
+    <string name="lib_batch_cancelled">משימות שבוטלו: %1$d</string>
+    <string name="lib_batch_deleted">הקלטות שנמחקו: %1$d</string>
+    <string name="lib_batch_transcribe_title">לתמלל מחדש?</string>
+    <string name="lib_batch_transcribe_body">הקלטות שנבחרו: %1$d. התמלולים והסיכומים הקיימים שלהן יימחקו ויוצרו מחדש.</string>
+    <string name="lib_batch_delete_body">הקלטות למחיקה: %1$d. האודיו, התמלולים והסיכומים יימחקו לצמיתות.</string>
+    <plurals name="lib_selected_count">
+        <item quantity="one">נבחרה הקלטה אחת</item>
+        <item quantity="two">נבחרו %d הקלטות</item>
+        <item quantity="many">נבחרו %d הקלטות</item>
+        <item quantity="other">נבחרו %d הקלטות</item>
+    </plurals>
+    <plurals name="lib_batch_delete_title">
+        <item quantity="one">למחוק את ההקלטה?</item>
+        <item quantity="two">למחוק %d הקלטות?</item>
+        <item quantity="many">למחוק %d הקלטות?</item>
+        <item quantity="other">למחוק %d הקלטות?</item>
+    </plurals>
+</resources>

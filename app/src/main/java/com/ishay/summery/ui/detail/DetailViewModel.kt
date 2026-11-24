@@ -1,0 +1,339 @@
+package com.ishay.summery.ui.detail
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ishay.summery.domain.ChatMessage
+import com.ishay.summery.domain.Exporter
+import com.ishay.summery.domain.Pipeline
+import com.ishay.summery.domain.PromptPreset
+import com.ishay.summery.domain.PromptPresetRepository
+import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.RecordingRepository
+import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.Summary
+import com.ishay.summery.domain.SummaryProgress
+import com.ishay.summery.domain.SummaryRepository
+import com.ishay.summery.domain.Transcript
+import com.ishay.summery.domain.TranscriptChat
+import com.ishay.summery.domain.TranscriptRepository
+import com.ishay.summery.domain.UsageRepository
+import com.ishay.summery.domain.UsageTotals
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+data class DetailUiState(
+    val loaded: Boolean = false,
+    val recording: Recording? = null,
+    val audioAvailable: Boolean = false,
+    val transcript: Transcript? = null,
+    val summary: Summary? = null,
+    val usage: UsageTotals? = null,
+    val presets: List<PromptPreset> = emptyList(),
+    /** Preset the Summarize / Regenerate controls will use (null only when no presets exist). */
+    val selectedPresetId: String? = null,
+) {
+    val notFound: Boolean get() = loaded && recording == null
+    val audioPath: String? get() = recording?.audioPath?.takeIf { audioAvailable }
+}
+
+/** [messages] ends with the pending/failed user question while [waiting] or [error] is set. */
+data class ChatState(
+    val messages: List<ChatMessage> = emptyList(),
+    val waiting: Boolean = false,
+    val error: String? = null,
+    val failed: Boolean = false,
+)
+
+enum class ShareFormat { TEXT, MARKDOWN, DOCX }
+
+sealed interface DetailEvent {
+    data class ShareText(val text: String, val subject: String) : DetailEvent
+    data class ShareFile(val uri: Uri, val mimeType: String) : DetailEvent
+    data class CopyText(val text: String) : DetailEvent
+    data object ShareFailed : DetailEvent
+}
+
+private data class RecordingSnapshot(val recording: Recording?, val audioAvailable: Boolean)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class DetailViewModel @Inject constructor(
+    @ApplicationContext context: Context,
+    private val recordings: RecordingRepository,
+    private val transcripts: TranscriptRepository,
+    private val summaries: SummaryRepository,
+    private val presets: PromptPresetRepository,
+    private val usage: UsageRepository,
+    private val pipeline: Pipeline,
+    private val exporter: Exporter,
+    private val settings: SettingsRepository,
+    private val summaryProgress: SummaryProgress,
+    private val transcriptChat: TranscriptChat,
+) : ViewModel() {
+
+    private val recordingId = MutableStateFlow<Long?>(null)
+    private val pickedPreset = MutableStateFlow<String?>(null)
+    private val audioRecheck = MutableStateFlow(0)
+    private val player = AudioPlayerHolder(context, viewModelScope)
+    private val _chat = MutableStateFlow(ChatState())
+    private val _shareFormat = MutableStateFlow(ShareFormat.TEXT)
+    private val _exporting = MutableStateFlow(false)
+    private var askJob: Job? = null
+    private val _events = Channel<DetailEvent>(Channel.BUFFERED)
+
+    val chat: StateFlow<ChatState> = _chat.asStateFlow()
+    val shareFormat: StateFlow<ShareFormat> = _shareFormat.asStateFlow()
+    val exporting: StateFlow<Boolean> = _exporting.asStateFlow()
+    val playerState: StateFlow<PlayerUiState> = player.state
+    val events: Flow<DetailEvent> = _events.receiveAsFlow()
+
+    val uiState: StateFlow<DetailUiState> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { buildState(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
+
+    val progressLog: StateFlow<List<String>> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { summaryProgress.observe(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            uiState
+                .map { it.audioPath to (it.recording?.durationMs ?: 0L) }
+                .distinctUntilChanged()
+                .collect { (path, durationMs) ->
+                    if (path == null) player.unload() else player.load(path, durationMs)
+                }
+        }
+    }
+
+    private fun buildState(id: Long): Flow<DetailUiState> {
+        val recording = combine(recordings.observe(id), audioRecheck) { r, _ -> r }
+            .map { r -> RecordingSnapshot(r, r != null && File(r.audioPath).exists()) }
+            .flowOn(Dispatchers.IO)
+        val base = combine(
+            recording,
+            transcripts.observe(id),
+            summaries.observe(id),
+            usage.observeTotalsForRecording(id),
+        ) { r, t, s, u ->
+            DetailUiState(
+                loaded = true,
+                recording = r.recording,
+                audioAvailable = r.audioAvailable,
+                transcript = t,
+                summary = s,
+                usage = u,
+            )
+        }
+        return combine(base, presets.observeAll(), settings.settings, pickedPreset) { b, all, st, picked ->
+            val known = all.mapTo(HashSet()) { it.id }
+            val selected = picked?.takeIf { it in known }
+                ?: b.recording?.presetId?.takeIf { it in known }
+                ?: st.defaultPresetId.takeIf { it in known }
+                ?: all.firstOrNull()?.id
+            b.copy(presets = all, selectedPresetId = selected)
+        }
+    }
+
+    fun bind(id: Long) {
+        recordingId.value = id
+    }
+
+    fun recheckAudio() {
+        audioRecheck.value++
+    }
+
+    fun selectPreset(presetId: String) {
+        pickedPreset.value = presetId
+    }
+
+    fun rename(title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        withId { recordings.rename(it, clean) }
+    }
+
+    fun delete() {
+        withId {
+            player.unload()
+            pipeline.cancel(it)
+            recordings.delete(it)
+        }
+    }
+
+    fun summarize(presetId: String?) {
+        withId { id ->
+            recordings.setSummaryStatus(id, StageStatus.QUEUED)
+            try {
+                pipeline.summarize(id, presetId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                recordings.setSummaryStatus(id, StageStatus.FAILED, e.message)
+            }
+        }
+    }
+
+    fun transcribe() {
+        withId { id ->
+            recordings.setTranscriptStatus(id, StageStatus.QUEUED)
+            try {
+                pipeline.transcribe(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                recordings.setTranscriptStatus(id, StageStatus.FAILED, error = e.message)
+            }
+        }
+    }
+
+    /** Transcriber resumes from the last checkpoint, so a clean redo needs the old transcript gone first. */
+    fun retranscribe() {
+        withId { id ->
+            pipeline.cancel(id)
+            transcripts.clear(id)
+            summaries.clear(id)
+            recordings.setSummaryStatus(id, StageStatus.NONE)
+            transcribe()
+        }
+    }
+
+    fun ask(question: String) {
+        val clean = question.trim()
+        val current = _chat.value
+        if (clean.isEmpty() || current.waiting) return
+        val history = if (current.failed) current.messages.dropLast(1) else current.messages
+        runAsk(history, clean)
+    }
+
+    fun retryAsk() {
+        val current = _chat.value
+        if (!current.failed || current.waiting) return
+        runAsk(current.messages.dropLast(1), current.messages.last().text)
+    }
+
+    fun clearChat() {
+        askJob?.cancel()
+        askJob = null
+        _chat.value = ChatState()
+    }
+
+    private fun runAsk(history: List<ChatMessage>, question: String) {
+        val id = recordingId.value ?: return
+        _chat.value = ChatState(messages = history + ChatMessage(fromUser = true, text = question), waiting = true)
+        askJob = viewModelScope.launch {
+            try {
+                val answer = transcriptChat.ask(id, history, question)
+                _chat.update { it.copy(messages = it.messages + ChatMessage(fromUser = false, text = answer), waiting = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _chat.update { it.copy(waiting = false, failed = true, error = e.message) }
+            }
+        }
+    }
+
+    fun cancelSummary() {
+        withId { pipeline.cancel(it) }
+    }
+
+    fun cancelTranscription() {
+        withId { pipeline.cancel(it) }
+    }
+
+    fun updateSegmentText(startMs: Long, text: String) {
+        withId { transcripts.updateSegmentText(it, startMs, text.trim()) }
+    }
+
+    fun setShareFormat(format: ShareFormat) {
+        _shareFormat.value = format
+    }
+
+    fun share(format: ShareFormat, includeTranscript: Boolean) {
+        export { id ->
+            when (format) {
+                ShareFormat.TEXT -> DetailEvent.ShareText(
+                    text = exporter.toPlainText(id, includeTranscript),
+                    subject = uiState.value.recording?.title.orEmpty(),
+                )
+                ShareFormat.MARKDOWN -> DetailEvent.ShareFile(exporter.toShareUri(id, includeTranscript), MIME_MARKDOWN)
+                ShareFormat.DOCX -> DetailEvent.ShareFile(exporter.toDocxUri(id, includeTranscript), MIME_DOCX)
+            }
+        }
+    }
+
+    /** Copies Markdown source when the Markdown format is chosen, plain text otherwise. */
+    fun copy(format: ShareFormat, includeTranscript: Boolean) {
+        export { id ->
+            DetailEvent.CopyText(
+                if (format == ShareFormat.MARKDOWN) exporter.toMarkdown(id, includeTranscript)
+                else exporter.toPlainText(id, includeTranscript),
+            )
+        }
+    }
+
+    private fun export(produce: suspend (Long) -> DetailEvent) {
+        if (_exporting.value) return
+        withId { id ->
+            _exporting.value = true
+            try {
+                _events.send(produce(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(DetailEvent.ShareFailed)
+            } finally {
+                _exporting.value = false
+            }
+        }
+    }
+
+    fun togglePlay() = player.togglePlay()
+    fun pausePlayback() = player.pause()
+    fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+    fun seekAndPlay(positionMs: Long) = player.seekAndPlay(positionMs)
+    fun skipBy(deltaMs: Long) = player.skipBy(deltaMs)
+    fun setSpeed(speed: Float) = player.setSpeed(speed)
+
+    private fun withId(block: suspend (Long) -> Unit) {
+        val id = recordingId.value ?: return
+        viewModelScope.launch { block(id) }
+    }
+
+    override fun onCleared() {
+        player.release()
+        super.onCleared()
+    }
+}
+
+private const val MIME_MARKDOWN = "text/markdown"
+private const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

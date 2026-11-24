@@ -1,0 +1,107 @@
+package com.ishay.summery.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ishay.summery.data.di.SettingsStore
+import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.ModelPrice
+import com.ishay.summery.domain.ProviderConfig
+import com.ishay.summery.domain.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class SettingsRepositoryImpl @Inject constructor(
+    @SettingsStore private val store: DataStore<Preferences>,
+) : SettingsRepository {
+
+    override val settings: Flow<AppSettings> = store.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it.toSettings() }
+
+    override suspend fun current(): AppSettings = settings.first()
+
+    override suspend fun update(transform: (AppSettings) -> AppSettings) {
+        store.edit { prefs -> prefs.write(transform(prefs.toSettings())) }
+    }
+
+    private object Keys {
+        val activeModelId = stringPreferencesKey("activeModelId")
+        val wifiOnlyDownloads = booleanPreferencesKey("wifiOnlyDownloads")
+        val whisperThreads = intPreferencesKey("whisperThreads")
+        val language = stringPreferencesKey("language")
+        val glossary = stringPreferencesKey("glossary")
+        val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
+        val provider = stringPreferencesKey("provider")
+        val defaultPresetId = stringPreferencesKey("defaultPresetId")
+        val prices = stringPreferencesKey("prices")
+        val autoTranscribe = booleanPreferencesKey("autoTranscribe")
+        val autoSummarize = booleanPreferencesKey("autoSummarize")
+        val notifyOnDone = booleanPreferencesKey("notifyOnDone")
+        val transcribeOnlyWhileCharging = booleanPreferencesKey("transcribeOnlyWhileCharging")
+        val deleteAudioAfterTranscribe = booleanPreferencesKey("deleteAudioAfterTranscribe")
+    }
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val pricesSerializer = ListSerializer(ModelPriceDto.serializer())
+
+        fun Preferences.toSettings(): AppSettings {
+            val d = AppSettings()
+            return AppSettings(
+                activeModelId = this[Keys.activeModelId],
+                wifiOnlyDownloads = this[Keys.wifiOnlyDownloads] ?: d.wifiOnlyDownloads,
+                whisperThreads = this[Keys.whisperThreads] ?: d.whisperThreads,
+                language = this[Keys.language] ?: d.language,
+                glossary = this[Keys.glossary] ?: d.glossary,
+                watchedFolderUri = this[Keys.watchedFolderUri],
+                provider = this[Keys.provider]?.let { s ->
+                    runCatching { json.decodeFromString(ProviderConfigDto.serializer(), s).toDomain() }.getOrNull()
+                } ?: d.provider,
+                defaultPresetId = this[Keys.defaultPresetId] ?: d.defaultPresetId,
+                prices = this[Keys.prices]?.let { s ->
+                    runCatching { json.decodeFromString(pricesSerializer, s).mapNotNull { it.toDomain() } }.getOrNull()
+                } ?: d.prices,
+                autoTranscribe = this[Keys.autoTranscribe] ?: d.autoTranscribe,
+                autoSummarize = this[Keys.autoSummarize] ?: d.autoSummarize,
+                notifyOnDone = this[Keys.notifyOnDone] ?: d.notifyOnDone,
+                transcribeOnlyWhileCharging = this[Keys.transcribeOnlyWhileCharging] ?: d.transcribeOnlyWhileCharging,
+                deleteAudioAfterTranscribe = this[Keys.deleteAudioAfterTranscribe] ?: d.deleteAudioAfterTranscribe,
+            )
+        }
+
+        fun MutablePreferences.write(s: AppSettings) {
+            setOrRemove(Keys.activeModelId, s.activeModelId)
+            this[Keys.wifiOnlyDownloads] = s.wifiOnlyDownloads
+            this[Keys.whisperThreads] = s.whisperThreads
+            this[Keys.language] = s.language
+            this[Keys.glossary] = s.glossary
+            setOrRemove(Keys.watchedFolderUri, s.watchedFolderUri)
+            this[Keys.provider] = json.encodeToString(ProviderConfigDto.serializer(), s.provider.toDto())
+            this[Keys.defaultPresetId] = s.defaultPresetId
+            this[Keys.prices] = json.encodeToString(pricesSerializer, s.prices.map(ModelPrice::toDto))
+            this[Keys.autoTranscribe] = s.autoTranscribe
+            this[Keys.autoSummarize] = s.autoSummarize
+            this[Keys.notifyOnDone] = s.notifyOnDone
+            this[Keys.transcribeOnlyWhileCharging] = s.transcribeOnlyWhileCharging
+            this[Keys.deleteAudioAfterTranscribe] = s.deleteAudioAfterTranscribe
+        }
+
+        fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
+            if (value == null) remove(key) else this[key] = value
+        }
+    }
+}

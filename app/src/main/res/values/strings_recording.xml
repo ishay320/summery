@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_channel_name">Recording</string>
+    <string name="rec_notif_title">Recording</string>
+    <string name="rec_notif_text_recording">Recording %1$s</string>
+    <string name="rec_notif_text_paused">Paused %1$s</string>
+    <string name="rec_notif_text_paused_focus">Paused: audio focus lost (%1$s)</string>
+    <string name="rec_action_pause">Pause</string>
+    <string name="rec_action_resume">Resume</string>
+    <string name="rec_action_stop">Stop</string>
+    <string name="rec_default_title">Recording %1$s</string>
+    <string name="rec_recovered_title">Recording %1$s (recovered)</string>
+    <string name="rec_import_default_title">Imported audio</string>
+    <string name="rec_toast_importing">Importing…</string>
+    <string name="rec_toast_imported">Imported: %1$d</string>
+    <string name="rec_toast_import_duplicates">Already imported: %1$d</string>
+    <string name="rec_toast_import_failed">Import failed: %1$s</string>
+    <string name="rec_toast_too_short">Recording too short, discarded</string>
+    <string name="rec_error_start">Could not start recording: %1$s</string>
+    <string name="rec_error_failed">Recording failed: %1$s</string>
+    <string name="rec_error_save">Could not save the recording: %1$s</string>
+    <string name="rec_error_low_storage">Not enough free storage</string>
+    <string name="rec_error_interrupted">Recording was interrupted</string>
+    <string name="rec_error_not_audio">This file is not a readable audio file</string>
+    <string name="rec_error_duplicate">This file was already imported</string>
+    <string name="rec_error_unreadable">Cannot read the selected file</string>
+</resources>

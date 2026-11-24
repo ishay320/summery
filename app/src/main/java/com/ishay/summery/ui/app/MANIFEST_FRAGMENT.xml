@@ -1,0 +1,25 @@
+<!-- Permissions (top level of <manifest>) -->
+<!-- Needed by Permissions.requestIgnoreBatteryOptimizationsIntent (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) -->
+<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+<!-- POST_NOTIFICATIONS runtime request on API 33+ (first-run sheet) -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<!-- RECORD_AUDIO runtime request (just-in-time on first record) -->
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+<!-- Inside <application>: launcher activity. singleTop so notification taps reach onNewIntent -> NavController.handleDeepLink -->
+<activity
+    android:name="com.ishay.summery.ui.app.MainActivity"
+    android:exported="true"
+    android:launchMode="singleTop">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+    <!-- Deep link summery://recording/{id} (NavHost navDeepLink in AppNavHost) -->
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="summery" android:host="recording" />
+    </intent-filter>
+</activity>

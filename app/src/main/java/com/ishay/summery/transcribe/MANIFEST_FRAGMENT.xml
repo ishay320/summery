@@ -1,0 +1,14 @@
+<!-- Merge into app/src/main/AndroidManifest.xml (xmlns:tools required for the service override). -->
+
+<!-- TranscribeWorker foreground notification on Android 14+ (type dataSync). -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+<!-- Progress notification (runtime grant is requested by ui/app). -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+<!-- WorkManager's foreground service must declare the dataSync type used by setForeground(). If other slices need further
+     types (e.g. specialUse for model download), union them: android:foregroundServiceType="dataSync|specialUse". -->
+<service
+    android:name="androidx.work.impl.foreground.SystemForegroundService"
+    android:foregroundServiceType="dataSync"
+    tools:node="merge" />

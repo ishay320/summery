@@ -1,0 +1,94 @@
+# Summery: architecture and worker contract
+
+Personal Android app (sideload only, no Play Store). Hebrew meetings and phone calls.
+Record or import audio -> transcribe on-device (whisper.cpp + ivrit.ai Hebrew model) -> summarize with an
+LLM API (text only, cheap) -> library with search, export, cost meter.
+
+Priorities: **privacy** (audio never leaves the phone; only transcript text goes to the user-chosen LLM,
+which can be a LAN/local OpenAI-compatible endpoint) and **low cost** (local ASR is free; summaries send text only;
+cost meter shows spend).
+
+## Toolchain (already installed on this machine)
+- JDK 17: `~/.local/jdks/jdk-17.0.21.1+2` (system JDK 27 is too new for AGP; do NOT use it for Gradle)
+- Android SDK: `~/Android/Sdk` (platforms 34 and 35, build-tools 34/35/36, NDK `27.2.12479018`, CMake `3.22.1`)
+- Gradle 9.8.2 cached in `~/.gradle/wrapper/dists`. Network works.
+- Target phone: recent-but-not-newest, Android 13-15 assumed, arm64-v8a. minSdk 29, compileSdk/targetSdk 35.
+
+## Modules
+```
+:app      com.ishay.summery   Kotlin, Jetpack Compose (Material 3), Hilt, Room, DataStore, WorkManager, OkHttp, kotlinx.serialization
+:whisper  com.ishay.summery.whisper   Android library; whisper.cpp (vendored in /third_party/whisper.cpp) + JNI + Kotlin wrapper
+```
+
+## Package layout (:app) and ownership. One slice = one worker. Touch ONLY your own paths.
+```
+domain/      CONTRACT (manager only): Models.kt, Contracts.kt. Read these first. Do not edit.
+data/        Room DB, DAOs, repositories, DataStore settings, prompt presets (+ built-in Hebrew presets), usage/cost
+recording/   mic foreground service, RecorderController impl, RecordingImporter impl, share-to intent, watched-folder worker
+models/      ModelManager impl, catalog, resumable Wi-Fi-only downloader (WorkManager)
+transcribe/  Transcriber impl, audio decode, resample, VAD chunking, TranscribeWorker
+summarize/   Summarizer impl, providers (Gemini, OpenAI-compatible, Anthropic), SecretStore, ProviderModelLister, SummarizeWorker
+pipeline/    Pipeline impl (WorkManager chain), NotifyWorker, Exporter impl, FileProvider
+ui/app/      MainActivity, theme (RTL-first, dark/light), NavHost, permission flow; ui/library: LibraryScreen + record controls
+ui/detail/   DetailScreen: audio player, tappable timestamped transcript (editable), summary view, re-summarize with preset, export
+ui/settings/ SettingsScreen: models, transcription options, provider/keys/model, prompt presets editor, pipeline toggles, usage/cost
+di/          (none: each slice has its own `<slice>/di/<Slice>Module.kt`)
+```
+Build wiring (Gradle, manifest, Application class, Hilt+WorkManager setup, wrapper) is owned by the **build** worker.
+Manifest entries needed by a slice (services, receivers, permissions, intent filters, FileProvider):
+the slice worker writes `app/src/main/java/com/ishay/summery/<slice>/MANIFEST_FRAGMENT.xml`
+containing the `<uses-permission>`/`<service>`/etc. snippets with a one-line comment each, and the build worker merges them
+into `AndroidManifest.xml`. (Do not edit AndroidManifest.xml yourself unless you own build.)
+
+## Rules for everyone
+- Package `com.ishay.summery.<slice>`. Kotlin only (except JNI C/C++ in :whisper). Hilt for DI, constructor injection, `@Singleton` impls.
+- Bind your contract interfaces in `@Module @InstallIn(SingletonComponent::class)` inside your slice.
+- WorkManager workers: `@HiltWorker` + `@AssistedInject`, input key `WorkKeys.RECORDING_ID`.
+- Coroutines/Flow everywhere; no blocking on main. UI state via ViewModel + StateFlow, `collectAsStateWithLifecycle`.
+- Hebrew/RTL: all UI must lay out correctly RTL and with mixed Hebrew/English text. User-facing strings in `res/values/strings.xml`
+  (English) and `res/values-iw/strings.xml` (Hebrew). Use unique string-name prefixes per slice (`rec_`, `model_`, `lib_`, `detail_`, `set_`, `pipe_`)
+  and write them to `app/src/main/res/values/strings_<slice>.xml` / `values-iw/strings_<slice>.xml` (one file per slice, no merge conflicts).
+- NO build, lint, tests, or formatters while working. A single integration build happens after all workers finish. Write code that compiles by reading the contract carefully.
+- No stubs, TODOs, placeholders, or fake fallbacks. If blocked by a missing contract item, handle it inside your slice and note it in your final report.
+- Minimal comments: only for non-obvious invariants.
+- Final report (<= 25 lines): files created, public entry points, manifest fragments, third-party deps you need added to the version catalog
+  (exact `group:artifact:version` + which module), anything the integration step must know.
+
+## Dependency versions: build worker pins them in `gradle/libs.versions.toml`.
+Workers list what they need in their report; build worker's initial set already covers: Compose BOM + Material3 + navigation-compose,
+Hilt (+ hilt-navigation-compose, hilt-work), Room (+ ksp, fts), DataStore preferences, WorkManager, OkHttp, kotlinx-serialization-json,
+kotlinx-coroutines, Media3 (exoplayer), security-crypto/Tink, lifecycle-runtime-compose, activity-compose, documentfile.
+
+## Behaviors by feature
+**Recording**: foreground service type `microphone`; started only from a visible activity; MediaRecorder AAC m4a 16 kHz-or-higher mono,
+file written continuously (crash keeps audio); notification with Pause/Resume/Stop; handles audio-focus loss and incoming calls (pauses/marks gap);
+partial wake lock. After stop: insert `Recording`, call `Pipeline.onNewRecording`.
+**Import** (calls come this way: dialer's recorder -> file): file picker (OpenDocument audio/*), `ACTION_SEND`/`SEND_MULTIPLE`/`VIEW` intent filter `audio/*`,
+optional watched SAF folder scanned by a periodic worker (dedupe by uri+size+lastModified).
+**Models**: default `ivrit-ai large-v3-turbo` GGML q5_0 (~574 MB) and q8_0 (~874 MB); also stock `small-q5_1` (~181 MiB).
+The ivrit q5_0/q8_0 files live in a community repo (`tagidu/ivrit-whisper-large-v3-turbo-ggml-quantized`, files `ggml-ivrit-large-v3-turbo-q5_0.bin` / `...-q8_0.bin`);
+q8_0 size is 874,188,075 bytes, sha256 starts `123a936e686b06d4...` (worker must fetch full hash/size from the HF API: `https://huggingface.co/api/models/<repo>?blobs=true` and pin them in the catalog).
+URL pattern: `https://huggingface.co/<repo>/resolve/main/<file>`. Download: WorkManager, `NetworkType.UNMETERED` when wifiOnly, HTTP Range resume to `.part`, sha256 verify, atomic rename into `filesDir/models/`, free-space precheck, progress notification.
+**Transcription**: whisper.cpp via JNI, `language=he`, greedy/beam small, `initial_prompt` = settings.glossary, threads = settings or performance-core count.
+Decode with MediaExtractor+MediaCodec -> 16 kHz mono float. Energy-based VAD (no extra model) splits into <=30 s windows on silence; skip long silences;
+checkpoint every window to TranscriptRepository; resume from last saved `endMs`. Foreground worker (dataSync/`specialUse` type, notification with progress). Honors cancel.
+**Summarization**: text-only. Build prompt from `PromptPreset.prompt` (placeholders), map-reduce if transcript > ~12k tokens (chunk summaries -> final merge using the same preset).
+Providers: Gemini (`generativelanguage.googleapis.com` v1beta generateContent, key in header `x-goog-api-key`), OpenAI-compatible (`/v1/chat/completions`, configurable base URL, works with Ollama/LM Studio/OpenRouter), Anthropic (`/v1/messages`).
+Read token usage from each response -> `UsageRepository.record`. Model ids come from the provider's list endpoint, never hardcoded defaults beyond an editable text field.
+**Presets (editable in settings)**: built-ins seeded in Hebrew: `meeting` (general), `standup`, `one_on_one`, `client_call`, `phone_call`, `interview`, `brainstorm`, `lecture`.
+Each prompt asks for Markdown in Hebrew: short summary, key points, decisions, action items (owner/due if stated), open questions; presets differ in emphasis. User can edit/duplicate/delete/reset; chooses default; can pick a preset per recording when re-summarizing.
+**Cost meter (idea 13)**: per-call tokens + cost (from user-editable price table, since prices churn); totals per recording and overall; unpriced calls flagged.
+**Auto pipeline + export (idea 8)**: record/import -> transcribe -> summarize -> notification "Summary ready" (tap opens DetailScreen). Settings toggles: autoTranscribe, autoSummarize, notifyOnDone, onlyWhileCharging, deleteAudioAfterTranscribe.
+Export: Markdown to share sheet (summary + optional transcript) and copy-to-clipboard.
+
+## Screen entry points (ui slices must expose exactly these)
+```kotlin
+// ui/library/LibraryScreen.kt   (also hosts record button/controls + import button + search)
+@Composable fun LibraryScreen(onOpenRecording: (Long) -> Unit, onOpenSettings: () -> Unit)
+// ui/detail/DetailScreen.kt
+@Composable fun DetailScreen(recordingId: Long, onBack: () -> Unit)
+// ui/settings/SettingsScreen.kt  (internal sub-navigation allowed)
+@Composable fun SettingsScreen(onBack: () -> Unit)
+```
+Routes in `ui/app/AppNavHost.kt`: `library`, `detail/{id}`, `settings`. Notification tap -> deep link `summery://recording/{id}`.
+`ui/app` also handles the first-run flow: RECORD_AUDIO + POST_NOTIFICATIONS permission requests, battery-optimization exemption explainer.

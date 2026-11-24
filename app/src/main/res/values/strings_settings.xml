@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_title">Settings</string>
+    <string name="set_back">Back</string>
+    <string name="set_cancel">Cancel</string>
+    <string name="set_delete">Delete</string>
+    <string name="set_save">Save</string>
+    <string name="set_ok">OK</string>
+
+    <string name="set_group_transcription">Transcription</string>
+    <string name="set_group_import">Import</string>
+    <string name="set_group_summarization">Summarization</string>
+    <string name="set_group_pipeline">Pipeline</string>
+    <string name="set_group_cost">Usage and cost</string>
+    <string name="set_summary_none">Not set</string>
+    <string name="set_summary_no_model">No model selected</string>
+    <string name="set_summary_options">Language: %1$s · Threads: %2$s</string>
+    <string name="set_summary_default_preset">Default: %1$s</string>
+    <string name="set_summary_automation">Transcribe: %1$s · Summarize: %2$s · Notify: %3$s</string>
+    <string name="set_summary_on">on</string>
+    <string name="set_summary_off">off</string>
+
+    <!-- Transcription models -->
+    <string name="set_models_title">Transcription model</string>
+    <string name="set_models_intro">Pick the speech model that runs on your phone. Audio never leaves the device. Larger models are more accurate but slower and need more memory.</string>
+    <string name="set_models_wifi_only">Download over Wi-Fi only</string>
+    <string name="set_models_wifi_only_desc">Models are hundreds of MB. Downloads wait for an unmetered connection.</string>
+    <string name="set_models_active">Active</string>
+    <string name="set_models_download">Download</string>
+    <string name="set_models_retry">Retry</string>
+    <string name="set_models_use">Use</string>
+    <string name="set_models_queued">Queued</string>
+    <string name="set_models_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="set_models_verifying">Verifying…</string>
+    <string name="set_models_progress">%1$s of %2$s</string>
+    <string name="set_models_failed">Download failed: %1$s</string>
+    <string name="set_models_ram_hint">Needs about %1$d MB RAM</string>
+    <string name="set_models_ram_title">This may not fit in memory</string>
+    <string name="set_models_ram_body">%1$s needs about %2$d MB of RAM but this device reports %3$d MB in total. It may be very slow or crash. Continue anyway?</string>
+    <string name="set_models_ram_continue">Continue</string>
+    <string name="set_models_delete_title">Delete model?</string>
+    <string name="set_models_delete_body">%1$s will be removed from this phone. You can download it again later.</string>
+    <string name="set_models_add_custom">Add custom model</string>
+    <string name="set_models_custom_help">Direct link to a whisper.cpp GGML .bin file. It is not checksum-verified.</string>
+    <string name="set_models_custom_label">Name</string>
+    <string name="set_models_custom_url">Download URL</string>
+    <string name="set_models_custom_size">Approximate size (MB)</string>
+    <string name="set_models_custom_add">Add and download</string>
+    <string name="set_models_custom_error">Could not add model</string>
+
+    <!-- Transcription options -->
+    <string name="set_options_title">Transcription options</string>
+    <string name="set_options_language">Language</string>
+    <string name="set_options_language_field">Spoken language code</string>
+    <string name="set_options_language_help">Default he (Hebrew). Use auto to let the model detect the language.</string>
+    <string name="set_options_language_pick">Choose language</string>
+    <string name="set_lang_he">Hebrew</string>
+    <string name="set_lang_en">English</string>
+    <string name="set_lang_ar">Arabic</string>
+    <string name="set_lang_ru">Russian</string>
+    <string name="set_lang_auto">Auto-detect</string>
+    <string name="set_options_threads">CPU threads</string>
+    <string name="set_options_threads_auto">Auto</string>
+    <string name="set_options_threads_help">Auto uses the phone\'s performance cores. Lower it if the phone gets hot.</string>
+    <string name="set_options_glossary">Glossary</string>
+    <string name="set_options_glossary_field">Names and jargon</string>
+    <string name="set_options_glossary_help">Names, company terms and acronyms, separated by commas or lines. They are given to the model as a hint so it spells them correctly.</string>
+    <string name="set_options_behavior">Behavior</string>
+    <string name="set_options_charging">Only transcribe while charging</string>
+    <string name="set_options_charging_desc">Transcription is heavy on battery; wait until the phone is plugged in.</string>
+    <string name="set_options_delete_audio">Delete audio after transcription</string>
+    <string name="set_options_delete_audio_desc">Privacy: the audio file is removed once the transcript exists. Playback and re-transcribing will no longer be possible.</string>
+
+    <!-- Import -->
+    <string name="set_import_title">Import</string>
+    <string name="set_import_folder">Watched folder</string>
+    <string name="set_import_none">No folder selected</string>
+    <string name="set_import_active">Watching this folder for new audio</string>
+    <string name="set_import_choose">Choose folder</string>
+    <string name="set_import_change">Change folder</string>
+    <string name="set_import_clear">Stop watching</string>
+    <string name="set_import_explain">Point this at your phone dialer\'s call-recording folder so calls are imported automatically. New audio files that appear there are copied into the app and processed.</string>
+
+    <!-- Provider -->
+    <string name="set_provider_title">Summarization provider</string>
+    <string name="set_provider_section">Provider</string>
+    <string name="set_provider_gemini">Google Gemini</string>
+    <string name="set_provider_openai">OpenAI-compatible</string>
+    <string name="set_provider_anthropic">Anthropic (Claude)</string>
+    <string name="set_provider_key_section">API key</string>
+    <string name="set_provider_key_saved">%1$s key saved</string>
+    <string name="set_provider_key_missing">No %1$s key saved</string>
+    <string name="set_provider_key_field">API key</string>
+    <string name="set_provider_key_help">Stored encrypted on this device. It is never shown again.</string>
+    <string name="set_provider_key_help_openai">Stored encrypted on this device. Leave empty for local servers that need no key.</string>
+    <string name="set_provider_key_save">Save key</string>
+    <string name="set_provider_key_remove">Remove key</string>
+    <string name="set_provider_base_url_section">Server</string>
+    <string name="set_provider_base_url">Base URL</string>
+    <string name="set_provider_base_url_examples">Examples:\nOpenAI: https://api.openai.com/v1\nOpenRouter: https://openrouter.ai/api/v1\nOllama on your LAN: http://&lt;LAN-IP&gt;:11434/v1</string>
+    <string name="set_provider_model_section">Model</string>
+    <string name="set_provider_model">Model id</string>
+    <string name="set_provider_model_help">Type an id or fetch the provider\'s list.</string>
+    <string name="set_provider_fetch">Fetch models</string>
+    <string name="set_provider_fetch_failed">Could not fetch models: %1$s</string>
+    <string name="set_provider_model_search">Search models</string>
+    <string name="set_provider_model_none">No model matches the search.</string>
+    <string name="set_provider_model_more">%1$d more, refine the search</string>
+    <string name="set_provider_privacy_section">Privacy</string>
+    <string name="set_provider_privacy_note">Only transcript text is sent, never audio. For maximum privacy use a local/LAN OpenAI-compatible server.</string>
+    <string name="set_provider_gemini_free_models">Free-tier models (per Google\'s pricing page, checked 2026-11-24): gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemma-4-31b-it. Not free: gemini-4-argon and pro models. Free quotas are per project and may change; a 429 error means you hit them.</string>
+    <string name="set_provider_gemini_caution">Caution: on Google\'s free tier your prompts may be used by Google to improve its products. If privacy matters, use a paid, billing-enabled key, and verify the current terms on Google\'s site.</string>
+
+    <!-- Presets -->
+    <string name="set_presets_title">Prompt presets</string>
+    <string name="set_presets_intro">One preset per meeting type. Tap the circle to make a preset the default; tap a row to edit it.</string>
+    <string name="set_presets_builtin">Built-in</string>
+    <string name="set_presets_default">Default</string>
+    <string name="set_presets_new">New preset</string>
+    <string name="set_preset_new_title">New preset</string>
+    <string name="set_preset_edit_title">Edit preset</string>
+    <string name="set_preset_name">Name</string>
+    <string name="set_preset_prompt">Prompt</string>
+    <string name="set_preset_placeholders">Insert placeholder</string>
+    <string name="set_preset_placeholders_help">Placeholders are replaced when summarizing: transcript, title, date, duration and language of the recording.</string>
+    <string name="set_preset_missing_transcript">{{transcript}} is missing; the transcript will be appended after the prompt.</string>
+    <string name="set_preset_duplicate">Duplicate</string>
+    <string name="set_preset_copy_name">%1$s (copy)</string>
+    <string name="set_preset_reset">Reset to default</string>
+    <string name="set_preset_reset_title">Reset preset?</string>
+    <string name="set_preset_reset_body">Your edits to this built-in preset will be replaced by the original text.</string>
+    <string name="set_preset_delete_title">Delete preset?</string>
+    <string name="set_preset_delete_body">%1$s will be deleted.</string>
+    <string name="set_preset_discard_title">Discard changes?</string>
+    <string name="set_preset_discard_body">Your edits have not been saved.</string>
+    <string name="set_preset_discard">Discard</string>
+
+    <!-- Automation -->
+    <string name="set_auto_title">Automation</string>
+    <string name="set_auto_pipeline">Record or import → transcribe → summarize → notify.\nEach step can run automatically or be started by hand from a recording.</string>
+    <string name="set_auto_transcribe">Transcribe automatically</string>
+    <string name="set_auto_transcribe_desc">Start transcription as soon as a recording is saved or imported.</string>
+    <string name="set_auto_summarize">Summarize automatically</string>
+    <string name="set_auto_summarize_desc">Send the finished transcript text to your provider and save the summary.</string>
+    <string name="set_auto_notify">Notify when done</string>
+    <string name="set_auto_notify_desc">Show a \"Summary ready\" notification you can tap to open the recording.</string>
+    <string name="set_auto_manual_hint">Summarizing automatically needs an API key and model in the provider settings.</string>
+
+    <!-- Usage -->
+    <string name="set_usage_title">Usage and cost</string>
+    <string name="set_usage_summary">Tokens, spend and price table</string>
+    <string name="set_usage_totals">Totals</string>
+    <string name="set_usage_calls">%1$d calls</string>
+    <string name="set_usage_tokens">%1$d input / %2$d output tokens</string>
+    <string name="set_usage_lower_bound">Some calls have no price set, so this total is a lower bound.</string>
+    <string name="set_usage_unpriced">No price</string>
+    <string name="set_usage_prices">Price table</string>
+    <string name="set_usage_prices_hint">Prices change; check your provider\'s pricing page. Enter US dollars per 1M tokens.</string>
+    <string name="set_usage_prices_saved_hint">A row is saved once it has a model and both prices.</string>
+    <string name="set_usage_price_in">Input $/1M</string>
+    <string name="set_usage_price_out">Output $/1M</string>
+    <string name="set_usage_add_price">Add price</string>
+    <string name="set_usage_recent">Recent calls</string>
+    <string name="set_usage_recent_empty">No calls yet.</string>
+    <string name="set_usage_clear">Clear history</string>
+    <string name="set_usage_clear_title">Clear usage history?</string>
+    <string name="set_usage_clear_body">Totals and the call list are reset. Summaries are not affected.</string>
+    <string name="set_usage_fetch_gemini">Fetch Gemini prices from Google</string>
+    <string name="set_usage_fetch_done">Updated %1$d prices</string>
+    <string name="set_usage_fetch_failed">Could not fetch prices: %1$s</string>
+    <string name="set_usage_fetch_note">Prices are the paid-tier list prices. If you use a free-tier model you are not actually charged; the meter then shows what it would cost on paid tier.</string>
+</resources>

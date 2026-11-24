@@ -1,0 +1,71 @@
+package com.ishay.summery.data.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
+import com.ishay.summery.data.db.AppDatabase
+import com.ishay.summery.data.db.RecordingDao
+import com.ishay.summery.data.db.SummaryDao
+import com.ishay.summery.data.db.TranscriptDao
+import com.ishay.summery.data.db.UsageDao
+import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
+import com.ishay.summery.data.repo.RecordingRepositoryImpl
+import com.ishay.summery.data.repo.SummaryRepositoryImpl
+import com.ishay.summery.data.repo.TranscriptRepositoryImpl
+import com.ishay.summery.data.repo.UsageRepositoryImpl
+import com.ishay.summery.data.settings.SettingsRepositoryImpl
+import com.ishay.summery.domain.PromptPresetRepository
+import com.ishay.summery.domain.RecordingRepository
+import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.SummaryRepository
+import com.ishay.summery.domain.TranscriptRepository
+import com.ishay.summery.domain.UsageRepository
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Qualifier
+import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SettingsStore
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class PresetsStore
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class DataModule {
+    @Binds abstract fun recordings(impl: RecordingRepositoryImpl): RecordingRepository
+    @Binds abstract fun transcripts(impl: TranscriptRepositoryImpl): TranscriptRepository
+    @Binds abstract fun summaries(impl: SummaryRepositoryImpl): SummaryRepository
+    @Binds abstract fun presets(impl: PromptPresetRepositoryImpl): PromptPresetRepository
+    @Binds abstract fun settings(impl: SettingsRepositoryImpl): SettingsRepository
+    @Binds abstract fun usage(impl: UsageRepositoryImpl): UsageRepository
+
+    companion object {
+        @Provides @Singleton
+        fun database(@ApplicationContext context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "summery.db").build()
+
+        @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()
+        @Provides fun transcriptDao(db: AppDatabase): TranscriptDao = db.transcriptDao()
+        @Provides fun summaryDao(db: AppDatabase): SummaryDao = db.summaryDao()
+        @Provides fun usageDao(db: AppDatabase): UsageDao = db.usageDao()
+
+        @Provides @Singleton @SettingsStore
+        fun settingsStore(@ApplicationContext context: Context): DataStore<Preferences> =
+            PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile("settings") })
+
+        @Provides @Singleton @PresetsStore
+        fun presetsStore(@ApplicationContext context: Context): DataStore<Preferences> =
+            PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile("presets") })
+    }
+}

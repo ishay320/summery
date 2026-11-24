@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">סיכומי</string>
+    <string name="channel_recording">הקלטה</string>
+    <string name="channel_transcribe">תמלול והורדות</string>
+    <string name="channel_pipeline">סיכומים מוכנים</string>
+</resources>

@@ -1,0 +1,549 @@
+package com.ishay.summery.ui.library
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ishay.summery.R
+import com.ishay.summery.domain.RecorderState
+import com.ishay.summery.domain.Recording
+import com.ishay.summery.ui.app.Permissions
+import com.ishay.summery.ui.library.components.InfoBanner
+import com.ishay.summery.ui.library.components.LibraryIcons
+import com.ishay.summery.ui.library.components.RecorderBar
+import com.ishay.summery.ui.library.components.RecordingActions
+import com.ishay.summery.ui.library.components.RecordingListItem
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen(
+    onOpenRecording: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+
+    val recordings by viewModel.recordingList.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val recorderState by viewModel.recorderState.collectAsStateWithLifecycle()
+    val importing by viewModel.importing.collectAsStateWithLifecycle()
+    val needsModel by viewModel.needsModel.collectAsStateWithLifecycle()
+    val needsLlm by viewModel.needsLlm.collectAsStateWithLifecycle()
+
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val selecting = selection.isNotEmpty()
+
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var batchConfirm by remember { mutableStateOf<BatchConfirm?>(null) }
+    var pendingDelete by remember { mutableStateOf<Recording?>(null) }
+    var renaming by remember { mutableStateOf<Recording?>(null) }
+
+    BackHandler(enabled = selecting) { viewModel.clearSelection() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.recheckCredentials() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val unknown = context.getString(R.string.lib_unknown_error)
+            val message: String? = when (event) {
+                is LibraryEvent.ImportSucceeded -> context.getString(R.string.lib_import_done, event.count)
+                is LibraryEvent.ImportFailed -> context.getString(R.string.lib_import_failed, event.message ?: unknown)
+                is LibraryEvent.StartFailed -> context.getString(R.string.lib_start_failed, event.message ?: unknown)
+                is LibraryEvent.BatchSummarize -> joinParts(
+                    context.getString(R.string.lib_batch_summarize_started, event.started),
+                    event.skippedNoTranscript.takeIf { it > 0 }
+                        ?.let { context.getString(R.string.lib_batch_skipped_no_transcript, it) },
+                    event.skippedBusy.takeIf { it > 0 }
+                        ?.let { context.getString(R.string.lib_batch_skipped_busy, it) },
+                )
+                is LibraryEvent.BatchTranscribe -> joinParts(
+                    context.getString(R.string.lib_batch_transcribe_started, event.started),
+                    event.skippedBusy.takeIf { it > 0 }
+                        ?.let { context.getString(R.string.lib_batch_skipped_busy, it) },
+                )
+                is LibraryEvent.BatchCancelled -> context.getString(R.string.lib_batch_cancelled, event.count)
+                is LibraryEvent.BatchDeleted -> context.getString(R.string.lib_batch_deleted, event.count)
+                is LibraryEvent.ShareNothing -> context.getString(R.string.lib_batch_share_nothing)
+                is LibraryEvent.ShareFailed -> context.getString(R.string.lib_batch_share_failed, event.message ?: unknown)
+                is LibraryEvent.ShareReady -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/markdown"
+                        putExtra(Intent.EXTRA_STREAM, event.uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(send, context.getString(R.string.lib_batch_share_chooser))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                        event.skippedNoSummary.takeIf { it > 0 }
+                            ?.let { context.getString(R.string.lib_batch_skipped_no_summary, it) }
+                    } catch (e: ActivityNotFoundException) {
+                        unknown
+                    }
+                }
+            }
+            if (message != null) snackbar.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(recorderState) {
+        val state = recorderState
+        if (state is RecorderState.Error) {
+            snackbar.showSnackbar(context.getString(R.string.lib_recording_error, state.message))
+        }
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            viewModel.startRecording()
+        } else {
+            scope.launch {
+                val result = snackbar.showSnackbar(
+                    message = context.getString(R.string.lib_mic_denied),
+                    actionLabel = context.getString(R.string.lib_open_app_settings),
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    try {
+                        context.startActivity(Permissions.appDetailsIntent(context))
+                    } catch (e: ActivityNotFoundException) {
+                        snackbar.showSnackbar(context.getString(R.string.lib_unknown_error))
+                    }
+                }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        viewModel.importUris(uris)
+    }
+
+    val onRecord = {
+        // Just-in-time: the permission must be granted before RecorderController.start().
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            viewModel.startRecording()
+        } else {
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    val actions = remember(viewModel, onOpenRecording) {
+        RecordingActions(
+            onOpen = { onOpenRecording(it.id) },
+            onRename = { renaming = it },
+            onRetranscribe = { viewModel.retranscribe(it.id) },
+            onSummarize = { viewModel.summarize(it.id) },
+            onCancel = { viewModel.cancel(it.id) },
+            onDelete = { pendingDelete = it },
+            onToggleSelect = { viewModel.toggleSelected(it.id) },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            if (selecting) {
+                SelectionTopBar(
+                    count = selection.size,
+                    onClose = viewModel::clearSelection,
+                    onSelectAll = { viewModel.selectAll(recordings.orEmpty().map { it.id }) },
+                    onSummarize = viewModel::summarizeSelected,
+                    onShare = viewModel::shareSelected,
+                    onTranscribe = { batchConfirm = BatchConfirm.TRANSCRIBE },
+                    onCancel = viewModel::cancelSelected,
+                    onDelete = { batchConfirm = BatchConfirm.DELETE },
+                )
+            } else LibraryTopBar(
+                searching = searching,
+                query = query,
+                onQueryChange = viewModel::setQuery,
+                onStartSearch = { searching = true },
+                onStopSearch = {
+                    searching = false
+                    viewModel.setQuery("")
+                },
+                onOpenSettings = onOpenSettings,
+            )
+        },
+        bottomBar = {
+            RecorderBar(
+                state = recorderState,
+                importing = importing,
+                showImport = !selecting,
+                onRecord = onRecord,
+                onPause = viewModel::pauseRecording,
+                onResume = viewModel::resumeRecording,
+                onStop = viewModel::stopRecording,
+                onImport = { importLauncher.launch(arrayOf("audio/*")) },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+            if (importing) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            val list = recordings
+            if (list != null) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 16.dp,
+                        vertical = 8.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!searching) {
+                        if (needsModel) {
+                            item(key = "banner_model") {
+                                InfoBanner(
+                                    text = stringResource(R.string.lib_banner_model),
+                                    actionLabel = stringResource(R.string.lib_banner_open_settings),
+                                    onAction = onOpenSettings,
+                                )
+                            }
+                        }
+                        if (needsLlm) {
+                            item(key = "banner_llm") {
+                                InfoBanner(
+                                    text = stringResource(R.string.lib_banner_llm),
+                                    actionLabel = stringResource(R.string.lib_banner_open_settings),
+                                    onAction = onOpenSettings,
+                                )
+                            }
+                        }
+                    }
+                    if (list.isEmpty()) {
+                        item(key = "empty") { EmptyState(query = query.trim()) }
+                    } else {
+                        items(list, key = { it.id }) { recording ->
+                            RecordingListItem(
+                                recording = recording,
+                                actions = actions,
+                                selectionMode = selecting,
+                                selected = recording.id in selection,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    batchConfirm?.let { kind ->
+        val count = selection.size
+        val resources = context.resources
+        AlertDialog(
+            onDismissRequest = { batchConfirm = null },
+            title = {
+                Text(
+                    if (kind == BatchConfirm.DELETE) {
+                        resources.getQuantityString(R.plurals.lib_batch_delete_title, count, count)
+                    } else {
+                        stringResource(R.string.lib_batch_transcribe_title)
+                    },
+                )
+            },
+            text = {
+                Text(
+                    if (kind == BatchConfirm.DELETE) {
+                        stringResource(R.string.lib_batch_delete_body, count)
+                    } else {
+                        stringResource(R.string.lib_batch_transcribe_body, count)
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    batchConfirm = null
+                    if (kind == BatchConfirm.DELETE) viewModel.deleteSelected() else viewModel.transcribeSelected()
+                }) {
+                    Text(
+                        stringResource(
+                            if (kind == BatchConfirm.DELETE) R.string.lib_menu_delete else R.string.lib_menu_retranscribe,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { batchConfirm = null }) { Text(stringResource(R.string.lib_dialog_cancel)) }
+            },
+        )
+    }
+
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.lib_delete_title)) },
+            text = { Text(stringResource(R.string.lib_delete_body, target.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.delete(target.id)
+                    pendingDelete = null
+                }) { Text(stringResource(R.string.lib_menu_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.lib_dialog_cancel)) }
+            },
+        )
+    }
+
+    renaming?.let { target ->
+        var title by remember(target.id) { mutableStateOf(target.title) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.lib_rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.lib_rename_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = title.isNotBlank(),
+                    onClick = {
+                        viewModel.rename(target.id, title)
+                        renaming = null
+                    },
+                ) { Text(stringResource(R.string.lib_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.lib_dialog_cancel)) }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryTopBar(
+    searching: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onStartSearch: () -> Unit,
+    onStopSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    if (searching) {
+        var text by rememberSaveable { mutableStateOf(query) }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        TopAppBar(
+            navigationIcon = {
+                IconButton(onClick = onStopSearch) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.lib_search_close))
+                }
+            },
+            title = {
+                TextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        onQueryChange(it)
+                    },
+                    placeholder = { Text(stringResource(R.string.lib_search_hint)) },
+                    singleLine = true,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                )
+            },
+            actions = {
+                if (text.isNotEmpty()) {
+                    IconButton(onClick = {
+                        text = ""
+                        onQueryChange("")
+                    }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lib_search_clear))
+                    }
+                }
+            },
+        )
+    } else {
+        TopAppBar(
+            title = { Text(stringResource(R.string.lib_title)) },
+            actions = {
+                IconButton(onClick = onStartSearch) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.lib_search))
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.lib_settings))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun EmptyState(query: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (query.isEmpty()) {
+            Icon(
+                LibraryIcons.Mic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                stringResource(R.string.lib_empty_title),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                stringResource(R.string.lib_empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(
+                stringResource(R.string.lib_empty_search, query),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+private enum class BatchConfirm { TRANSCRIBE, DELETE }
+
+private fun joinParts(vararg parts: String?): String = parts.filterNotNull().joinToString("  ·  ")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onSummarize: () -> Unit,
+    onShare: () -> Unit,
+    onTranscribe: () -> Unit,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val resources = LocalContext.current.resources
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lib_batch_exit))
+            }
+        },
+        title = { Text(resources.getQuantityString(R.plurals.lib_selected_count, count, count)) },
+        actions = {
+            IconButton(onClick = onSelectAll) {
+                Icon(LibraryIcons.SelectAll, contentDescription = stringResource(R.string.lib_batch_select_all))
+            }
+            IconButton(onClick = onSummarize) {
+                Icon(LibraryIcons.Notes, contentDescription = stringResource(R.string.lib_menu_summarize))
+            }
+            IconButton(onClick = onShare) {
+                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.lib_batch_share))
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.lib_menu_more))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lib_menu_retranscribe)) },
+                        onClick = {
+                            menuOpen = false
+                            onTranscribe()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lib_menu_cancel)) },
+                        onClick = {
+                            menuOpen = false
+                            onCancel()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lib_menu_delete)) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
+        },
+    )
+}

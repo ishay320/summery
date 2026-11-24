@@ -1,0 +1,203 @@
+package com.ishay.summery.domain
+
+import android.net.Uri
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Cross-slice interfaces. CONTRACT FILE: owned by the manager.
+ * Each interface has exactly one implementing slice (named in the KDoc) which binds it in
+ * its own Hilt module (`@Module @InstallIn(SingletonComponent::class)` in that slice's `di` file).
+ * Consumers only inject the interface.
+ */
+
+// ------------------------------------------------------------------ data slice
+
+/** Impl: data slice (Room). */
+interface RecordingRepository {
+    fun observeAll(): Flow<List<Recording>>
+    fun observe(id: Long): Flow<Recording?>
+    suspend fun get(id: Long): Recording?
+    /** Returns the new id. */
+    suspend fun insert(recording: Recording): Long
+    suspend fun update(recording: Recording)
+    suspend fun setTranscriptStatus(id: Long, status: StageStatus, progress: Float = 0f, error: String? = null)
+    suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String? = null)
+    suspend fun rename(id: Long, title: String)
+    /** Deletes row + transcript + summary + audio file. */
+    suspend fun delete(id: Long)
+    /** Full-text search over title, transcript and summary. Empty query = observeAll(). */
+    fun search(query: String): Flow<List<Recording>>
+}
+
+/** Impl: data slice. */
+interface TranscriptRepository {
+    fun observe(recordingId: Long): Flow<Transcript?>
+    suspend fun get(recordingId: Long): Transcript?
+    /** Appends segments (transcription checkpoint). Creates the transcript row if missing. */
+    suspend fun appendSegments(recordingId: Long, modelId: String, language: String, segments: List<Segment>)
+    suspend fun clear(recordingId: Long)
+    /** User edits to transcript text (fixing mis-hearings). */
+    suspend fun updateSegmentText(recordingId: Long, startMs: Long, text: String)
+}
+
+/** Impl: data slice. */
+interface SummaryRepository {
+    fun observe(recordingId: Long): Flow<Summary?>
+    suspend fun get(recordingId: Long): Summary?
+    suspend fun save(summary: Summary)
+    suspend fun clear(recordingId: Long)
+}
+
+/**
+ * Impl: data slice (DataStore). Prompt presets: built-ins are seeded and can be reset;
+ * users can edit built-ins (stored as override), create, delete custom ones.
+ */
+interface PromptPresetRepository {
+    fun observeAll(): Flow<List<PromptPreset>>
+    suspend fun get(id: String): PromptPreset?
+    suspend fun upsert(preset: PromptPreset)
+    /** Custom presets are removed; built-ins are reverted to the shipped text. */
+    suspend fun deleteOrReset(id: String)
+}
+
+/** Impl: data slice (DataStore). */
+interface SettingsRepository {
+    val settings: Flow<AppSettings>
+    suspend fun current(): AppSettings
+    suspend fun update(transform: (AppSettings) -> AppSettings)
+}
+
+/** Impl: data slice. Records usage, computes cost from AppSettings.prices at write time. */
+interface UsageRepository {
+    suspend fun record(usage: UsageRecord)
+    fun observeTotals(): Flow<UsageTotals>
+    fun observeTotalsForRecording(recordingId: Long): Flow<UsageTotals>
+    fun observeRecent(limit: Int = 50): Flow<List<UsageRecord>>
+    suspend fun clear()
+}
+
+// ------------------------------------------------------------------ recording slice
+
+/**
+ * Impl: recording slice. Backed by a microphone foreground service.
+ * start() MUST be called while the app has a visible activity (Android 14+ rule).
+ * RECORD_AUDIO must already be granted (UI asks for it first).
+ * On stop the implementation finalizes the file, inserts a Recording via RecordingRepository,
+ * then calls [Pipeline.onNewRecording].
+ */
+interface RecorderController {
+    val state: StateFlow<RecorderState>
+    fun start()
+    fun pause()
+    fun resume()
+    fun stop()
+}
+
+/** Impl: recording slice. Copies the uri content into app storage, inserts a Recording, calls Pipeline.onNewRecording. */
+interface RecordingImporter {
+    suspend fun import(uri: Uri): Long
+}
+
+// ------------------------------------------------------------------ models slice
+
+/** Impl: models slice. */
+interface ModelManager {
+    /** Static catalog (ivrit.ai large-v3-turbo q5_0 / q8_0, stock small, ...). */
+    val catalog: List<ModelSpec>
+    fun observeInstalled(): Flow<List<InstalledModel>>
+    fun observeDownloads(): Flow<Map<String, DownloadState>>
+    /** Honors settings.wifiOnlyDownloads (WorkManager UNMETERED constraint). Resumable. */
+    fun enqueueDownload(modelId: String)
+    fun cancelDownload(modelId: String)
+    suspend fun delete(modelId: String)
+    /** Path of settings.activeModelId if installed, else null. */
+    suspend fun activeModelPath(): String?
+    /** Registers a user-provided ggml file/url as a custom catalog entry (no sha256). */
+    suspend fun addCustom(label: String, url: String, sizeBytes: Long): ModelSpec
+}
+
+// ------------------------------------------------------------------ transcribe / summarize slices
+
+/**
+ * Impl: transcribe slice. Decodes audio -> 16k mono PCM -> VAD windows -> whisper.
+ * Checkpoints segments via TranscriptRepository so it can resume; updates Recording.transcriptStatus/Progress.
+ * Throws on failure (the Worker maps to FAILED + error text).
+ */
+interface Transcriber {
+    suspend fun transcribe(recordingId: Long)
+}
+
+/**
+ * Impl: summarize slice. Builds prompt from preset + transcript, chunks (map-reduce) when long,
+ * calls the configured provider, saves Summary, records usage via UsageRepository.
+ * presetId null = Recording.presetId ?: settings.defaultPresetId.
+ */
+interface Summarizer {
+    suspend fun summarize(recordingId: Long, presetId: String?)
+}
+
+/** Impl: summarize slice. API keys in Android Keystore-backed storage. */
+interface SecretStore {
+    fun get(provider: ProviderType): String?
+    fun set(provider: ProviderType, key: String?)
+    fun has(provider: ProviderType): Boolean
+}
+
+/** Impl: summarize slice. Asks the provider for its current model ids (don't hardcode model names). */
+interface ProviderModelLister {
+    suspend fun listModels(config: ProviderConfig): Result<List<String>>
+}
+
+// ------------------------------------------------------------------ pipeline slice
+
+/**
+ * Impl: pipeline slice. Owns WorkManager chaining of
+ * com.ishay.summery.transcribe.TranscribeWorker -> com.ishay.summery.summarize.SummarizeWorker -> NotifyWorker,
+ * honoring AppSettings.autoTranscribe/autoSummarize/notifyOnDone/transcribeOnlyWhileCharging.
+ * Workers take input Data keys from [WorkKeys].
+ */
+interface Pipeline {
+    /** Called after a new recording/import is inserted. Applies the auto-* settings. */
+    fun onNewRecording(recordingId: Long)
+    fun transcribe(recordingId: Long)
+    fun summarize(recordingId: Long, presetId: String?)
+    fun cancel(recordingId: Long)
+}
+
+/** Impl: pipeline slice. Markdown export + system share. */
+interface Exporter {
+    /** Markdown: title, date, summary, then full transcript with timestamps. */
+    suspend fun toMarkdown(recordingId: Long, includeTranscript: Boolean = true): String
+    /** Writes a .md into cache and returns a FileProvider content uri for ACTION_SEND. */
+    suspend fun toShareUri(recordingId: Long, includeTranscript: Boolean = true): Uri
+    /** Same content without Markdown syntax (headings/bold markers stripped, bullets as "•"), for pasting into chat apps. */
+    suspend fun toPlainText(recordingId: Long, includeTranscript: Boolean = true): String
+    /** Writes a Word .docx (RTL-aware for Hebrew) into cache and returns a FileProvider content uri. */
+    suspend fun toDocxUri(recordingId: Long, includeTranscript: Boolean = true): Uri
+}
+
+// ------------------------------------------------------------------ progress / pricing
+
+/** Impl: summarize slice. In-memory live activity log of the running summary (cleared when a new run starts). */
+interface SummaryProgress {
+    fun observe(recordingId: Long): Flow<List<String>>
+}
+
+/** Impl: summarize slice. Reads current paid prices from Google's public pricing page. */
+interface PricingFetcher {
+    suspend fun fetchGeminiPrices(): Result<List<ModelPrice>>
+}
+
+// ------------------------------------------------------------------ chat
+
+data class ChatMessage(val fromUser: Boolean, val text: String)
+
+/**
+ * Impl: summarize slice. Answers a question using only the recording's transcript, with the configured provider.
+ * [history] = earlier turns of this conversation (oldest first, excluding [question]). Records usage.
+ * Throws on failure (message is user-readable).
+ */
+interface TranscriptChat {
+    suspend fun ask(recordingId: Long, history: List<ChatMessage>, question: String): String
+}

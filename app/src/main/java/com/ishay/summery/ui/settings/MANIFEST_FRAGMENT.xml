@@ -1,0 +1,2 @@
+<!-- Settings > transcription model: observe metered/unmetered network to show "Waiting for Wi-Fi" (normal permission; WorkManager also merges it). -->
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

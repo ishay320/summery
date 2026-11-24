@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tr_channel_name">Transcription</string>
+    <string name="tr_notif_title">Transcribing %1$s %2$d%%</string>
+    <string name="tr_notif_cancel">Cancel</string>
+    <string name="tr_error_no_model">No transcription model is installed. Download one in Settings.</string>
+    <string name="tr_error_audio_missing">The audio file is missing.</string>
+    <string name="tr_error_recording_missing">The recording no longer exists.</string>
+    <string name="tr_error_decode">Could not decode this audio file.</string>
+</resources>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app-level: first run -->
+    <string name="app_first_run_title">Welcome to Summery</string>
+    <string name="app_first_run_privacy">Your audio never leaves this phone. Recordings are transcribed on the device; only the transcript text is sent to the language model you choose, to write the summary.</string>
+    <string name="app_first_run_mic_title">Microphone</string>
+    <string name="app_first_run_mic_body">Needed to record meetings and calls.</string>
+    <string name="app_first_run_notif_title">Notifications</string>
+    <string name="app_first_run_notif_body">Shows the recording controls and tells you when a summary is ready.</string>
+    <string name="app_first_run_battery_title">Background recording</string>
+    <string name="app_first_run_battery_body">Let Summery keep recording and processing while the screen is off by excluding it from battery optimization.</string>
+    <string name="app_action_allow">Allow</string>
+    <string name="app_action_allow_background">Allow background recording</string>
+    <string name="app_allowed">Allowed</string>
+    <string name="app_first_run_done">Get started</string>
+
+    <!-- library -->
+    <string name="lib_title">Summery</string>
+    <string name="lib_search">Search</string>
+    <string name="lib_search_hint">Search titles, transcripts, summaries</string>
+    <string name="lib_search_close">Close search</string>
+    <string name="lib_search_clear">Clear search</string>
+    <string name="lib_settings">Settings</string>
+    <string name="lib_record">Record</string>
+    <string name="lib_pause">Pause recording</string>
+    <string name="lib_resume">Resume recording</string>
+    <string name="lib_stop">Stop and save recording</string>
+    <string name="lib_import">Import audio</string>
+    <string name="lib_recording">Recording</string>
+    <string name="lib_paused">Paused</string>
+    <string name="lib_empty_title">No recordings yet</string>
+    <string name="lib_empty_body">Tap the microphone to record a meeting, or import an audio file such as a call recording.</string>
+    <string name="lib_empty_search">No results for \"%1$s\"</string>
+    <string name="lib_banner_model">No transcription model is active. Download or choose one in settings before transcribing.</string>
+    <string name="lib_banner_llm">Summaries need an AI provider: choose a model and add its API key in settings.</string>
+    <string name="lib_banner_open_settings">Open settings</string>
+    <string name="lib_import_done">Imported recordings: %1$d</string>
+    <string name="lib_import_failed">Import failed: %1$s</string>
+    <string name="lib_recording_error">Recording error: %1$s</string>
+    <string name="lib_start_failed">Could not start recording: %1$s</string>
+    <string name="lib_mic_denied">Microphone permission is needed to record.</string>
+    <string name="lib_open_app_settings">App settings</string>
+    <string name="lib_unknown_error">Unknown error</string>
+    <string name="lib_source_mic">Recorded with the microphone</string>
+    <string name="lib_source_import">Imported audio file</string>
+
+    <string name="lib_chip_transcript_none">No transcript</string>
+    <string name="lib_chip_transcript_queued">Transcript queued</string>
+    <string name="lib_chip_transcript_running">Transcribing %1$d%%</string>
+    <string name="lib_chip_transcript_done">Transcribed</string>
+    <string name="lib_chip_transcript_failed">Transcript failed</string>
+    <string name="lib_chip_summary_none">No summary</string>
+    <string name="lib_chip_summary_queued">Summary queued</string>
+    <string name="lib_chip_summary_running">Summarizing</string>
+    <string name="lib_chip_summary_done">Summarized</string>
+    <string name="lib_chip_summary_failed">Summary failed</string>
+
+    <string name="lib_menu_more">More actions</string>
+    <string name="lib_menu_rename">Rename</string>
+    <string name="lib_menu_retranscribe">Transcribe again</string>
+    <string name="lib_menu_summarize">Summarize</string>
+    <string name="lib_menu_cancel">Cancel processing</string>
+    <string name="lib_menu_delete">Delete</string>
+    <string name="lib_delete_title">Delete recording?</string>
+    <string name="lib_delete_body">\"%1$s\" with its audio, transcript and summary will be deleted permanently.</string>
+    <string name="lib_dialog_cancel">Cancel</string>
+    <string name="lib_rename_title">Rename recording</string>
+    <string name="lib_rename_label">Title</string>
+    <string name="lib_save">Save</string>
+
+    <!-- batch selection -->
+    <string name="lib_item_selected">%1$s, selected</string>
+    <string name="lib_item_not_selected">%1$s, not selected</string>
+    <string name="lib_batch_exit">Exit selection</string>
+    <string name="lib_batch_select_all">Select all</string>
+    <string name="lib_batch_share">Share summaries</string>
+    <string name="lib_batch_share_chooser">Share summaries</string>
+    <string name="lib_batch_share_nothing">None of the selected recordings has a summary to share.</string>
+    <string name="lib_batch_share_failed">Could not share: %1$s</string>
+    <string name="lib_batch_summarize_started">Started summarizing: %1$d</string>
+    <string name="lib_batch_transcribe_started">Started transcribing: %1$d</string>
+    <string name="lib_batch_skipped_no_transcript">Skipped (no transcript): %1$d</string>
+    <string name="lib_batch_skipped_busy">Skipped (already processing): %1$d</string>
+    <string name="lib_batch_skipped_no_summary">Skipped (no summary): %1$d</string>
+    <string name="lib_batch_cancelled">Cancelled running jobs: %1$d</string>
+    <string name="lib_batch_deleted">Deleted recordings: %1$d</string>
+    <string name="lib_batch_transcribe_title">Transcribe again?</string>
+    <string name="lib_batch_transcribe_body">Selected recordings: %1$d. Their existing transcripts and summaries will be discarded and recreated.</string>
+    <string name="lib_batch_delete_body">Recordings to delete: %1$d. Audio, transcripts and summaries are removed permanently.</string>
+    <plurals name="lib_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="lib_batch_delete_title">
+        <item quantity="one">Delete %d recording?</item>
+        <item quantity="other">Delete %d recordings?</item>
+    </plurals>
+</resources>

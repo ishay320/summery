@@ -1,0 +1,14 @@
+<!-- Merge into AndroidManifest.xml. -->
+<!-- Needed to post "summary ready" notifications (Android 13+). -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+<!-- Inside <application>: share exported .md files from cacheDir/export via content uri. -->
+<provider
+    android:name="androidx.core.content.FileProvider"
+    android:authorities="${applicationId}.fileprovider"
+    android:exported="false"
+    android:grantUriPermissions="true">
+    <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/file_paths" />
+</provider>

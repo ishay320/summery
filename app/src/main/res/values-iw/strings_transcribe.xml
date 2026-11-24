@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tr_channel_name">תמלול</string>
+    <string name="tr_notif_title">מתמלל %1$s %2$d%%</string>
+    <string name="tr_notif_cancel">ביטול</string>
+    <string name="tr_error_no_model">לא מותקן מודל תמלול. הורידו מודל בהגדרות.</string>
+    <string name="tr_error_audio_missing">קובץ האודיו חסר.</string>
+    <string name="tr_error_recording_missing">ההקלטה כבר לא קיימת.</string>
+    <string name="tr_error_decode">לא ניתן לפענח את קובץ האודיו.</string>
+</resources>

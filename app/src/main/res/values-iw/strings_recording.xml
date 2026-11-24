@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_channel_name">הקלטה</string>
+    <string name="rec_notif_title">מקליט</string>
+    <string name="rec_notif_text_recording">מקליט %1$s</string>
+    <string name="rec_notif_text_paused">מושהה %1$s</string>
+    <string name="rec_notif_text_paused_focus">מושהה: אפליקציה אחרת תפסה את השמע (%1$s)</string>
+    <string name="rec_action_pause">השהה</string>
+    <string name="rec_action_resume">המשך</string>
+    <string name="rec_action_stop">עצור</string>
+    <string name="rec_default_title">הקלטה %1$s</string>
+    <string name="rec_recovered_title">הקלטה %1$s (שוחזרה)</string>
+    <string name="rec_import_default_title">שמע מיובא</string>
+    <string name="rec_toast_importing">מייבא…</string>
+    <string name="rec_toast_imported">יובאו: %1$d</string>
+    <string name="rec_toast_import_duplicates">כבר יובאו: %1$d</string>
+    <string name="rec_toast_import_failed">הייבוא נכשל: %1$s</string>
+    <string name="rec_toast_too_short">ההקלטה קצרה מדי ונמחקה</string>
+    <string name="rec_error_start">לא ניתן להתחיל הקלטה: %1$s</string>
+    <string name="rec_error_failed">ההקלטה נכשלה: %1$s</string>
+    <string name="rec_error_save">לא ניתן לשמור את ההקלטה: %1$s</string>
+    <string name="rec_error_low_storage">אין מספיק מקום פנוי</string>
+    <string name="rec_error_interrupted">ההקלטה הופסקה</string>
+    <string name="rec_error_not_audio">הקובץ אינו קובץ שמע שניתן לקרוא</string>
+    <string name="rec_error_duplicate">הקובץ הזה כבר יובא</string>
+    <string name="rec_error_unreadable">לא ניתן לקרוא את הקובץ שנבחר</string>
+</resources>

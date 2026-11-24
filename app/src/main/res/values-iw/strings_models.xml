@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_notif_downloading">מוריד מודל</string>
+    <string name="model_notif_waiting_wifi">ממתין ל-Wi-Fi</string>
+    <string name="model_err_network">שגיאת רשת, ינסה שוב</string>
+    <string name="model_err_unknown">ההורדה נכשלה</string>
+    <string name="model_err_space">אין מספיק מקום פנוי (נדרשים %1$d MB)</string>
+    <string name="model_err_http">השרת החזיר HTTP %1$d</string>
+    <string name="model_err_hash">הקובץ שהורד פגום (אי-התאמת סכום ביקורת)</string>
+</resources>

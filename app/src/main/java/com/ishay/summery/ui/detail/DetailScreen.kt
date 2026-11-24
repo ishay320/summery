@@ -1,0 +1,396 @@
+package com.ishay.summery.ui.detail
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ishay.summery.R
+import com.ishay.summery.domain.StageStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private const val ASK_TAB = 2
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
+    val viewModel: DetailViewModel = hiltViewModel()
+    LaunchedEffect(recordingId) { viewModel.bind(recordingId) }
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val progressLog by viewModel.progressLog.collectAsStateWithLifecycle()
+    val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var showRetranscribe by remember { mutableStateOf(false) }
+
+    val currentOnBack by rememberUpdatedState(onBack)
+    LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.recheckAudio()
+                Lifecycle.Event.ON_STOP -> viewModel.pausePlayback()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val chooserTitle = stringResource(R.string.detail_share_chooser)
+    val shareFailed = stringResource(R.string.detail_share_failed)
+    val copied = stringResource(R.string.detail_copied)
+    val transcriptUpdated = stringResource(R.string.detail_transcript_updated)
+    val regenerateLabel = stringResource(R.string.detail_regenerate_summary)
+    val clipLabel = stringResource(R.string.detail_clip_label)
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            showShare = false
+            when (event) {
+                is DetailEvent.ShareText -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, event.text)
+                        putExtra(Intent.EXTRA_SUBJECT, event.subject)
+                    }
+                    context.startActivity(Intent.createChooser(send, chooserTitle))
+                }
+
+                is DetailEvent.ShareFile -> {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = event.mimeType
+                        putExtra(Intent.EXTRA_STREAM, event.uri)
+                        clipData = ClipData.newRawUri(null, event.uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(send, chooserTitle)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    context.startActivity(chooser)
+                }
+
+                is DetailEvent.CopyText -> {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, event.text))
+                    launchSnackbar(scope, snackbar, copied)
+                }
+
+                DetailEvent.ShareFailed -> launchSnackbar(scope, snackbar, shareFailed)
+            }
+        }
+    }
+
+    val recording = state.recording
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = recording?.title.orEmpty(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
+                        modifier = Modifier.clickable(enabled = recording != null) { showRename = true },
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.detail_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showShare = true }, enabled = recording != null) {
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.detail_share_action))
+                    }
+                    IconButton(onClick = { menuOpen = true }, enabled = recording != null) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.detail_more))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_menu_rename)) },
+                            onClick = {
+                                menuOpen = false
+                                showRename = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_menu_retranscribe)) },
+                            enabled = state.audioAvailable,
+                            onClick = {
+                                menuOpen = false
+                                showRetranscribe = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_menu_delete), color = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuOpen = false
+                                showDelete = true
+                            },
+                        )
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (recording != null && !(tab == ASK_TAB && imeVisible)) {
+                if (state.audioAvailable) {
+                    PlayerBar(
+                        playerState = viewModel.playerState,
+                        onTogglePlay = viewModel::togglePlay,
+                        onSeek = viewModel::seekTo,
+                        onSkip = viewModel::skipBy,
+                        onSpeed = viewModel::setSpeed,
+                    )
+                } else {
+                    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.detail_audio_missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        if (recording == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                if (!state.notFound) CircularProgressIndicator()
+            }
+        } else {
+            Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+                TabRow(selectedTabIndex = tab) {
+                    Tab(
+                        selected = tab == 0,
+                        onClick = { tab = 0 },
+                        text = { Text(stringResource(R.string.detail_tab_summary)) },
+                    )
+                    Tab(
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
+                        text = { Text(stringResource(R.string.detail_tab_transcript)) },
+                    )
+                    Tab(
+                        selected = tab == ASK_TAB,
+                        onClick = { tab = ASK_TAB },
+                        text = { Text(stringResource(R.string.detail_tab_ask)) },
+                    )
+                }
+                if (tab == 0) {
+                    SummaryTab(
+                        state = state,
+                        onSelectPreset = viewModel::selectPreset,
+                        onSummarize = viewModel::summarize,
+                        onTranscribe = viewModel::transcribe,
+                        onCancelTranscribe = viewModel::cancelTranscription,
+                        progressLog = progressLog,
+                        onCancelSummary = viewModel::cancelSummary,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (tab == ASK_TAB) {
+                    AskTab(
+                        chat = chat,
+                        hasTranscript = state.transcript?.segments?.isNotEmpty() == true &&
+                            recording.transcriptStatus != StageStatus.RUNNING,
+                        onAsk = viewModel::ask,
+                        onRetry = viewModel::retryAsk,
+                        onClear = viewModel::clearChat,
+                        onSeek = { if (state.audioAvailable) viewModel.seekAndPlay(it) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    TranscriptTab(
+                        state = state,
+                        playerState = viewModel.playerState,
+                        onSeek = { if (state.audioAvailable) viewModel.seekAndPlay(it) },
+                        onSaveSegment = { startMs, text ->
+                            viewModel.updateSegmentText(startMs, text)
+                            if (state.summary != null) {
+                                val presetId = state.selectedPresetId
+                                scope.launch {
+                                    val result = snackbar.showSnackbar(
+                                        message = transcriptUpdated,
+                                        actionLabel = regenerateLabel,
+                                        duration = SnackbarDuration.Long,
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) viewModel.summarize(presetId)
+                                }
+                            }
+                        },
+                        onCancelTranscribe = viewModel::cancelTranscription,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+
+    if (showShare && recording != null) {
+        val format by viewModel.shareFormat.collectAsStateWithLifecycle()
+        val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+        ShareSheet(
+            format = format,
+            hasSummary = state.summary != null,
+            exporting = exporting,
+            onFormat = viewModel::setShareFormat,
+            onShare = viewModel::share,
+            onCopy = viewModel::copy,
+            onDismiss = { showShare = false },
+        )
+    }
+    if (showRename && recording != null) {
+        RenameDialog(
+            initial = recording.title,
+            onDismiss = { showRename = false },
+            onConfirm = {
+                showRename = false
+                viewModel.rename(it)
+            },
+        )
+    }
+    if (showDelete) {
+        ConfirmDialog(
+            title = stringResource(R.string.detail_delete_title),
+            message = stringResource(R.string.detail_delete_message),
+            confirmLabel = stringResource(R.string.detail_menu_delete),
+            onDismiss = { showDelete = false },
+            onConfirm = {
+                showDelete = false
+                viewModel.delete()
+            },
+        )
+    }
+    if (showRetranscribe) {
+        ConfirmDialog(
+            title = stringResource(R.string.detail_retranscribe_title),
+            message = stringResource(R.string.detail_retranscribe_message),
+            confirmLabel = stringResource(R.string.detail_menu_retranscribe),
+            onDismiss = { showRetranscribe = false },
+            onConfirm = {
+                showRetranscribe = false
+                viewModel.retranscribe()
+            },
+        )
+    }
+}
+
+private fun launchSnackbar(scope: CoroutineScope, host: SnackbarHostState, message: String) {
+    scope.launch { host.showSnackbar(message) }
+}
+
+@Composable
+private fun RenameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.detail_rename_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.detail_rename_label)) },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank()) {
+                Text(stringResource(R.string.detail_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_cancel)) } },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_cancel)) } },
+    )
+}

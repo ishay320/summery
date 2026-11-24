@@ -1,0 +1,322 @@
+package com.ishay.summery.ui.library
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ishay.summery.domain.Exporter
+import com.ishay.summery.domain.ModelManager
+import com.ishay.summery.domain.Pipeline
+import com.ishay.summery.domain.ProviderConfig
+import com.ishay.summery.domain.ProviderType
+import com.ishay.summery.domain.RecorderController
+import com.ishay.summery.domain.RecorderState
+import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.RecordingImporter
+import com.ishay.summery.domain.RecordingRepository
+import com.ishay.summery.domain.SecretStore
+import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.StageStatus
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface LibraryEvent {
+    data class ImportSucceeded(val count: Int) : LibraryEvent
+    data class ImportFailed(val message: String?) : LibraryEvent
+    data class StartFailed(val message: String?) : LibraryEvent
+    data class BatchSummarize(val started: Int, val skippedNoTranscript: Int, val skippedBusy: Int) : LibraryEvent
+    data class BatchTranscribe(val started: Int, val skippedBusy: Int) : LibraryEvent
+    data class BatchCancelled(val count: Int) : LibraryEvent
+    data class BatchDeleted(val count: Int) : LibraryEvent
+    data class ShareReady(val uri: Uri, val shared: Int, val skippedNoSummary: Int) : LibraryEvent
+    data object ShareNothing : LibraryEvent
+    data class ShareFailed(val message: String?) : LibraryEvent
+}
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val recordings: RecordingRepository,
+    private val recorder: RecorderController,
+    private val importer: RecordingImporter,
+    private val pipeline: Pipeline,
+    private val exporter: Exporter,
+    modelManager: ModelManager,
+    settingsRepository: SettingsRepository,
+    private val secretStore: SecretStore,
+) : ViewModel() {
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    /** Null until the first emission. */
+    val recordingList: StateFlow<List<Recording>?> = _query
+        .map { it.trim() }
+        .distinctUntilChanged()
+        .debounce { if (it.isEmpty()) 0L else 250L }
+        .flatMapLatest { q ->
+            val source: Flow<List<Recording>> = if (q.isEmpty()) recordings.observeAll() else recordings.search(q)
+            source.catch { emit(emptyList()) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val recorderState: StateFlow<RecorderState> = recorder.state
+
+    private val _importing = MutableStateFlow(0)
+    val importing: StateFlow<Boolean> = _importing
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val needsModel: StateFlow<Boolean> =
+        combine(modelManager.observeInstalled(), settingsRepository.settings) { installed, settings ->
+            val active = settings.activeModelId
+            active == null || installed.none { it.id == active }
+        }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // Keys live outside the settings flow, so the screen pokes this on resume to re-check them.
+    private val keyRecheck = MutableStateFlow(0)
+
+    val needsLlm: StateFlow<Boolean> =
+        combine(settingsRepository.settings, keyRecheck) { settings, _ -> settings.provider }
+            .map { config -> config.model.isBlank() || !hasCredentials(config) }
+            .flowOn(Dispatchers.IO)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _events = Channel<LibraryEvent>(Channel.UNLIMITED)
+    val events: Flow<LibraryEvent> = _events.receiveAsFlow()
+
+    // ---------------------------------------------------------------- batch selection
+
+    private val _selected = MutableStateFlow<Set<Long>>(emptySet())
+    val selection: StateFlow<Set<Long>> = _selected.asStateFlow()
+
+    /** Unfiltered snapshot (search does not hide selected rows from batch actions). */
+    private var allRecordings: List<Recording> = emptyList()
+
+    init {
+        viewModelScope.launch {
+            recordings.observeAll().catch { emit(emptyList()) }.collect { list ->
+                allRecordings = list
+                val ids = list.mapTo(HashSet()) { it.id }
+                _selected.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
+            }
+        }
+    }
+
+    private fun hasCredentials(config: ProviderConfig): Boolean {
+        // A custom OpenAI-compatible endpoint (LAN/Ollama) commonly runs without a key.
+        if (config.type == ProviderType.OPENAI_COMPATIBLE && config.baseUrl.isNotBlank()) return true
+        return secretStore.has(config.type)
+    }
+
+    fun recheckCredentials() {
+        keyRecheck.update { it + 1 }
+    }
+
+    fun setQuery(query: String) {
+        _query.value = query
+    }
+
+    /** Caller must already hold RECORD_AUDIO. */
+    fun startRecording() {
+        try {
+            recorder.start()
+        } catch (e: Exception) {
+            _events.trySend(LibraryEvent.StartFailed(e.message))
+        }
+    }
+
+    fun pauseRecording() = recorder.pause()
+
+    fun resumeRecording() = recorder.resume()
+
+    fun stopRecording() = recorder.stop()
+
+    fun importUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            _importing.update { it + 1 }
+            try {
+                var imported = 0
+                var lastError: String? = null
+                var failed = false
+                for (uri in uris) {
+                    try {
+                        importer.import(uri)
+                        imported++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed = true
+                        lastError = e.message ?: e::class.java.simpleName
+                    }
+                }
+                if (imported > 0) _events.trySend(LibraryEvent.ImportSucceeded(imported))
+                if (failed) _events.trySend(LibraryEvent.ImportFailed(lastError))
+            } finally {
+                _importing.update { it - 1 }
+            }
+        }
+    }
+
+    fun rename(id: Long, title: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { recordings.rename(id, trimmed) }
+    }
+
+    fun delete(id: Long) {
+        pipeline.cancel(id)
+        viewModelScope.launch { recordings.delete(id) }
+    }
+
+    fun retranscribe(id: Long) = pipeline.transcribe(id)
+
+    fun summarize(id: Long) = pipeline.summarize(id, null)
+
+    fun cancel(id: Long) = pipeline.cancel(id)
+
+    // ---------------------------------------------------------------- batch actions
+
+    fun toggleSelected(id: Long) {
+        _selected.update { if (id in it) it - id else it + id }
+    }
+
+    fun selectAll(ids: List<Long>) {
+        _selected.update { it + ids }
+    }
+
+    fun clearSelection() {
+        _selected.value = emptySet()
+    }
+
+    private fun takeSelected(): List<Recording> {
+        val ids = _selected.value
+        _selected.value = emptySet()
+        return allRecordings.filter { it.id in ids }
+    }
+
+    private fun Recording.transcriptBusy() = transcriptStatus.busy()
+    private fun Recording.summaryBusy() = summaryStatus.busy()
+    private fun StageStatus.busy() = this == StageStatus.QUEUED || this == StageStatus.RUNNING
+
+    fun summarizeSelected() {
+        val targets = takeSelected()
+        var started = 0
+        var noTranscript = 0
+        var busy = 0
+        for (r in targets) {
+            when {
+                r.transcriptStatus != StageStatus.DONE -> noTranscript++
+                r.summaryBusy() -> busy++
+                else -> {
+                    pipeline.summarize(r.id, null)
+                    started++
+                }
+            }
+        }
+        _events.trySend(LibraryEvent.BatchSummarize(started, noTranscript, busy))
+    }
+
+    fun transcribeSelected() {
+        val targets = takeSelected()
+        var started = 0
+        var busy = 0
+        for (r in targets) {
+            if (r.transcriptBusy() || r.summaryBusy()) {
+                busy++
+            } else {
+                pipeline.transcribe(r.id)
+                started++
+            }
+        }
+        _events.trySend(LibraryEvent.BatchTranscribe(started, busy))
+    }
+
+    fun cancelSelected() {
+        val running = takeSelected().filter { it.transcriptBusy() || it.summaryBusy() }
+        running.forEach { pipeline.cancel(it.id) }
+        _events.trySend(LibraryEvent.BatchCancelled(running.size))
+    }
+
+    fun deleteSelected() {
+        val targets = takeSelected()
+        targets.forEach { pipeline.cancel(it.id) }
+        viewModelScope.launch {
+            var deleted = 0
+            for (r in targets) {
+                try {
+                    recordings.delete(r.id)
+                    deleted++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Remaining rows are still attempted; the count reports what actually went.
+                }
+            }
+            _events.trySend(LibraryEvent.BatchDeleted(deleted))
+        }
+    }
+
+    /** One Markdown file with the summaries of the selected recordings, shared as a FileProvider uri. */
+    fun shareSelected() {
+        val targets = takeSelected()
+        val withSummary = targets.filter { it.summaryStatus == StageStatus.DONE }
+        val skipped = targets.size - withSummary.size
+        viewModelScope.launch {
+            if (withSummary.isEmpty()) {
+                _events.trySend(LibraryEvent.ShareNothing)
+                return@launch
+            }
+            try {
+                val markdown = withSummary
+                    .map { exporter.toMarkdown(it.id, includeTranscript = false) }
+                    .joinToString("\n\n---\n\n")
+                val uri = withContext(Dispatchers.IO) {
+                    val dir = File(appContext.cacheDir, "export").apply { mkdirs() }
+                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+                    val file = File(dir, "summaries-$stamp.md")
+                    file.writeText(markdown, Charsets.UTF_8)
+                    FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+                }
+                _events.trySend(LibraryEvent.ShareReady(uri, withSummary.size, skipped))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.trySend(LibraryEvent.ShareFailed(e.message))
+            }
+        }
+    }
+}

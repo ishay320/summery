@@ -1,0 +1,143 @@
+package com.ishay.summery.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.ishay.summery.domain.StageStatus
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RecordingDao {
+    @Query("SELECT * FROM recordings ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<RecordingEntity>>
+
+    @Query("SELECT * FROM recordings WHERE id = :id")
+    fun observe(id: Long): Flow<RecordingEntity?>
+
+    @Query("SELECT * FROM recordings WHERE id = :id")
+    suspend fun get(id: Long): RecordingEntity?
+
+    @Insert
+    suspend fun insert(entity: RecordingEntity): Long
+
+    @Update
+    suspend fun update(entity: RecordingEntity)
+
+    @Query(
+        "UPDATE recordings SET transcriptStatus = :status, transcriptProgress = :progress, error = :error WHERE id = :id",
+    )
+    suspend fun setTranscriptStatus(id: Long, status: StageStatus, progress: Float, error: String?)
+
+    @Query("UPDATE recordings SET summaryStatus = :status, error = :error WHERE id = :id")
+    suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String?)
+
+    @Query("UPDATE recordings SET title = :title WHERE id = :id")
+    suspend fun rename(id: Long, title: String)
+
+    @Query("DELETE FROM recordings WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT title FROM recordings WHERE id = :id")
+    suspend fun titleOf(id: Long): String?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM recordings WHERE id = :id)")
+    suspend fun exists(id: Long): Boolean
+
+    @Query(
+        "SELECT * FROM recordings WHERE id IN " +
+            "(SELECT rowid FROM recordings_fts WHERE recordings_fts MATCH :match) " +
+            "ORDER BY createdAt DESC, id DESC",
+    )
+    fun search(match: String): Flow<List<RecordingEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFts(entity: RecordingFtsEntity)
+
+    @Query("DELETE FROM recordings_fts WHERE rowid = :id")
+    suspend fun deleteFts(id: Long)
+}
+
+@Dao
+interface TranscriptDao {
+    @Query("SELECT * FROM transcripts WHERE recordingId = :id")
+    fun observeTranscript(id: Long): Flow<TranscriptEntity?>
+
+    @Query("SELECT * FROM transcripts WHERE recordingId = :id")
+    suspend fun getTranscript(id: Long): TranscriptEntity?
+
+    @Query("SELECT * FROM segments WHERE recordingId = :id ORDER BY startMs")
+    fun observeSegments(id: Long): Flow<List<SegmentEntity>>
+
+    @Query("SELECT * FROM segments WHERE recordingId = :id ORDER BY startMs")
+    suspend fun getSegments(id: Long): List<SegmentEntity>
+
+    @Query("SELECT text FROM segments WHERE recordingId = :id ORDER BY startMs")
+    suspend fun segmentTexts(id: Long): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranscript(entity: TranscriptEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSegments(entities: List<SegmentEntity>)
+
+    @Query("UPDATE segments SET text = :text WHERE recordingId = :id AND startMs = :startMs")
+    suspend fun updateSegmentText(id: Long, startMs: Long, text: String)
+
+    @Query("DELETE FROM segments WHERE recordingId = :id")
+    suspend fun deleteSegments(id: Long)
+
+    @Query("DELETE FROM transcripts WHERE recordingId = :id")
+    suspend fun deleteTranscript(id: Long)
+}
+
+@Dao
+interface SummaryDao {
+    @Query("SELECT * FROM summaries WHERE recordingId = :id")
+    fun observe(id: Long): Flow<SummaryEntity?>
+
+    @Query("SELECT * FROM summaries WHERE recordingId = :id")
+    suspend fun get(id: Long): SummaryEntity?
+
+    @Query("SELECT markdown FROM summaries WHERE recordingId = :id")
+    suspend fun markdownOf(id: Long): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SummaryEntity)
+
+    @Query("DELETE FROM summaries WHERE recordingId = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface UsageDao {
+    @Insert
+    suspend fun insert(entity: UsageEntity): Long
+
+    @Query(
+        "SELECT COUNT(*) AS calls, " +
+            "COALESCE(SUM(inputTokens), 0) AS inputTokens, " +
+            "COALESCE(SUM(outputTokens), 0) AS outputTokens, " +
+            "COALESCE(SUM(costUsd), 0.0) AS costUsd, " +
+            "COALESCE(SUM(CASE WHEN costUsd IS NULL THEN 1 ELSE 0 END), 0) AS unpricedCalls " +
+            "FROM usage",
+    )
+    fun observeTotals(): Flow<UsageTotalsRow>
+
+    @Query(
+        "SELECT COUNT(*) AS calls, " +
+            "COALESCE(SUM(inputTokens), 0) AS inputTokens, " +
+            "COALESCE(SUM(outputTokens), 0) AS outputTokens, " +
+            "COALESCE(SUM(costUsd), 0.0) AS costUsd, " +
+            "COALESCE(SUM(CASE WHEN costUsd IS NULL THEN 1 ELSE 0 END), 0) AS unpricedCalls " +
+            "FROM usage WHERE recordingId = :recordingId",
+    )
+    fun observeTotalsForRecording(recordingId: Long): Flow<UsageTotalsRow>
+
+    @Query("SELECT * FROM usage ORDER BY createdAt DESC, id DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<UsageEntity>>
+
+    @Query("DELETE FROM usage")
+    suspend fun clear()
+}

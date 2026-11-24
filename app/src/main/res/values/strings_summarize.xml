@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sum_provider_gemini">Gemini</string>
+    <string name="sum_provider_openai">OpenAI-compatible</string>
+    <string name="sum_provider_anthropic">Anthropic</string>
+    <string name="sum_err_no_key">No API key is saved for %1$s. Add it in Settings.</string>
+    <string name="sum_err_no_model">Choose a model in Settings.</string>
+    <string name="sum_err_empty_transcript">There is no transcript to summarize.</string>
+    <string name="sum_err_recording_missing">The recording was not found.</string>
+    <string name="sum_err_preset_missing">The prompt preset \"%1$s\" was not found.</string>
+    <string name="sum_err_auth">The provider rejected the API key: %1$s</string>
+    <string name="sum_err_rate_limit">Rate limit or quota reached: %1$s</string>
+    <string name="sum_err_bad_request">The provider refused the request: %1$s</string>
+    <string name="sum_err_server">The provider is having problems: %1$s</string>
+    <string name="sum_err_network">Could not reach the provider: %1$s</string>
+    <string name="sum_err_blocked">The provider blocked this content: %1$s</string>
+    <string name="sum_err_unknown">Summarizing failed: %1$s</string>
+</resources>

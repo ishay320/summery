@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Summery</string>
+    <string name="channel_recording">Recording</string>
+    <string name="channel_transcribe">Transcription and downloads</string>
+    <string name="channel_pipeline">Summaries ready</string>
+</resources>

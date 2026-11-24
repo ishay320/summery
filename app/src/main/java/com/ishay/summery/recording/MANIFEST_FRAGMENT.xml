@@ -1,0 +1,44 @@
+<!-- Merge into AndroidManifest.xml (<manifest> / <application> children as indicated). -->
+
+<!-- manifest level -->
+<!-- Mic capture -->
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<!-- Run the recorder as a foreground service -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<!-- Foreground service type microphone (Android 14+) -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+<!-- Keep the CPU on while recording with the screen off -->
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<!-- Show the recording notification (Android 13+) -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+<!-- application level -->
+<!-- Mic foreground recorder -->
+<service
+    android:name="com.ishay.summery.recording.RecordingService"
+    android:exported="false"
+    android:foregroundServiceType="microphone" />
+
+<!-- Share / open-with audio into the app (invisible, hands off to ImportWorker) -->
+<activity
+    android:name="com.ishay.summery.recording.ShareReceiverActivity"
+    android:exported="true"
+    android:excludeFromRecents="true"
+    android:theme="@android:style/Theme.Translucent.NoTitleBar">
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="audio/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="audio/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:mimeType="audio/*" />
+    </intent-filter>
+</activity>

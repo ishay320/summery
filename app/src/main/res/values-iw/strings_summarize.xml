@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sum_provider_gemini">Gemini</string>
+    <string name="sum_provider_openai">תואם OpenAI</string>
+    <string name="sum_provider_anthropic">Anthropic</string>
+    <string name="sum_err_no_key">לא נשמר מפתח API עבור %1$s. הוסיפו אותו בהגדרות.</string>
+    <string name="sum_err_no_model">בחרו מודל בהגדרות.</string>
+    <string name="sum_err_empty_transcript">אין תמלול לסיכום.</string>
+    <string name="sum_err_recording_missing">ההקלטה לא נמצאה.</string>
+    <string name="sum_err_preset_missing">תבנית ההנחיה \"%1$s\" לא נמצאה.</string>
+    <string name="sum_err_auth">הספק דחה את מפתח ה-API: %1$s</string>
+    <string name="sum_err_rate_limit">הגעתם למגבלת קצב או למכסה: %1$s</string>
+    <string name="sum_err_bad_request">הספק דחה את הבקשה: %1$s</string>
+    <string name="sum_err_server">לספק יש תקלה: %1$s</string>
+    <string name="sum_err_network">אין חיבור לספק: %1$s</string>
+    <string name="sum_err_blocked">הספק חסם את התוכן: %1$s</string>
+    <string name="sum_err_unknown">הסיכום נכשל: %1$s</string>
+</resources>

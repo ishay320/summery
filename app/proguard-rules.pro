@@ -1,0 +1,9 @@
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.**
+-keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
+-keepclasseswithmembers class kotlinx.serialization.json.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class com.ishay.summery.**$$serializer { *; }
+-keepclassmembers class com.ishay.summery.** { *** Companion; }
+-keepclasseswithmembers class com.ishay.summery.** { kotlinx.serialization.KSerializer serializer(...); }
+-keepclasseswithmembernames class * { native <methods>; }
+-keep class com.ishay.summery.whisper.** { *; }
