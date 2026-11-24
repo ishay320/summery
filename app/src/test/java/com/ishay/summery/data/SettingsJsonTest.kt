@@ -17,8 +17,8 @@ class SettingsJsonTest {
         val value = DiarizationSettings(
             enabled = true,
             autoRun = false,
-            segmentationModelId = "seg",
-            embeddingModelId = "emb",
+            segmentationModelId = "dia-seg-pyannote3",
+            embeddingModelId = "dia-emb-wespeaker-resnet34-lm",
             numSpeakers = 3,
             clusterThreshold = 0.7f,
             minDurationOnSec = 0.3f,
@@ -27,6 +27,13 @@ class SettingsJsonTest {
             labelsInSummary = false,
         )
         assertEquals(value, decodeDiarization(encodeDiarization(value)))
+    }
+
+    @Test
+    fun removedModelIdsFallBackToThePyannotePipelineDefaults() {
+        val old = decodeDiarization("""{"segmentationModelId":"dia-seg-pyannote3-int8","embeddingModelId":"dia-emb-campplus-zhen"}""")
+        assertEquals("dia-seg-pyannote3", old.segmentationModelId)
+        assertEquals("dia-emb-wespeaker-resnet34-lm", old.embeddingModelId)
     }
 
     @Test

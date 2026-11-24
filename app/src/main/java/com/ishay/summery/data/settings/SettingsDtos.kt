@@ -42,12 +42,12 @@ fun ModelPriceDto.toDomain(): ModelPrice? {
 data class DiarizationDto(
     val enabled: Boolean = false,
     val autoRun: Boolean = true,
-    val segmentationModelId: String? = null,
-    val embeddingModelId: String? = null,
+    val segmentationModelId: String? = DiarizationSettings().segmentationModelId,
+    val embeddingModelId: String? = DiarizationSettings().embeddingModelId,
     val numSpeakers: Int = 0,
-    val clusterThreshold: Float = 0.5f,
-    val minDurationOnSec: Float = 0.2f,
-    val minDurationOffSec: Float = 0.5f,
+    val clusterThreshold: Float = DiarizationSettings().clusterThreshold,
+    val minDurationOnSec: Float = DiarizationSettings().minDurationOnSec,
+    val minDurationOffSec: Float = DiarizationSettings().minDurationOffSec,
     val threads: Int = 0,
     val labelsInSummary: Boolean = true,
 )
@@ -57,8 +57,12 @@ fun DiarizationSettings.toDto() = DiarizationDto(
     clusterThreshold, minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
 )
 
+/** Models that were removed from the catalog (only the ivrit.ai pipeline remains) fall back to the defaults. */
+private fun String?.orDefaultSegmentation() = if (this == "dia-seg-pyannote3") this else DiarizationSettings().segmentationModelId
+private fun String?.orDefaultEmbedding() = if (this == "dia-emb-wespeaker-resnet34-lm") this else DiarizationSettings().embeddingModelId
+
 fun DiarizationDto.toDomain() = DiarizationSettings(
-    enabled, autoRun, segmentationModelId, embeddingModelId, numSpeakers,
+    enabled, autoRun, segmentationModelId.orDefaultSegmentation(), embeddingModelId.orDefaultEmbedding(), numSpeakers,
     clusterThreshold, minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
 )
 

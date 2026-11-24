@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ishay.summery.domain.TranscriptionEngine
 import com.ishay.summery.domain.Exporter
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.Pipeline
@@ -98,7 +99,7 @@ class LibraryViewModel @Inject constructor(
 
     val needsModel: StateFlow<Boolean> =
         combine(modelManager.observeInstalled(), settingsRepository.settings) { installed, settings ->
-            val active = settings.activeModelId
+            val active = if (settings.transcriptionEngine == TranscriptionEngine.ZIPFORMER_HE) settings.zipformerModelId else settings.activeModelId
             active == null || installed.none { it.id == active }
         }
             .distinctUntilChanged()

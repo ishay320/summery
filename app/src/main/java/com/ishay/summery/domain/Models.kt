@@ -162,16 +162,17 @@ data class DiarizationSettings(
     val enabled: Boolean = false,
     /** Run automatically after transcription (when enabled and both models are installed). */
     val autoRun: Boolean = true,
-    val segmentationModelId: String? = null,
-    val embeddingModelId: String? = null,
+    /** Only the ivrit.ai pyannote 3.1 pipeline models are offered: pyannote segmentation 3.0 + wespeaker ResNet34-LM. */
+    val segmentationModelId: String? = "dia-seg-pyannote3",
+    val embeddingModelId: String? = "dia-emb-wespeaker-resnet34-lm",
     /** 0 = detect automatically using [clusterThreshold]; >0 = exactly this many speakers. */
     val numSpeakers: Int = 0,
     /** Clustering distance threshold (auto mode). Higher = fewer speakers (more merging). */
-    val clusterThreshold: Float = 0.5f,
+    val clusterThreshold: Float = 0.7f,
     /** Ignore speech turns shorter than this (seconds). */
     val minDurationOnSec: Float = 0.2f,
     /** Merge gaps between turns of the same speaker shorter than this (seconds). */
-    val minDurationOffSec: Float = 0.5f,
+    val minDurationOffSec: Float = 0.0f,
     /** 0 = auto. */
     val threads: Int = 0,
     /** Prefix transcript lines with speaker names when summarizing / chatting. */
@@ -207,8 +208,8 @@ data class AppSettings(
      * Off by default: on Adreno 730 the working GPU path is not faster than the CPU; use the benchmark before enabling.
      */
     val whisperUseGpu: Boolean = false,
-    /** Which ASR engine transcribes. ZIPFORMER_HE needs the model in [zipformerModelId] (sherpa-onnx, CPU, much faster). */
-    val transcriptionEngine: TranscriptionEngine = TranscriptionEngine.WHISPER,
+    /** Which ASR engine transcribes (default: the fast Hebrew zipformer). ZIPFORMER_HE needs the model in [zipformerModelId] (sherpa-onnx, CPU, much faster). */
+    val transcriptionEngine: TranscriptionEngine = TranscriptionEngine.ZIPFORMER_HE,
     val zipformerModelId: String? = null,
 )
 
