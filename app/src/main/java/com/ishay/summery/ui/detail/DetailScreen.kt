@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -113,10 +115,19 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val regenerateLabel = stringResource(R.string.detail_regenerate_summary)
     val clipLabel = stringResource(R.string.detail_clip_label)
 
+    val saveAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/*")) { uri ->
+        if (uri != null) viewModel.saveAudio(uri)
+    }
+    val audioSaved = stringResource(R.string.detail_audio_saved)
+    val audioSaveFailed = stringResource(R.string.detail_audio_save_failed)
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
-            showShare = false
+            if (event !is DetailEvent.PickAudioDestination) showShare = false
             when (event) {
+                is DetailEvent.PickAudioDestination -> saveAudioLauncher.launch(event.fileName)
+                DetailEvent.AudioSaved -> launchSnackbar(scope, snackbar, audioSaved)
+                DetailEvent.AudioSaveFailed -> launchSnackbar(scope, snackbar, audioSaveFailed)
                 is DetailEvent.ShareText -> {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -334,10 +345,13 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
         ShareSheet(
             format = format,
             hasSummary = state.summary != null,
+            audioAvailable = state.audioAvailable,
             exporting = exporting,
             onFormat = viewModel::setShareFormat,
             onShare = viewModel::share,
             onCopy = viewModel::copy,
+            onShareAudio = viewModel::shareAudio,
+            onSaveAudio = viewModel::requestSaveAudio,
             onDismiss = { showShare = false },
         )
     }

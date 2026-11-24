@@ -9,4 +9,5 @@
     <string name="pipe_export_preset">Preset</string>
     <string name="pipe_speaker_default">Speaker %1$d</string>
     <string name="pipe_speakers_not_configured">Speaker identification is not configured. Enable it and install its models in Settings.</string>
+    <string name="pipe_audio_missing">The audio file no longer exists on this phone.</string>
 </resources>

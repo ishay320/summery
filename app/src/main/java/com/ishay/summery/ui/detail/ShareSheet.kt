@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,10 +34,13 @@ import com.ishay.summery.R
 fun ShareSheet(
     format: ShareFormat,
     hasSummary: Boolean,
+    audioAvailable: Boolean,
     exporting: Boolean,
     onFormat: (ShareFormat) -> Unit,
     onShare: (ShareFormat, Boolean) -> Unit,
     onCopy: (ShareFormat, Boolean) -> Unit,
+    onShareAudio: () -> Unit,
+    onSaveAudio: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var withTranscript by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +101,28 @@ fun ShareSheet(
                     enabled = !exporting,
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.detail_share_button)) }
+            }
+
+            if (audioAvailable) {
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.detail_share_audio_section),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(onClick = onShareAudio, enabled = !exporting, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.detail_share_audio))
+                    }
+                    OutlinedButton(onClick = onSaveAudio, enabled = !exporting, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.detail_save_audio))
+                    }
+                }
             }
         }
     }

@@ -96,4 +96,9 @@
     <string name="detail_speakers_identifying">מזהה דוברים…</string>
     <string name="detail_speakers_failed">זיהוי הדוברים נכשל</string>
     <string name="detail_speakers_dismiss">סגירה</string>
+    <string name="detail_share_audio_section">אודיו</string>
+    <string name="detail_share_audio">שיתוף האודיו</string>
+    <string name="detail_save_audio">שמירה בטלפון</string>
+    <string name="detail_audio_saved">האודיו נשמר</string>
+    <string name="detail_audio_save_failed">לא ניתן היה לשמור את האודיו</string>
 </resources>

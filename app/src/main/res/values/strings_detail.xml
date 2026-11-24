@@ -96,4 +96,9 @@
     <string name="detail_speakers_identifying">Identifying speakers…</string>
     <string name="detail_speakers_failed">Speaker identification failed</string>
     <string name="detail_speakers_dismiss">Dismiss</string>
+    <string name="detail_share_audio_section">Audio</string>
+    <string name="detail_share_audio">Share audio</string>
+    <string name="detail_save_audio">Save to phone</string>
+    <string name="detail_audio_saved">Audio saved</string>
+    <string name="detail_audio_save_failed">Could not save the audio</string>
 </resources>

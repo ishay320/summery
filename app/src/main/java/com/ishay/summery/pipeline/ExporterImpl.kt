@@ -81,6 +81,52 @@ class ExporterImpl @Inject constructor(
         }
     }
 
+    private suspend fun audioFile(recordingId: Long): File {
+        val recording = recordings.get(recordingId) ?: throw IllegalArgumentException("Recording $recordingId not found")
+        val file = File(recording.audioPath)
+        if (!file.isFile) throw java.io.FileNotFoundException(context.getString(R.string.pipe_audio_missing))
+        return file
+    }
+
+    override suspend fun toAudioShareUri(recordingId: Long): Uri = withContext(Dispatchers.IO) {
+        val file = audioFile(recordingId)
+        // FileProvider serves the display name from the file name, which is "rec_<ts>.ogg"; use a copy named after the title.
+        val title = recordings.get(recordingId)?.title.orEmpty()
+        val named = File(exportDir(), MarkdownBuilder.sanitizeFileName(title) + "." + file.extension.ifEmpty { "audio" })
+        if (!named.exists() || named.length() != file.length()) file.copyTo(named, overwrite = true)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", named)
+    }
+
+    override suspend fun audioMimeType(recordingId: Long): String = withContext(Dispatchers.IO) {
+        mimeForExtension(audioFile(recordingId).extension)
+    }
+
+    override suspend fun audioFileName(recordingId: Long): String = withContext(Dispatchers.IO) {
+        val file = audioFile(recordingId)
+        val title = recordings.get(recordingId)?.title.orEmpty()
+        MarkdownBuilder.sanitizeFileName(title) + "." + file.extension.ifEmpty { "audio" }
+    }
+
+    override suspend fun saveAudioTo(recordingId: Long, destination: Uri): Unit = withContext(Dispatchers.IO) {
+        val file = audioFile(recordingId)
+        val out = context.contentResolver.openOutputStream(destination, "wt")
+            ?: throw java.io.IOException("Cannot open destination")
+        out.use { o -> file.inputStream().use { it.copyTo(o, 256 * 1024) } }
+        Unit
+    }
+
+    private fun mimeForExtension(ext: String): String = when (ext.lowercase()) {
+        "ogg", "opus" -> "audio/ogg"
+        "m4a", "mp4" -> "audio/mp4"
+        "aac" -> "audio/aac"
+        "mp3" -> "audio/mpeg"
+        "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        "amr" -> "audio/amr"
+        "3gp" -> "audio/3gpp"
+        else -> "audio/*"
+    }
+
     private fun exportDir(): File {
         val dir = File(context.cacheDir, "export").apply { mkdirs() }
         val cutoff = System.currentTimeMillis() - DAY_MS

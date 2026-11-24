@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -78,7 +79,11 @@ sealed interface DetailEvent {
     data class ShareText(val text: String, val subject: String) : DetailEvent
     data class ShareFile(val uri: Uri, val mimeType: String) : DetailEvent
     data class CopyText(val text: String) : DetailEvent
+    /** Ask the UI to open the system file picker with this suggested name. */
+    data class PickAudioDestination(val fileName: String) : DetailEvent
+    data object AudioSaved : DetailEvent
     data object ShareFailed : DetailEvent
+    data object AudioSaveFailed : DetailEvent
 }
 
 private data class RecordingSnapshot(val recording: Recording?, val audioAvailable: Boolean)
@@ -344,7 +349,22 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    private fun export(produce: suspend (Long) -> DetailEvent) {
+    fun shareAudio() {
+        export { id -> DetailEvent.ShareFile(exporter.toAudioShareUri(id), exporter.audioMimeType(id)) }
+    }
+
+    fun requestSaveAudio() {
+        export { id -> DetailEvent.PickAudioDestination(exporter.audioFileName(id)) }
+    }
+
+    fun saveAudio(destination: Uri) {
+        export(DetailEvent.AudioSaveFailed) { id ->
+            withContext(Dispatchers.IO) { exporter.saveAudioTo(id, destination) }
+            DetailEvent.AudioSaved
+        }
+    }
+
+    private fun export(onError: DetailEvent = DetailEvent.ShareFailed, produce: suspend (Long) -> DetailEvent) {
         if (_exporting.value) return
         withId { id ->
             _exporting.value = true
@@ -353,7 +373,7 @@ class DetailViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _events.send(DetailEvent.ShareFailed)
+                _events.send(onError)
             } finally {
                 _exporting.value = false
             }

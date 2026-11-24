@@ -197,6 +197,14 @@ interface Exporter {
     suspend fun toPlainText(recordingId: Long, includeTranscript: Boolean = true): String
     /** Writes a Word .docx (RTL-aware for Hebrew) into cache and returns a FileProvider content uri. */
     suspend fun toDocxUri(recordingId: Long, includeTranscript: Boolean = true): Uri
+    /** FileProvider uri of the original audio file for ACTION_SEND (no copy). Throws if the audio no longer exists. */
+    suspend fun toAudioShareUri(recordingId: Long): Uri
+    /** MIME type of the audio file (from its extension, e.g. audio/ogg, audio/mp4, audio/mpeg). */
+    suspend fun audioMimeType(recordingId: Long): String
+    /** Suggested file name for saving, e.g. "<sanitized title>.ogg". */
+    suspend fun audioFileName(recordingId: Long): String
+    /** Copies the audio file into [destination] (a SAF uri from ACTION_CREATE_DOCUMENT, or a MediaStore uri). Throws on failure. */
+    suspend fun saveAudioTo(recordingId: Long, destination: Uri)
 }
 
 // ------------------------------------------------------------------ progress / pricing

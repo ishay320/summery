@@ -9,4 +9,5 @@
     <string name="pipe_export_preset">תבנית</string>
     <string name="pipe_speaker_default">דובר %1$d</string>
     <string name="pipe_speakers_not_configured">זיהוי דוברים לא מוגדר. הפעילו אותו והתקינו את המודלים בהגדרות.</string>
+    <string name="pipe_audio_missing">קובץ האודיו כבר לא קיים בטלפון.</string>
 </resources>
