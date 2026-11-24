@@ -60,6 +60,7 @@ fun SummaryTab(
     onTranscribe: () -> Unit,
     onCancelTranscribe: () -> Unit,
     progressLog: List<String>,
+    summaryStartedAt: Long?,
     onCancelSummary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,7 +106,7 @@ fun SummaryTab(
         }
 
         if (summarizing) {
-            SummarizingCard(recording, transcribing, progressLog, onCancelSummary)
+            SummarizingCard(recording, transcribing, progressLog, summaryStartedAt, onCancelSummary)
         } else if (summaryFailed && hasTranscript) {
             StatusCard(
                 title = stringResource(R.string.detail_summarize_failed),
@@ -133,19 +134,21 @@ private fun SummarizingCard(
     recording: Recording,
     transcribing: Boolean,
     log: List<String>,
+    startedAtMs: Long?,
     onCancel: () -> Unit,
 ) {
     val queued = recording.summaryStatus == StageStatus.QUEUED
     val waiting = queued && transcribing
-    var elapsedSeconds by remember { mutableLongStateOf(0L) }
+    val fallbackStart = remember { System.currentTimeMillis() }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(waiting) {
         if (waiting) return@LaunchedEffect
-        val start = SystemClock.elapsedRealtime()
         while (true) {
-            elapsedSeconds = (SystemClock.elapsedRealtime() - start) / 1000
+            nowMs = System.currentTimeMillis()
             delay(1000)
         }
     }
+    val elapsedSeconds = ((nowMs - (startedAtMs ?: fallbackStart)).coerceAtLeast(0)) / 1000
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(

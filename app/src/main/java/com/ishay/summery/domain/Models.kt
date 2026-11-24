@@ -232,7 +232,7 @@ data class AccelerationBenchmark(
 enum class SpeakerStage { DECODING, ANALYZING, GROUPING, SAVING }
 
 /** Live progress of speaker identification for one recording. [fraction] 0f..1f over the whole job. */
-data class SpeakerProgressState(val stage: SpeakerStage, val fraction: Float)
+data class SpeakerProgressState(val stage: SpeakerStage, val fraction: Float, val startedAtMs: Long = 0L)
 
 sealed interface RecorderState {
     data object Idle : RecorderState

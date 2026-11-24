@@ -13,11 +13,15 @@ import kotlinx.coroutines.flow.map
 @Singleton
 class SummaryProgressImpl @Inject constructor() : SummaryProgress {
     private val logs = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
+    private val startedAt = MutableStateFlow<Map<Long, Long>>(emptyMap())
 
     override fun observe(recordingId: Long): Flow<List<String>> = logs.map { it[recordingId].orEmpty() }
 
+    override fun observeStartedAt(recordingId: Long): Flow<Long?> = startedAt.map { it[recordingId] }
+
     fun start(recordingId: Long) {
         logs.value = logs.value + (recordingId to emptyList())
+        startedAt.value = startedAt.value + (recordingId to System.currentTimeMillis())
     }
 
     fun log(recordingId: Long, message: String) {

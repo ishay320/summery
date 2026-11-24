@@ -79,6 +79,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val progressLog by viewModel.progressLog.collectAsStateWithLifecycle()
+    val summaryStartedAt by viewModel.summaryStartedAt.collectAsStateWithLifecycle()
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val context = LocalContext.current
@@ -310,6 +311,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                         onTranscribe = viewModel::transcribe,
                         onCancelTranscribe = viewModel::cancelTranscription,
                         progressLog = progressLog,
+                        summaryStartedAt = summaryStartedAt,
                         onCancelSummary = viewModel::cancelSummary,
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -226,6 +226,8 @@ interface Exporter {
 /** Impl: summarize slice. In-memory live activity log of the running summary (cleared when a new run starts). */
 interface SummaryProgress {
     fun observe(recordingId: Long): Flow<List<String>>
+    /** Wall-clock start (ms) of the running summary, stable across screen changes; null when not running. */
+    fun observeStartedAt(recordingId: Long): Flow<Long?>
 }
 
 /** Impl: summarize slice. Reads current paid prices from Google's public pricing page. */

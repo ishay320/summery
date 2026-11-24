@@ -88,15 +88,18 @@ fun SpeakersStatusCard(
     when (status) {
         StageStatus.QUEUED, StageStatus.RUNNING -> {
             val waiting = status == StageStatus.QUEUED
-            var elapsedSeconds by remember { mutableLongStateOf(0L) }
+            // The start time lives in SpeakerProgress (not in this composable), so leaving and re-opening the tab keeps counting.
+            val fallbackStart = remember { System.currentTimeMillis() }
+            var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
             LaunchedEffect(waiting) {
                 if (waiting) return@LaunchedEffect
-                val start = SystemClock.elapsedRealtime()
                 while (true) {
-                    elapsedSeconds = (SystemClock.elapsedRealtime() - start) / 1000
+                    nowMs = System.currentTimeMillis()
                     delay(1000)
                 }
             }
+            val startedAt = progress?.startedAtMs?.takeIf { it > 0 } ?: fallbackStart
+            val elapsedSeconds = ((nowMs - startedAt).coerceAtLeast(0)) / 1000
             val fraction = progress?.fraction?.coerceIn(0f, 1f)
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Row(

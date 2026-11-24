@@ -135,6 +135,12 @@ class DetailViewModel @Inject constructor(
         .flatMapLatest { speakerProgressSource.observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val summaryStartedAt: StateFlow<Long?> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { summaryProgress.observeStartedAt(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val progressLog: StateFlow<List<String>> = recordingId
         .filterNotNull()
         .distinctUntilChanged()
