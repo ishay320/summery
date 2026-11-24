@@ -188,4 +188,28 @@
     <string name="set_dia_labels">שמות דוברים בסיכומים ובצ\'אט</string>
     <string name="set_dia_labels_desc">הוספת שם הדובר בתחילת כל שורת תמלול בעת שליחת הטקסט למסכם.</string>
     <string name="set_dia_reset">איפוס לברירות מחדל</string>
+
+    <!-- האצת GPU -->
+    <string name="set_gpu_title">האצת GPU</string>
+    <string name="set_gpu_use">שימוש ב-GPU ‏(Vulkan) כשאפשר</string>
+    <string name="set_gpu_use_desc">אם ה-GPU נכשל, עוברים אוטומטית למעבד. ה-GPU לא תמיד מהיר יותר בטלפונים: השתמשו במבחן המהירות.</string>
+    <string name="set_gpu_backend">מנוע אחרון בשימוש: %1$s</string>
+    <string name="set_gpu_backend_none">טרם נעשה שימוש</string>
+    <string name="set_gpu_in_build">הגרסה הזו כוללת תמיכה ב-GPU: %1$s</string>
+    <string name="set_gpu_yes">כן</string>
+    <string name="set_gpu_no">לא</string>
+    <string name="set_gpu_no_build_desc">הגרסה הזו נבנתה בלי מנוע Vulkan, ולכן התמלול תמיד רץ על המעבד.</string>
+    <string name="set_gpu_disabled">ה-GPU כובה אוטומטית: %1$s</string>
+    <string name="set_gpu_retry">לנסות GPU שוב</string>
+    <string name="set_gpu_benchmark">מבחן מהירות: מעבד מול GPU</string>
+    <string name="set_gpu_benchmark_running">רץ, זה לוקח זמן…</string>
+    <string name="set_gpu_benchmark_failed">מבחן המהירות נכשל: %1$s</string>
+    <string name="set_gpu_benchmark_note">אודיו סינתטי; משתמש במודל Whisper הפעיל.</string>
+    <string name="set_gpu_result_cpu">מעבד: %1$s שניות לכל 30 שניות אודיו (פי %2$s ממהירות אמת)</string>
+    <string name="set_gpu_result_cpu_na">מעבד: לא זמין</string>
+    <string name="set_gpu_result_gpu">GPU: %1$s שניות לכל 30 שניות אודיו (פי %2$s ממהירות אמת)</string>
+    <string name="set_gpu_result_gpu_error">ה-GPU נכשל: %1$s</string>
+    <string name="set_gpu_result_unknown">שגיאה לא ידועה</string>
+    <string name="set_gpu_verdict_faster">ה-GPU מהיר יותר ב-%1$s%%</string>
+    <string name="set_gpu_verdict_slower">ה-GPU איטי יותר ב-%1$s%%</string>
 </resources>

@@ -12,7 +12,12 @@ import kotlin.coroutines.cancellation.CancellationException
  * use a context from a single thread at a time (a dedicated dispatcher). [close] may be called from any
  * other thread: it aborts a running [transcribe] and frees the model once that call has returned.
  */
-class WhisperContext private constructor(private var ptr: Long) : AutoCloseable {
+class WhisperContext private constructor(
+    private var ptr: Long,
+    private val bindings: WhisperBindings,
+    /** `"CPU"`, or `"Vulkan0: <device name>"` for a context created with a verified GPU backend. */
+    val backendName: String,
+) : AutoCloseable {
 
     private val lock = ReentrantLock()
 
@@ -40,12 +45,12 @@ class WhisperContext private constructor(private var ptr: Long) : AutoCloseable 
             val handle = ptr
             check(handle != 0L && !closing) { "WhisperContext is closed" }
 
-            val callbacks = WhisperNative.Callbacks(
+            val callbacks = NativeCallbacks(
                 segmentSink = { start, end, text -> onSegment(WhisperSegment(start, end, text)) },
                 cancelled = { closing || isCancelled() },
             )
             val threads = if (params.threads > 0) params.threads else recommendedThreads()
-            val result = WhisperNative.nativeTranscribe(
+            val result = bindings.nativeTranscribe(
                 ptr = handle,
                 samples = samples,
                 offsetMs = offsetMs,
@@ -58,7 +63,7 @@ class WhisperContext private constructor(private var ptr: Long) : AutoCloseable 
             )
             when (result) {
                 0 -> Unit
-                WhisperNative.RESULT_CANCELLED -> throw CancellationException("Transcription cancelled")
+                NATIVE_RESULT_CANCELLED -> throw CancellationException("Transcription cancelled")
                 else -> throw IllegalStateException("whisper transcription failed (code $result)")
             }
         }
@@ -72,24 +77,57 @@ class WhisperContext private constructor(private var ptr: Long) : AutoCloseable 
             val handle = ptr
             if (handle != 0L) {
                 ptr = 0L
-                WhisperNative.nativeFree(handle)
+                bindings.nativeFree(handle)
             }
         }
     }
 
     companion object {
         /**
-         * Loads a GGML model file. Uses the ARMv8.2 fp16/dot-product native build when /proc/cpuinfo lists
-         * the needed features, otherwise the baseline build.
+         * Loads a GGML model file.
          *
-         * @throws IllegalStateException if the native library or the model cannot be loaded.
+         * With [useGpu] false: uses the ARMv8.2 fp16/dot-product native build when /proc/cpuinfo lists the
+         * needed features, otherwise the baseline build.
+         *
+         * With [useGpu] true: loads the `whisper_vulkan` library and requires whisper.cpp to run the model on
+         * the Vulkan device; there is no silent CPU fallback.
+         *
+         * @throws GpuUnavailableException (an [IllegalStateException]) for ANY GPU failure: library missing,
+         *  no Vulkan device, init failure, or the Vulkan backend not being the one selected. Driver crashes
+         *  (SIGSEGV) cannot be caught here; guard the call in the caller.
+         * @throws IllegalStateException if the model file or the CPU native library cannot be loaded.
          */
-        fun create(modelPath: String): WhisperContext {
+        fun create(modelPath: String, useGpu: Boolean = false): WhisperContext {
             check(File(modelPath).isFile) { "Model file not found: $modelPath" }
-            WhisperNative.ensureLoaded()
-            val handle = WhisperNative.nativeInit(modelPath.toByteArray(Charsets.UTF_8))
-            check(handle != 0L) { "Failed to load whisper model: $modelPath" }
-            return WhisperContext(handle)
+            return if (useGpu) createGpu(modelPath) else createCpu(modelPath)
+        }
+
+        private fun createCpu(modelPath: String): WhisperContext {
+            try {
+                WhisperNative.ensureLoaded()
+            } catch (e: UnsatisfiedLinkError) {
+                throw IllegalStateException("Cannot load native whisper library", e)
+            }
+            val info = arrayOfNulls<String>(1)
+            val handle = WhisperNative.nativeInit(modelPath.toByteArray(Charsets.UTF_8), false, info)
+            check(handle != 0L) { "Failed to load whisper model: $modelPath (${info[0]})" }
+            return WhisperContext(handle, WhisperNative, info[0] ?: "CPU")
+        }
+
+        private fun createGpu(modelPath: String): WhisperContext {
+            val info = arrayOfNulls<String>(1)
+            val handle = try {
+                WhisperNativeVk.ensureLoaded()
+                WhisperNativeVk.nativeInit(modelPath.toByteArray(Charsets.UTF_8), true, info)
+            } catch (e: LinkageError) {
+                throw GpuUnavailableException("Vulkan native library unavailable: ${e.message}", e)
+            } catch (e: RuntimeException) {
+                throw GpuUnavailableException("GPU initialisation failed: ${e.message}", e)
+            }
+            if (handle == 0L) {
+                throw GpuUnavailableException("GPU backend unavailable: ${info[0] ?: "unknown error"}")
+            }
+            return WhisperContext(handle, WhisperNativeVk, info[0] ?: "Vulkan")
         }
 
         fun systemInfo(): String {
@@ -99,5 +137,25 @@ class WhisperContext private constructor(private var ptr: Long) : AutoCloseable 
 
         /** Number of performance cores by max frequency (all cores if homogeneous), clamped to 2..8. */
         fun recommendedThreads(): Int = CpuInfo.performanceCoreCount.coerceIn(2, 8)
+    }
+}
+
+/**
+ * Runs a short decode of low-level noise (1.5 s; whisper rejects inputs of about 1 s or less) to prove the
+ * backend actually executes, e.g. right after a GPU load. Returns false on any exception, including a failed
+ * or cancelled decode. A crash inside a graphics driver still kills the process and cannot be caught.
+ */
+fun WhisperContext.selfTest(): Boolean {
+    val samples = FloatArray(24_000)
+    var seed = 12345
+    for (i in samples.indices) {
+        seed = seed * 1103515245 + 12345
+        samples[i] = ((seed ushr 16) and 0x7fff) / 32768f * 0.02f - 0.01f
+    }
+    return try {
+        transcribe(samples, 0L, WhisperParams(), { false }, { })
+        true
+    } catch (_: Exception) {
+        false
     }
 }

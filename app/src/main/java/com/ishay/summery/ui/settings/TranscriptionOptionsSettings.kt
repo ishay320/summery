@@ -100,6 +100,11 @@ fun TranscriptionOptionsScreen(onBack: () -> Unit) {
             }
             HelperText(stringResource(R.string.set_options_threads_help))
 
+            GpuAccelerationGroup(
+                useGpu = s.whisperUseGpu,
+                onUseGpuChange = { value -> vm.update { it.copy(whisperUseGpu = value) } },
+            )
+
             SectionHeader(stringResource(R.string.set_options_glossary))
             DebouncedTextField(
                 value = s.glossary,

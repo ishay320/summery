@@ -15,6 +15,15 @@
 #define TAG "WhisperJNI"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
+// Each native library binds to its own Kotlin holder class (WhisperNative / WhisperNativeVk) so the CPU and
+// Vulkan libraries can be loaded in the same process without symbol clashes. Set per target in CMake.
+#ifndef WHISPER_JNI_CLASS
+#error "WHISPER_JNI_CLASS must be defined"
+#endif
+#define WJ_CONCAT(cls, fn) Java_com_ishay_summery_whisper_##cls##_##fn
+#define WJ_EXPAND(cls, fn) WJ_CONCAT(cls, fn)
+#define WJ(fn) WJ_EXPAND(WHISPER_JNI_CLASS, fn)
+
 namespace {
 
 constexpr jint RESULT_CANCELLED = -1000;
@@ -24,7 +33,13 @@ constexpr jint RESULT_BAD_ARGUMENT = -1003;
 
 constexpr auto CANCEL_POLL_INTERVAL = std::chrono::milliseconds(50);
 
+// Set only around model loading, to read whisper.cpp's backend selection from its log output.
+thread_local std::string * g_log_capture = nullptr;
+
 void log_to_android(enum ggml_log_level level, const char * text, void * /*user_data*/) {
+    if (g_log_capture != nullptr && g_log_capture->size() < 65536) {
+        g_log_capture->append(text);
+    }
     int prio;
     switch (level) {
         case GGML_LOG_LEVEL_ERROR: prio = ANDROID_LOG_ERROR; break;
@@ -33,6 +48,26 @@ void log_to_android(enum ggml_log_level level, const char * text, void * /*user_
         default:                   prio = ANDROID_LOG_INFO;  break;
     }
     __android_log_write(prio, "whisper.cpp", text);
+}
+
+std::string capture_tail(const std::string & capture) {
+    constexpr size_t MAX = 400;
+    return capture.size() > MAX ? capture.substr(capture.size() - MAX) : capture;
+}
+
+// Reports a message to Kotlin through info[0]; non-ASCII bytes are replaced to keep the string valid modified UTF-8.
+void set_info(JNIEnv * env, jobjectArray info, std::string message) {
+    if (info == nullptr || env->GetArrayLength(info) < 1) {
+        return;
+    }
+    for (char & c : message) {
+        if (static_cast<unsigned char>(c) >= 0x80 || c == '\0') {
+            c = '?';
+        }
+    }
+    jstring js = env->NewStringUTF(message.c_str());
+    env->SetObjectArrayElement(info, 0, js);
+    env->DeleteLocalRef(js);
 }
 
 std::string bytes_to_string(JNIEnv * env, jbyteArray bytes) {
@@ -133,34 +168,77 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM * /*vm*/, void * /*reserved*/) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_ishay_summery_whisper_WhisperNative_nativeInit(JNIEnv * env, jclass /*clazz*/, jbyteArray model_path_utf8) {
+WJ(nativeInit)(JNIEnv * env, jobject /*thiz*/, jbyteArray model_path_utf8, jboolean use_gpu, jobjectArray info) {
+    std::string capture;
     try {
         const std::string path = bytes_to_string(env, model_path_utf8);
         whisper_context_params cparams = whisper_context_default_params();
-        cparams.use_gpu = false;
+        cparams.use_gpu    = use_gpu;
+        cparams.gpu_device = 0;
+
+        g_log_capture = &capture;
         whisper_context * ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
+        g_log_capture = nullptr;
+
+        if (ctx == nullptr) {
+            set_info(env, info, use_gpu ? "failed to load the model with the GPU backend: " + capture_tail(capture)
+                                        : "failed to load the model: " + capture_tail(capture));
+            return 0;
+        }
+        if (!use_gpu) {
+            set_info(env, info, "CPU");
+            return reinterpret_cast<jlong>(ctx);
+        }
+
+        // whisper.cpp silently falls back to CPU when no GPU device exists or its init fails,
+        // so the selection is verified from its own log line instead of being assumed.
+        const std::string marker = "whisper_backend_init_gpu: using ";
+        const size_t begin = capture.find(marker);
+        const size_t end = begin == std::string::npos ? std::string::npos : capture.find(" backend", begin);
+        if (end == std::string::npos) {
+            whisper_free(ctx);
+            set_info(env, info, "no GPU device was selected: " + capture_tail(capture));
+            return 0;
+        }
+        const std::string name = capture.substr(begin + marker.size(), end - begin - marker.size());
+        if (capture.find("failed to initialize " + name + " backend") != std::string::npos) {
+            whisper_free(ctx);
+            set_info(env, info, "GPU backend " + name + " failed to initialize: " + capture_tail(capture));
+            return 0;
+        }
+        std::string label = name;
+        if (ggml_backend_dev_t dev = ggml_backend_dev_by_name(name.c_str())) {
+            const char * desc = ggml_backend_dev_description(dev);
+            if (desc != nullptr && desc[0] != '\0') {
+                label += ": ";
+                label += desc;
+            }
+        }
+        set_info(env, info, label);
         return reinterpret_cast<jlong>(ctx);
     } catch (...) {
+        g_log_capture = nullptr;
         LOGE("exception while loading model");
+        set_info(env, info, "native exception while loading the model");
         return 0;
     }
 }
 
 JNIEXPORT void JNICALL
-Java_com_ishay_summery_whisper_WhisperNative_nativeFree(JNIEnv * /*env*/, jclass /*clazz*/, jlong ptr) {
+WJ(nativeFree)(JNIEnv * /*env*/, jobject /*thiz*/, jlong ptr) {
     if (ptr != 0) {
         whisper_free(reinterpret_cast<whisper_context *>(ptr));
     }
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_ishay_summery_whisper_WhisperNative_nativeSystemInfo(JNIEnv * env, jclass /*clazz*/) {
+WJ(nativeSystemInfo)(JNIEnv * env, jobject /*thiz*/) {
     return env->NewStringUTF(whisper_print_system_info());
 }
 
 JNIEXPORT jint JNICALL
-Java_com_ishay_summery_whisper_WhisperNative_nativeTranscribe(
-        JNIEnv * env, jclass /*clazz*/, jlong ptr, jfloatArray samples, jlong offset_ms,
+WJ(nativeTranscribe)(
+        JNIEnv * env, jobject /*thiz*/, jlong ptr, jfloatArray samples, jlong offset_ms,
         jbyteArray language_utf8, jint n_threads, jint beam_size, jbyteArray initial_prompt_utf8,
         jboolean use_context, jobject callbacks) {
     if (ptr == 0 || samples == nullptr || callbacks == nullptr) {

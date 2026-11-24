@@ -231,3 +231,17 @@ data class ChatMessage(val fromUser: Boolean, val text: String)
 interface TranscriptChat {
     suspend fun ask(recordingId: Long, history: List<ChatMessage>, question: String): String
 }
+
+// ------------------------------------------------------------------ whisper acceleration
+
+/**
+ * Impl: transcribe slice. Reports which backend whisper used and owns the GPU crash/failure guard.
+ * A GPU failure (exception, failed sanity check, or a native crash detected on next start) disables the GPU until
+ * [resetGpuFailure] is called; transcription then silently uses the CPU.
+ */
+interface WhisperAcceleration {
+    val status: kotlinx.coroutines.flow.StateFlow<AccelerationStatus>
+    fun resetGpuFailure()
+    /** Times one 30 s window on CPU and on GPU with the active model (synthetic audio; encoder-dominated). A failed GPU run auto-disables the GPU. */
+    suspend fun benchmark(): AccelerationBenchmark
+}

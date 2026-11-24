@@ -42,6 +42,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val activeModelId = stringPreferencesKey("activeModelId")
         val wifiOnlyDownloads = booleanPreferencesKey("wifiOnlyDownloads")
         val whisperThreads = intPreferencesKey("whisperThreads")
+        val whisperUseGpu = booleanPreferencesKey("whisperUseGpu")
         val language = stringPreferencesKey("language")
         val glossary = stringPreferencesKey("glossary")
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
@@ -56,16 +57,17 @@ class SettingsRepositoryImpl @Inject constructor(
         val diarization = stringPreferencesKey("diarization")
     }
 
-    private companion object {
+    internal companion object {
         val json = settingsJson
         val pricesSerializer = ListSerializer(ModelPriceDto.serializer())
 
-        fun Preferences.toSettings(): AppSettings {
+        internal fun Preferences.toSettings(): AppSettings {
             val d = AppSettings()
             return AppSettings(
                 activeModelId = this[Keys.activeModelId],
                 wifiOnlyDownloads = this[Keys.wifiOnlyDownloads] ?: d.wifiOnlyDownloads,
                 whisperThreads = this[Keys.whisperThreads] ?: d.whisperThreads,
+                whisperUseGpu = this[Keys.whisperUseGpu] ?: d.whisperUseGpu,
                 language = this[Keys.language] ?: d.language,
                 glossary = this[Keys.glossary] ?: d.glossary,
                 watchedFolderUri = this[Keys.watchedFolderUri],
@@ -85,10 +87,11 @@ class SettingsRepositoryImpl @Inject constructor(
             )
         }
 
-        fun MutablePreferences.write(s: AppSettings) {
+        internal fun MutablePreferences.write(s: AppSettings) {
             setOrRemove(Keys.activeModelId, s.activeModelId)
             this[Keys.wifiOnlyDownloads] = s.wifiOnlyDownloads
             this[Keys.whisperThreads] = s.whisperThreads
+            this[Keys.whisperUseGpu] = s.whisperUseGpu
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
             setOrRemove(Keys.watchedFolderUri, s.watchedFolderUri)

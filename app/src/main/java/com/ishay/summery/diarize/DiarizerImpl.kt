@@ -97,7 +97,7 @@ class DiarizerImpl @Inject constructor(
                 val engine = createEngine(d, segmentationPath, embeddingPath)
                 try {
                     check(engine.sampleRate() == AudioDecoder.TARGET_RATE) { "Unexpected engine sample rate ${engine.sampleRate()}" }
-                    val result = engine.processWithCallback(samples, { _, _, _ -> if (job.isActive) 0 else 1 }, 0L)
+                    val result = engine.processWithCallback(samples, CancelCallback(job), 0L)
                     job.ensureActive()
                     result.map { SpeakerTurn((it.start * 1000f).roundToLong(), (it.end * 1000f).roundToLong(), it.speaker) }
                 } finally {
@@ -174,4 +174,13 @@ class DiarizerImpl @Inject constructor(
         const val TAIL_SLACK = 2 * AudioDecoder.TARGET_RATE
         const val STACK_SIZE = 8L * 1024 * 1024
     }
+}
+
+/**
+ * sherpa-onnx's JNI looks up `invoke(IIJ)Ljava/lang/Integer;` on the callback object. A Kotlin lambda is compiled
+ * (invokedynamic) without that primitive-typed method, which aborts the process; a named class overriding Function3
+ * with Int/Long parameters does have it. Returns 1 to stop processing when the job is cancelled.
+ */
+private class CancelCallback(private val job: kotlinx.coroutines.Job) : (Int, Int, Long) -> Int {
+    override fun invoke(processed: Int, total: Int, arg: Long): Int = if (job.isActive) 0 else 1
 }

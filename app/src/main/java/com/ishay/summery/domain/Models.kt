@@ -190,6 +190,24 @@ data class AppSettings(
     /** Privacy: delete the audio file once transcript exists. */
     val deleteAudioAfterTranscribe: Boolean = false,
     val diarization: DiarizationSettings = DiarizationSettings(),
+    /** Try the GPU (Vulkan) for whisper; any failure silently falls back to CPU and is remembered (see WhisperAcceleration). */
+    val whisperUseGpu: Boolean = true,
+)
+
+data class AccelerationStatus(
+    /** True when this build contains the Vulkan backend library. */
+    val gpuInBuild: Boolean,
+    /** Backend used by the last model load: e.g. "GPU: Vulkan (Xclipse 920)" or "CPU". Null = never loaded. */
+    val lastBackend: String?,
+    /** Non-null when GPU was disabled automatically after a failure/crash; human-readable reason. */
+    val gpuDisabledReason: String?,
+)
+
+data class AccelerationBenchmark(
+    val cpuMs: Long?,
+    val gpuMs: Long?,
+    /** Message when the GPU path failed to load/run. */
+    val gpuError: String?,
 )
 
 sealed interface RecorderState {

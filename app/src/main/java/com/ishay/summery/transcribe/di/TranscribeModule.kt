@@ -1,7 +1,9 @@
 package com.ishay.summery.transcribe.di
 
 import com.ishay.summery.domain.Transcriber
+import com.ishay.summery.domain.WhisperAcceleration
 import com.ishay.summery.transcribe.TranscriberImpl
+import com.ishay.summery.transcribe.WhisperAccelerationImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,4 +16,7 @@ abstract class TranscribeModule {
     @Binds
     @Singleton
     abstract fun bindTranscriber(impl: TranscriberImpl): Transcriber
+
+    @Binds
+    abstract fun bindWhisperAcceleration(impl: WhisperAccelerationImpl): WhisperAcceleration
 }

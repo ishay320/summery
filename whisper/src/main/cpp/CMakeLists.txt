@@ -63,7 +63,8 @@ set(WHISPER_SOURCES
 
 find_library(LOG_LIB log)
 
-function(add_whisper_variant target)
+# jni_class: Kotlin holder class the library's JNI functions bind to (see WJ() in jni.cpp).
+function(add_whisper_variant target jni_class)
     add_library(${target} SHARED ${GGML_SOURCES} ${WHISPER_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/jni.cpp)
 
     target_include_directories(${target} PRIVATE
@@ -82,6 +83,7 @@ function(add_whisper_variant target)
         _GNU_SOURCE
         NDEBUG
         WHISPER_VERSION="vendored"
+        WHISPER_JNI_CLASS=${jni_class}
     )
 
     target_compile_options(${target} PRIVATE
@@ -103,7 +105,140 @@ function(add_whisper_variant target)
 endfunction()
 
 # Baseline ARMv8-A (NEON). Used on devices without half-precision / dot-product support.
-add_whisper_variant(whisper)
+add_whisper_variant(whisper WhisperNative)
 
 # ARMv8.2-A with FP16 vector arithmetic and dot product; selected at runtime by WhisperContext.create.
-add_whisper_variant(whisper_v8fp16_va -march=armv8.2-a+fp16+dotprod)
+add_whisper_variant(whisper_v8fp16_va WhisperNative -march=armv8.2-a+fp16+dotprod)
+
+# ---------------------------------------------------------------------------------------------------------
+# Optional Vulkan variant (whisper_vulkan): CPU + Vulkan backends. Skipped with a warning when its build
+# prerequisites are missing, so the two CPU libraries always build.
+#
+# ggml-vulkan needs SPIR-V shaders generated at build time by `vulkan-shaders-gen`, a HOST tool: it is
+# compiled here with the host C++ compiler (g++/clang++ on PATH) and drives glslc from the NDK.
+# ---------------------------------------------------------------------------------------------------------
+option(WHISPER_VULKAN "Build the optional Vulkan variant (whisper_vulkan)" ON)
+
+function(whisper_try_add_vulkan_variant)
+    set(vk_dir ${GGML_SRC}/ggml-vulkan)
+    set(shaders_dir ${vk_dir}/vulkan-shaders)
+    get_filename_component(vk_hpp_dir "${WHISPER_CPP_DIR}/../vulkan-headers/include" ABSOLUTE)
+
+    if (NOT DEFINED ANDROID_NDK)
+        message(WARNING "whisper_vulkan skipped: ANDROID_NDK is not defined")
+        return()
+    endif ()
+    if (NOT EXISTS "${vk_hpp_dir}/vulkan/vulkan.hpp")
+        message(WARNING "whisper_vulkan skipped: Vulkan-Hpp headers missing at ${vk_hpp_dir}")
+        return()
+    endif ()
+
+    set(spirv_headers_dir "${ANDROID_NDK}/sources/third_party/shaderc/third_party/spirv-tools/external/spirv-headers/include")
+    if (NOT EXISTS "${spirv_headers_dir}/spirv/unified1/spirv.hpp")
+        message(WARNING "whisper_vulkan skipped: SPIR-V headers not found in the NDK (${spirv_headers_dir})")
+        return()
+    endif ()
+
+    find_program(WHISPER_GLSLC glslc
+        HINTS "${ANDROID_NDK}/shader-tools/${ANDROID_HOST_TAG}"
+        NO_CMAKE_FIND_ROOT_PATH)
+    if (NOT WHISPER_GLSLC)
+        message(WARNING "whisper_vulkan skipped: glslc not found (expected in the NDK shader-tools)")
+        return()
+    endif ()
+
+    find_program(WHISPER_HOST_CXX NAMES g++ clang++ c++ NO_CMAKE_FIND_ROOT_PATH)
+    if (NOT WHISPER_HOST_CXX)
+        message(WARNING "whisper_vulkan skipped: no host C++ compiler (g++/clang++) for vulkan-shaders-gen")
+        return()
+    endif ()
+
+    # Same glslc feature probing as ggml-vulkan/CMakeLists.txt; unsupported extensions just disable those shaders.
+    set(feature_tests
+        "coopmat.comp|GGML_VULKAN_COOPMAT_GLSLC_SUPPORT"
+        "coopmat2.comp|GGML_VULKAN_COOPMAT2_GLSLC_SUPPORT"
+        "coopmat2_decode_vector.comp|GGML_VULKAN_COOPMAT2_DECODE_VECTOR_GLSLC_SUPPORT"
+        "integer_dot.comp|GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT"
+        "bfloat16.comp|GGML_VULKAN_BFLOAT16_GLSLC_SUPPORT"
+        "float_e2m1.comp|GGML_VULKAN_FLOAT_E2M1_GLSLC_SUPPORT"
+        "float_e4m3.comp|GGML_VULKAN_FLOAT_E4M3_GLSLC_SUPPORT")
+    set(feature_defs "")
+    foreach (entry IN LISTS feature_tests)
+        string(REPLACE "|" ";" parts "${entry}")
+        list(GET parts 0 test_file)
+        list(GET parts 1 define)
+        execute_process(
+            COMMAND ${WHISPER_GLSLC} -o - -fshader-stage=compute --target-env=vulkan1.3 "${shaders_dir}/feature-tests/${test_file}"
+            RESULT_VARIABLE glslc_result OUTPUT_QUIET ERROR_QUIET)
+        if (glslc_result EQUAL 0)
+            message(STATUS "glslc supports ${define}")
+            list(APPEND feature_defs ${define})
+        else ()
+            message(STATUS "glslc does not support ${define}")
+        endif ()
+    endforeach ()
+
+    set(gen_dir ${CMAKE_CURRENT_BINARY_DIR}/vulkan-gen)
+    set(gen_tool ${gen_dir}/vulkan-shaders-gen)
+    set(gen_header ${gen_dir}/ggml-vulkan-shaders.hpp)
+    set(gen_spv_dir ${gen_dir}/spv)
+
+    set(gen_define_flags "")
+    foreach (define IN LISTS feature_defs)
+        list(APPEND gen_define_flags -D${define})
+    endforeach ()
+
+    add_custom_command(
+        OUTPUT ${gen_tool}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${gen_dir}
+        COMMAND ${WHISPER_HOST_CXX} -O2 -std=c++17 ${gen_define_flags} -o ${gen_tool} ${shaders_dir}/vulkan-shaders-gen.cpp -pthread
+        DEPENDS ${shaders_dir}/vulkan-shaders-gen.cpp
+        COMMENT "Building host tool vulkan-shaders-gen"
+        VERBATIM)
+
+    add_custom_command(
+        OUTPUT ${gen_header}
+        COMMAND ${gen_tool} --output-dir ${gen_spv_dir} --target-hpp ${gen_header}
+        DEPENDS ${gen_tool}
+        COMMENT "Generating Vulkan shader header"
+        VERBATIM)
+
+    file(GLOB shader_files CONFIGURE_DEPENDS "${shaders_dir}/*.comp")
+    set(generated_sources ${gen_header})
+    foreach (shader IN LISTS shader_files)
+        get_filename_component(shader_name ${shader} NAME)
+        set(shader_cpp ${gen_dir}/${shader_name}.cpp)
+        add_custom_command(
+            OUTPUT ${shader_cpp}
+            DEPFILE ${shader_cpp}.d
+            COMMAND ${gen_tool}
+                --glslc ${WHISPER_GLSLC}
+                --source ${shader}
+                --output-dir ${gen_spv_dir}
+                --target-hpp ${gen_header}
+                --target-cpp ${shader_cpp}
+            DEPENDS ${shader} ${gen_tool}
+            COMMENT "Generating Vulkan shaders for ${shader_name}"
+            VERBATIM)
+        list(APPEND generated_sources ${shader_cpp})
+    endforeach ()
+
+    add_whisper_variant(whisper_vulkan WhisperNativeVk)
+    target_sources(whisper_vulkan PRIVATE
+        ${vk_dir}/ggml-vulkan.cpp
+        ${vk_dir}/ggml-vulkan-buffers.cpp
+        ${vk_dir}/ggml-vulkan-comm.cpp
+        ${vk_dir}/ggml-vulkan-debug.cpp
+        ${generated_sources})
+    target_include_directories(whisper_vulkan PRIVATE
+        ${gen_dir}
+        ${vk_dir}
+        ${vk_hpp_dir}
+        ${spirv_headers_dir})
+    target_compile_definitions(whisper_vulkan PRIVATE GGML_USE_VULKAN ${feature_defs})
+    target_link_libraries(whisper_vulkan PRIVATE vulkan)
+endfunction()
+
+if (WHISPER_VULKAN)
+    whisper_try_add_vulkan_variant()
+endif ()

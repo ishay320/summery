@@ -25,7 +25,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -42,12 +41,11 @@ class TranscriberImpl @Inject constructor(
     private val transcripts: TranscriptRepository,
     private val settings: SettingsRepository,
     private val models: ModelManager,
+    private val acceleration: WhisperAccelerationImpl,
 ) : Transcriber {
 
-    private val jobLock = Mutex()
-
     override suspend fun transcribe(recordingId: Long) {
-        jobLock.withLock { runJob(recordingId) }
+        acceleration.jobLock.withLock { runJob(recordingId) }
     }
 
     private suspend fun runJob(id: Long) {
@@ -97,7 +95,7 @@ class TranscriberImpl @Inject constructor(
         val executor = Executors.newSingleThreadExecutor { r -> Thread(null, r, "summery-whisper") }
         val dispatcher = executor.asCoroutineDispatcher()
         try {
-            val whisper = withContext(dispatcher) { WhisperContext.create(modelPath) }
+            var loaded = withContext(dispatcher) { acceleration.load(modelPath, s.whisperUseGpu) }
             try {
                 val decoder = withContext(dispatcher) { AudioDecoder(audio.absolutePath, resumeMs) }
                 try {
@@ -117,8 +115,8 @@ class TranscriberImpl @Inject constructor(
                         while (ready.isNotEmpty()) {
                             val window = ready.removeFirst()
                             val segments = ArrayList<WhisperSegment>()
-                            withContext(dispatcher) {
-                                whisper.transcribe(window.samples, window.offsetMs, params, isCancelled) { segments.add(it) }
+                            loaded = withContext(dispatcher) {
+                                decodeWindow(loaded, modelPath, window, params, isCancelled, segments)
                             }
                             job.ensureActive()
                             val checkpoint = segments.mapNotNull { w ->
@@ -143,12 +141,45 @@ class TranscriberImpl @Inject constructor(
                     withContext(NonCancellable + dispatcher) { decoder.close() }
                 }
             } finally {
-                withContext(NonCancellable + dispatcher) { whisper.close() }
+                withContext(NonCancellable + dispatcher) { acceleration.release(loaded) }
             }
         } finally {
             dispatcher.close()
         }
         return s.deleteAudioAfterTranscribe
+    }
+
+    /**
+     * Blocking, whisper thread. A GPU failure mid-job disables the GPU and redoes this window on a freshly loaded CPU
+     * context; earlier windows are already checkpointed. Returns the context to use for the next window.
+     */
+    private fun decodeWindow(
+        current: LoadedWhisper,
+        modelPath: String,
+        window: SpeechWindow,
+        params: WhisperParams,
+        isCancelled: () -> Boolean,
+        out: MutableList<WhisperSegment>,
+    ): LoadedWhisper {
+        try {
+            current.context.transcribe(window.samples, window.offsetMs, params, isCancelled) { out.add(it) }
+            acceleration.onWindowDecoded(current)
+            return current
+        } catch (e: Exception) {
+            if (!current.gpu) throw e
+            Log.w(TAG, "GPU decode failed, continuing on CPU", e)
+            out.clear()
+            acceleration.onGpuDecodeFailure(e)
+            acceleration.release(current)
+            val cpu = acceleration.loadCpu(modelPath)
+            try {
+                cpu.context.transcribe(window.samples, window.offsetMs, params, isCancelled) { out.add(it) }
+            } catch (t: Throwable) {
+                acceleration.release(cpu)
+                throw t
+            }
+            return cpu
+        }
     }
 
     private companion object {

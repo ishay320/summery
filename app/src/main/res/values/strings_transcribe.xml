@@ -7,4 +7,10 @@
     <string name="tr_error_audio_missing">The audio file is missing.</string>
     <string name="tr_error_recording_missing">The recording no longer exists.</string>
     <string name="tr_error_decode">Could not decode this audio file.</string>
+    <string name="tr_gpu_reason_crash">The app crashed while using the GPU</string>
+    <string name="tr_gpu_reason_selftest">The GPU failed its self-test</string>
+    <string name="tr_gpu_reason_unavailable">The GPU could not be initialized: %1$s</string>
+    <string name="tr_gpu_reason_error">GPU error: %1$s</string>
+    <string name="tr_gpu_reason_decode">The GPU failed during transcription: %1$s</string>
+    <string name="tr_gpu_not_in_build">This build has no GPU support.</string>
 </resources>

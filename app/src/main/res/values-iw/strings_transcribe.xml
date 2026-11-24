@@ -7,4 +7,10 @@
     <string name="tr_error_audio_missing">קובץ האודיו חסר.</string>
     <string name="tr_error_recording_missing">ההקלטה כבר לא קיימת.</string>
     <string name="tr_error_decode">לא ניתן לפענח את קובץ האודיו.</string>
+    <string name="tr_gpu_reason_crash">האפליקציה קרסה בזמן שימוש ב-GPU</string>
+    <string name="tr_gpu_reason_selftest">ה-GPU נכשל בבדיקה העצמית</string>
+    <string name="tr_gpu_reason_unavailable">לא ניתן לאתחל את ה-GPU: %1$s</string>
+    <string name="tr_gpu_reason_error">שגיאת GPU: %1$s</string>
+    <string name="tr_gpu_reason_decode">ה-GPU נכשל במהלך התמלול: %1$s</string>
+    <string name="tr_gpu_not_in_build">בגרסה זו אין תמיכה ב-GPU.</string>
 </resources>

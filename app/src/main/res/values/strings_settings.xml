@@ -195,4 +195,28 @@
     <string name="set_dia_labels">Use speaker names in summaries and chat</string>
     <string name="set_dia_labels_desc">Prefix transcript lines with the speaker\'s name when sending text to the summarizer.</string>
     <string name="set_dia_reset">Reset to defaults</string>
+
+    <!-- GPU acceleration -->
+    <string name="set_gpu_title">GPU acceleration</string>
+    <string name="set_gpu_use">Use GPU (Vulkan) when possible</string>
+    <string name="set_gpu_use_desc">Falls back to the CPU automatically if the GPU fails. GPU is not always faster on phones: use the benchmark.</string>
+    <string name="set_gpu_backend">Backend used last: %1$s</string>
+    <string name="set_gpu_backend_none">not used yet</string>
+    <string name="set_gpu_in_build">This build includes GPU support: %1$s</string>
+    <string name="set_gpu_yes">yes</string>
+    <string name="set_gpu_no">no</string>
+    <string name="set_gpu_no_build_desc">This build was compiled without the Vulkan backend, so transcription always runs on the CPU.</string>
+    <string name="set_gpu_disabled">GPU was turned off automatically: %1$s</string>
+    <string name="set_gpu_retry">Try GPU again</string>
+    <string name="set_gpu_benchmark">Benchmark CPU vs GPU</string>
+    <string name="set_gpu_benchmark_running">Running, this takes a while…</string>
+    <string name="set_gpu_benchmark_failed">Benchmark failed: %1$s</string>
+    <string name="set_gpu_benchmark_note">Synthetic audio; uses the active Whisper model.</string>
+    <string name="set_gpu_result_cpu">CPU: %1$s s per 30 s of audio (%2$s× real-time)</string>
+    <string name="set_gpu_result_cpu_na">CPU: not available</string>
+    <string name="set_gpu_result_gpu">GPU: %1$s s per 30 s of audio (%2$s× real-time)</string>
+    <string name="set_gpu_result_gpu_error">GPU failed: %1$s</string>
+    <string name="set_gpu_result_unknown">unknown error</string>
+    <string name="set_gpu_verdict_faster">GPU is faster by %1$s%%</string>
+    <string name="set_gpu_verdict_slower">GPU is slower by %1$s%%</string>
 </resources>
