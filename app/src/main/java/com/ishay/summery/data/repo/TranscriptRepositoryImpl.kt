@@ -69,6 +69,36 @@ class TranscriptRepositoryImpl @Inject constructor(
         for ((startMs, speaker) in speakerByStartMs) dao.setSegmentSpeaker(recordingId, startMs, speaker)
     }
 
+    override suspend fun setSegmentSpeaker(recordingId: Long, startMs: Long, speaker: Int) = db.withTransaction {
+        dao.setSegmentSpeaker(recordingId, startMs, speaker)
+    }
+
+    override suspend fun mergeSpeakers(recordingId: Long, from: Int, into: Int) = db.withTransaction {
+        val result = SpeakerCompaction.merge(speakerPairs(recordingId), namesOf(recordingId), from, into)
+        apply(recordingId, result)
+    }
+
+    override suspend fun compactSpeakers(recordingId: Long) = db.withTransaction {
+        apply(recordingId, SpeakerCompaction.compact(speakerPairs(recordingId), namesOf(recordingId)))
+    }
+
+    private suspend fun speakerPairs(recordingId: Long): List<Pair<Long, Int?>> =
+        dao.segmentSpeakers(recordingId).map { it.startMs to it.speaker }
+
+    private suspend fun namesOf(recordingId: Long): Map<Int, String> =
+        dao.getSpeakerNames(recordingId).associate { it.speaker to it.name }
+
+    private suspend fun apply(recordingId: Long, result: SpeakerCompaction.Result) {
+        for (row in dao.segmentSpeakers(recordingId)) {
+            if (row.speaker == null) continue
+            val target = result.speakerByStartMs[row.startMs] ?: continue
+            if (target != row.speaker) dao.setSegmentSpeaker(recordingId, row.startMs, target)
+        }
+        dao.deleteSpeakerNames(recordingId)
+        for ((speaker, name) in result.names) dao.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, name))
+        indexer.reindex(recordingId)
+    }
+
     /** Also drops custom names: they are keyed by speaker index, which a new run reassigns. */
     override suspend fun clearSpeakers(recordingId: Long) = db.withTransaction {
         dao.clearSegmentSpeakers(recordingId)

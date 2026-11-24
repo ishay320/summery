@@ -48,6 +48,20 @@ interface TranscriptRepository {
     suspend fun getSpeakerNames(recordingId: Long): Map<Int, String>
     /** Blank name removes the custom name. */
     suspend fun renameSpeaker(recordingId: Long, speaker: Int, name: String)
+    /** Gives one segment (key = startMs) to [speaker]. Use `newSpeakerIndex` semantics: pass speakers.max()+1 for a new speaker. */
+    suspend fun setSegmentSpeaker(recordingId: Long, startMs: Long, speaker: Int)
+    /**
+     * Moves every segment of [from] to [into]. Afterwards speaker indices are compacted to 0..N-1 in order of first appearance;
+     * custom names follow their speakers (the name of [into] wins; [from]'s name is dropped).
+     */
+    suspend fun mergeSpeakers(recordingId: Long, from: Int, into: Int)
+    /** Same compaction for a manual per-segment change that left a speaker without segments (call after setSegmentSpeaker). */
+    suspend fun compactSpeakers(recordingId: Long)
+}
+
+/** Impl: diarize slice. In-memory live progress of the running speaker identification; null when not running. */
+interface SpeakerProgress {
+    fun observe(recordingId: Long): Flow<SpeakerProgressState?>
 }
 
 /** Impl: data slice. */

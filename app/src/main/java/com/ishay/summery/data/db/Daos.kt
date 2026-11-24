@@ -96,6 +96,9 @@ interface TranscriptDao {
     @Query("UPDATE segments SET speaker = :speaker WHERE recordingId = :id AND startMs = :startMs")
     suspend fun setSegmentSpeaker(id: Long, startMs: Long, speaker: Int)
 
+    @Query("SELECT startMs, speaker FROM segments WHERE recordingId = :id ORDER BY startMs")
+    suspend fun segmentSpeakers(id: Long): List<SegmentSpeakerRow>
+
     @Query("UPDATE segments SET speaker = NULL WHERE recordingId = :id")
     suspend fun clearSegmentSpeakers(id: Long)
 

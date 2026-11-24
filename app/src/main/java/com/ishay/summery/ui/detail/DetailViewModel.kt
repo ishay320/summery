@@ -14,6 +14,8 @@ import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Summary
+import com.ishay.summery.domain.SpeakerProgress
+import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.Transcript
@@ -101,6 +103,7 @@ class DetailViewModel @Inject constructor(
     private val exporter: Exporter,
     private val settings: SettingsRepository,
     private val summaryProgress: SummaryProgress,
+    private val speakerProgressSource: SpeakerProgress,
     private val transcriptChat: TranscriptChat,
 ) : ViewModel() {
 
@@ -125,6 +128,12 @@ class DetailViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { buildState(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
+
+    val speakerProgress: StateFlow<SpeakerProgressState?> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { speakerProgressSource.observe(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val progressLog: StateFlow<List<String>> = recordingId
         .filterNotNull()
@@ -308,6 +317,19 @@ class DetailViewModel @Inject constructor(
     /** Blank [name] resets to the default "Speaker N". */
     fun renameSpeaker(index: Int, name: String) {
         withId { transcripts.renameSpeaker(it, index, name.trim()) }
+    }
+
+    fun playSample(startMs: Long, endMs: Long) = player.playRange(startMs, endMs)
+
+    fun setSegmentSpeaker(startMs: Long, speaker: Int) {
+        withId {
+            transcripts.setSegmentSpeaker(it, startMs, speaker)
+            transcripts.compactSpeakers(it)
+        }
+    }
+
+    fun mergeSpeakers(from: Int, into: Int) {
+        withId { transcripts.mergeSpeakers(it, from, into) }
     }
 
     fun cancelSummary() {

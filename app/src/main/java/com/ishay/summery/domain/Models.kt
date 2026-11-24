@@ -210,6 +210,11 @@ data class AccelerationBenchmark(
     val gpuError: String?,
 )
 
+enum class SpeakerStage { DECODING, ANALYZING, GROUPING, SAVING }
+
+/** Live progress of speaker identification for one recording. [fraction] 0f..1f over the whole job. */
+data class SpeakerProgressState(val stage: SpeakerStage, val fraction: Float)
+
 sealed interface RecorderState {
     data object Idle : RecorderState
     data class Recording(val elapsedMs: Long, val paused: Boolean) : RecorderState

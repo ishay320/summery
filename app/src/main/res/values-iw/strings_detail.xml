@@ -101,4 +101,27 @@
     <string name="detail_save_audio">שמירה בטלפון</string>
     <string name="detail_audio_saved">האודיו נשמר</string>
     <string name="detail_audio_save_failed">לא ניתן היה לשמור את האודיו</string>
+    <string name="detail_speakers_waiting">ממתין להתחלה</string>
+    <string name="detail_speakers_identifying_pct">מזהה דוברים… %1$d%%</string>
+    <string name="detail_speakers_stage_decoding">קורא את האודיו</string>
+    <string name="detail_speakers_stage_analyzing">מנתח קולות</string>
+    <string name="detail_speakers_stage_grouping">מקבץ דוברים</string>
+    <string name="detail_speakers_stage_saving">שומר</string>
+    <string name="detail_speakers_button">דוברים (%1$d)</string>
+    <string name="detail_speakers_panel_title">דוברים</string>
+    <string name="detail_speakers_hint">משנים שם כאן; השינוי חל בכל מקום (הנחיות לסיכום, ייצוא).</string>
+    <string name="detail_speaker_stats">%1$s · %2$d%% · %3$d שורות</string>
+    <string name="detail_speaker_play_sample">השמעת דוגמה</string>
+    <string name="detail_speaker_merge">מיזוג אל…</string>
+    <string name="detail_speaker_merge_title">למזג דוברים?</string>
+    <string name="detail_speaker_merge_message">כל השורות של %1$s יועברו אל %2$s.</string>
+    <string name="detail_speaker_merge_confirm">מיזוג</string>
+    <string name="detail_speaker_all">כל הדוברים…</string>
+    <string name="detail_line_edit_text">עריכת הטקסט</string>
+    <string name="detail_line_change_speaker">החלפת דובר</string>
+    <string name="detail_change_speaker_title">החלפת דובר</string>
+    <string name="detail_new_speaker">דובר חדש</string>
+    <string name="detail_speaker_renamed">שמות הדוברים עודכנו</string>
+    <string name="detail_speakers_updated">הדוברים עודכנו</string>
+    <string name="detail_done">סיום</string>
 </resources>

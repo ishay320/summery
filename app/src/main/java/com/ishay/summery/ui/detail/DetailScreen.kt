@@ -160,6 +160,22 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
         }
     }
 
+    val speakerRenamed = stringResource(R.string.detail_speaker_renamed)
+    val speakersUpdated = stringResource(R.string.detail_speakers_updated)
+
+    fun offerRegenerate(message: String) {
+        if (state.summary == null) return
+        val presetId = state.selectedPresetId
+        scope.launch {
+            val result = snackbar.showSnackbar(
+                message = message,
+                actionLabel = regenerateLabel,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.summarize(presetId)
+        }
+    }
+
     val recording = state.recording
     val hasSegments = state.transcript?.segments?.isNotEmpty() == true
     val hasSpeakers = remember(state.transcript) { state.transcript?.segments?.any { it.speaker != null } == true }
@@ -315,23 +331,26 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                         onSeek = { if (state.audioAvailable) viewModel.seekAndPlay(it) },
                         onSaveSegment = { startMs, text ->
                             viewModel.updateSegmentText(startMs, text)
-                            if (state.summary != null) {
-                                val presetId = state.selectedPresetId
-                                scope.launch {
-                                    val result = snackbar.showSnackbar(
-                                        message = transcriptUpdated,
-                                        actionLabel = regenerateLabel,
-                                        duration = SnackbarDuration.Long,
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) viewModel.summarize(presetId)
-                                }
-                            }
+                            offerRegenerate(transcriptUpdated)
                         },
                         onCancelTranscribe = viewModel::cancelTranscription,
-                        onRenameSpeaker = viewModel::renameSpeaker,
+                        onRenameSpeaker = { index, name ->
+                            viewModel.renameSpeaker(index, name)
+                            offerRegenerate(speakerRenamed)
+                        },
                         onIdentifySpeakers = viewModel::identifySpeakers,
                         onCancelSpeakers = viewModel::cancelTranscription,
                         onDismissSpeakersError = viewModel::dismissSpeakersError,
+                        speakerProgress = viewModel.speakerProgress,
+                        onPlaySample = viewModel::playSample,
+                        onMergeSpeakers = { from, into ->
+                            viewModel.mergeSpeakers(from, into)
+                            offerRegenerate(speakersUpdated)
+                        },
+                        onChangeSpeaker = { startMs, speaker ->
+                            viewModel.setSegmentSpeaker(startMs, speaker)
+                            offerRegenerate(speakersUpdated)
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

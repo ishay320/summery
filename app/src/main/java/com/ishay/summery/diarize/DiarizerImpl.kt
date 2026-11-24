@@ -7,6 +7,7 @@ import com.ishay.summery.domain.Diarizer
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.SpeakerStage
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.transcribe.AudioDecoder
@@ -47,6 +48,7 @@ class DiarizerImpl @Inject constructor(
     private val transcripts: TranscriptRepository,
     private val settings: SettingsRepository,
     private val models: ModelManager,
+    private val progress: SpeakerProgressImpl,
 ) : Diarizer {
 
     private val jobLock = Mutex()
@@ -72,6 +74,8 @@ class DiarizerImpl @Inject constructor(
             }
             withContext(NonCancellable) { recordings.setSpeakersStatus(id, StageStatus.FAILED, failure.localized(context)) }
             throw failure
+        } finally {
+            progress.clear(id)
         }
     }
 
@@ -89,22 +93,34 @@ class DiarizerImpl @Inject constructor(
         val embeddingPath = models.pathOf(embeddingId)?.takeIf { File(it).isFile } ?: throw modelsMissing()
 
         val job = currentCoroutineContext().job
+        val reporter = Reporter(id)
         val executor = Executors.newSingleThreadExecutor { r -> Thread(null, r, "summery-diarize", STACK_SIZE) }
         val dispatcher = executor.asCoroutineDispatcher()
         try {
             val turns = withContext(dispatcher) {
-                val samples = decodeAll(audio.absolutePath, recording.durationMs) { job.ensureActive() }
+                val samples = decodeAll(audio.absolutePath, recording.durationMs, { job.ensureActive() }) { local ->
+                    reporter.update(SpeakerStage.DECODING, local)
+                }
                 val engine = createEngine(d, segmentationPath, embeddingPath)
                 try {
                     check(engine.sampleRate() == AudioDecoder.TARGET_RATE) { "Unexpected engine sample rate ${engine.sampleRate()}" }
-                    val result = engine.processWithCallback(samples, CancelCallback(job), 0L)
+                    reporter.update(SpeakerStage.ANALYZING, 0f, force = true)
+                    val result = engine.processWithCallback(
+                        samples,
+                        CancelCallback(job) { processed, total ->
+                            if (total > 0) reporter.update(SpeakerStage.ANALYZING, processed.toFloat() / total)
+                        },
+                        0L,
+                    )
                     job.ensureActive()
+                    reporter.update(SpeakerStage.GROUPING, 0f, force = true)
                     result.map { SpeakerTurn((it.start * 1000f).roundToLong(), (it.end * 1000f).roundToLong(), it.speaker) }
                 } finally {
                     engine.release()
                 }
             }
             val assignment = SpeakerAssigner.assign(segments, turns)
+            reporter.update(SpeakerStage.SAVING, 0f, force = true)
             transcripts.clearSpeakers(id)
             if (assignment.isNotEmpty()) transcripts.setSpeakers(id, assignment)
         } finally {
@@ -134,7 +150,7 @@ class DiarizerImpl @Inject constructor(
     }
 
     /** Decodes the whole file into one array sized from the duration (+ a short zero tail); enforces the length limit on duration and on actual samples. */
-    private fun decodeAll(path: String, knownDurationMs: Long, checkCancelled: () -> Unit): FloatArray {
+    private fun decodeAll(path: String, knownDurationMs: Long, checkCancelled: () -> Unit, onProgress: (Float) -> Unit): FloatArray {
         val decoder = try {
             AudioDecoder(path)
         } catch (e: DecodeException) {
@@ -149,6 +165,7 @@ class DiarizerImpl @Inject constructor(
             try {
                 while (true) {
                     checkCancelled()
+                    if (durationMs > 0) onProgress(it.positionMs.toFloat() / durationMs)
                     val n = it.read(block)
                     if (n < 0) break
                     if (length + n > MAX_SAMPLES) throw tooLong(MAX_DURATION_MIN)
@@ -164,6 +181,18 @@ class DiarizerImpl @Inject constructor(
         }
     }
 
+    /** Publishes throttled (~4/s) progress for one job; stage changes pass [force]. */
+    private inner class Reporter(private val id: Long) {
+        @Volatile private var lastNs = 0L
+
+        fun update(stage: SpeakerStage, local: Float, force: Boolean = false) {
+            val now = System.nanoTime()
+            if (!force && lastNs != 0L && now - lastNs < PROGRESS_INTERVAL_NS) return
+            lastNs = now
+            progress.update(id, stage, local)
+        }
+    }
+
     private fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
     private companion object {
@@ -172,6 +201,7 @@ class DiarizerImpl @Inject constructor(
         const val MAX_DURATION_MIN = 100
         const val MAX_SAMPLES = MAX_DURATION_MIN * 60 * AudioDecoder.TARGET_RATE
         const val TAIL_SLACK = 2 * AudioDecoder.TARGET_RATE
+        const val PROGRESS_INTERVAL_NS = 250_000_000L
         const val STACK_SIZE = 8L * 1024 * 1024
     }
 }
@@ -181,6 +211,12 @@ class DiarizerImpl @Inject constructor(
  * (invokedynamic) without that primitive-typed method, which aborts the process; a named class overriding Function3
  * with Int/Long parameters does have it. Returns 1 to stop processing when the job is cancelled.
  */
-private class CancelCallback(private val job: kotlinx.coroutines.Job) : (Int, Int, Long) -> Int {
-    override fun invoke(processed: Int, total: Int, arg: Long): Int = if (job.isActive) 0 else 1
+private class CancelCallback(
+    private val job: kotlinx.coroutines.Job,
+    private val onProgress: (processedChunks: Int, totalChunks: Int) -> Unit,
+) : (Int, Int, Long) -> Int {
+    override fun invoke(processed: Int, total: Int, arg: Long): Int {
+        onProgress(processed, total)
+        return if (job.isActive) 0 else 1
+    }
 }

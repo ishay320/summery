@@ -125,6 +125,11 @@ data class RecordingFtsEntity(
     val summary: String,
 )
 
+data class SegmentSpeakerRow(
+    val startMs: Long,
+    val speaker: Int?,
+)
+
 data class UsageTotalsRow(
     val calls: Int,
     val inputTokens: Long,

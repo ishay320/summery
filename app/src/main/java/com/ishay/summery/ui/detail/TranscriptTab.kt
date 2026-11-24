@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
 import com.ishay.summery.domain.Segment
+import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.StageStatus
 import kotlinx.coroutines.flow.StateFlow
 
@@ -60,6 +65,10 @@ fun TranscriptTab(
     onIdentifySpeakers: () -> Unit,
     onCancelSpeakers: () -> Unit,
     onDismissSpeakersError: () -> Unit,
+    speakerProgress: StateFlow<SpeakerProgressState?>,
+    onPlaySample: (startMs: Long, endMs: Long) -> Unit,
+    onMergeSpeakers: (from: Int, into: Int) -> Unit,
+    onChangeSpeaker: (startMs: Long, speaker: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val recording = state.recording ?: return
@@ -71,6 +80,11 @@ fun TranscriptTab(
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Segment?>(null) }
     var renamingSpeaker by remember { mutableStateOf<Int?>(null) }
+    var showPanel by remember { mutableStateOf(false) }
+    var lineMenu by remember { mutableStateOf<Segment?>(null) }
+    var changingSpeaker by remember { mutableStateOf<Segment?>(null) }
+    val speakerStats = remember(segments) { computeSpeakerStats(segments) }
+    val progress by speakerProgress.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val playing = playerState.collectAsStateWithLifecycle()
 
@@ -129,12 +143,21 @@ fun TranscriptTab(
 
         SpeakersStatusCard(
             status = recording.speakersStatus,
+            progress = progress,
             error = recording.error,
             canRetry = state.audioAvailable && segments.isNotEmpty(),
             onCancel = onCancelSpeakers,
             onRetry = onIdentifySpeakers,
             onDismiss = onDismissSpeakersError,
         )
+
+        if (speakerStats.isNotEmpty()) {
+            AssistChip(
+                onClick = { showPanel = true },
+                label = { Text(stringResource(R.string.detail_speakers_button, speakerStats.size)) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
 
         if (segments.isNotEmpty()) {
             OutlinedTextField(
@@ -193,12 +216,13 @@ fun TranscriptTab(
                         if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                         label = "segmentBackground",
                     )
+                    Box {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .combinedClickable(
                                 onClick = { onSeek(segment.startMs) },
-                                onLongClick = { editing = segment },
+                                onLongClick = { if (speakerStats.isEmpty()) editing = segment else lineMenu = segment },
                             )
                             .background(rowColor)
                             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -225,6 +249,23 @@ fun TranscriptTab(
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.detail_edit_segment))
                         }
                     }
+                    DropdownMenu(expanded = lineMenu == segment, onDismissRequest = { lineMenu = null }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_line_edit_text)) },
+                            onClick = {
+                                lineMenu = null
+                                editing = segment
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_line_change_speaker)) },
+                            onClick = {
+                                lineMenu = null
+                                changingSpeaker = segment
+                            },
+                        )
+                    }
+                    }
                 }
             }
         }
@@ -235,10 +276,39 @@ fun TranscriptTab(
             initial = state.speakerNames[index].orEmpty(),
             defaultName = stringResource(R.string.detail_speaker_default, index + 1),
             onDismiss = { renamingSpeaker = null },
+            onOpenAll = {
+                renamingSpeaker = null
+                showPanel = true
+            },
             onSave = { name ->
                 renamingSpeaker = null
                 onRenameSpeaker(index, name)
             },
+        )
+    }
+
+    if (showPanel && speakerStats.isNotEmpty()) {
+        SpeakersPanel(
+            stats = speakerStats,
+            names = state.speakerNames,
+            canPlay = state.audioAvailable,
+            onRename = onRenameSpeaker,
+            onPlaySample = { onPlaySample(it.startMs, it.endMs) },
+            onMerge = onMergeSpeakers,
+            onDismiss = { showPanel = false },
+        )
+    }
+
+    changingSpeaker?.let { segment ->
+        ChangeSpeakerDialog(
+            current = segment.speaker,
+            speakers = speakerStats.map { it.index },
+            names = state.speakerNames,
+            onPick = {
+                changingSpeaker = null
+                if (it != segment.speaker) onChangeSpeaker(segment.startMs, it)
+            },
+            onDismiss = { changingSpeaker = null },
         )
     }
 

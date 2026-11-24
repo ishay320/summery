@@ -36,6 +36,7 @@ class AudioPlayerHolder(
     private var loadedPath: String? = null
     private var fallbackDurationMs = 0L
     private var ticker: Job? = null
+    private var stopAtMs: Long? = null
 
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -87,6 +88,7 @@ class AudioPlayerHolder(
     }
 
     fun unload() {
+        stopAtMs = null
         stopTicker()
         player?.let {
             it.removeListener(listener)
@@ -115,12 +117,23 @@ class AudioPlayerHolder(
 
     fun seekTo(positionMs: Long) {
         val p = player ?: return
+        stopAtMs = null
         p.seekTo(positionMs.coerceAtLeast(0))
+        publish()
+    }
+
+    /** Plays [startMs]..[endMs] then pauses. */
+    fun playRange(startMs: Long, endMs: Long) {
+        val p = player ?: return
+        p.seekTo(startMs.coerceAtLeast(0))
+        stopAtMs = endMs
+        p.play()
         publish()
     }
 
     fun seekAndPlay(positionMs: Long) {
         val p = player ?: return
+        stopAtMs = null
         p.seekTo(positionMs.coerceAtLeast(0))
         p.play()
         publish()
@@ -157,8 +170,14 @@ class AudioPlayerHolder(
         if (ticker?.isActive == true) return
         ticker = scope.launch {
             while (isActive) {
+                val end = stopAtMs
+                val p = player
+                if (end != null && p != null && p.currentPosition >= end) {
+                    stopAtMs = null
+                    p.pause()
+                }
                 publish()
-                delay(250)
+                delay(if (end != null) 80 else 250)
             }
         }
     }

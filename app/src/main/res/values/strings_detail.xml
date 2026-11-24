@@ -101,4 +101,27 @@
     <string name="detail_save_audio">Save to phone</string>
     <string name="detail_audio_saved">Audio saved</string>
     <string name="detail_audio_save_failed">Could not save the audio</string>
+    <string name="detail_speakers_waiting">Waiting to start</string>
+    <string name="detail_speakers_identifying_pct">Identifying speakers… %1$d%%</string>
+    <string name="detail_speakers_stage_decoding">Reading audio</string>
+    <string name="detail_speakers_stage_analyzing">Analyzing voices</string>
+    <string name="detail_speakers_stage_grouping">Grouping speakers</string>
+    <string name="detail_speakers_stage_saving">Saving</string>
+    <string name="detail_speakers_button">Speakers (%1$d)</string>
+    <string name="detail_speakers_panel_title">Speakers</string>
+    <string name="detail_speakers_hint">Rename here; changes apply everywhere (summary prompts, exports).</string>
+    <string name="detail_speaker_stats">%1$s · %2$d%% · %3$d lines</string>
+    <string name="detail_speaker_play_sample">Play sample</string>
+    <string name="detail_speaker_merge">Merge into…</string>
+    <string name="detail_speaker_merge_title">Merge speakers?</string>
+    <string name="detail_speaker_merge_message">All lines of %1$s will be assigned to %2$s.</string>
+    <string name="detail_speaker_merge_confirm">Merge</string>
+    <string name="detail_speaker_all">All speakers…</string>
+    <string name="detail_line_edit_text">Edit text</string>
+    <string name="detail_line_change_speaker">Change speaker</string>
+    <string name="detail_change_speaker_title">Change speaker</string>
+    <string name="detail_new_speaker">New speaker</string>
+    <string name="detail_speaker_renamed">Speaker names updated</string>
+    <string name="detail_speakers_updated">Speakers updated</string>
+    <string name="detail_done">Done</string>
 </resources>
