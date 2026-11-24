@@ -15,4 +15,5 @@
     <string name="sum_err_network">Could not reach the provider: %1$s</string>
     <string name="sum_err_blocked">The provider blocked this content: %1$s</string>
     <string name="sum_err_unknown">Summarizing failed: %1$s</string>
+    <string name="sum_err_empty_subtitle">The provider returned no usable subtitle.</string>
 </resources>

@@ -16,6 +16,7 @@ import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.SpeakerProgressState
+import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.Transcript
@@ -84,6 +85,8 @@ sealed interface DetailEvent {
     /** Ask the UI to open the system file picker with this suggested name. */
     data class PickAudioDestination(val fileName: String) : DetailEvent
     data object AudioSaved : DetailEvent
+    data object SubtitleGenerated : DetailEvent
+    data class SubtitleFailed(val message: String?) : DetailEvent
     data object ShareFailed : DetailEvent
     data object AudioSaveFailed : DetailEvent
 }
@@ -103,6 +106,7 @@ class DetailViewModel @Inject constructor(
     private val exporter: Exporter,
     private val settings: SettingsRepository,
     private val summaryProgress: SummaryProgress,
+    private val summarizer: Summarizer,
     private val speakerProgressSource: SpeakerProgress,
     private val transcriptChat: TranscriptChat,
 ) : ViewModel() {
@@ -114,12 +118,14 @@ class DetailViewModel @Inject constructor(
     private val _chat = MutableStateFlow(ChatState())
     private val _shareFormat = MutableStateFlow(ShareFormat.TEXT)
     private val _exporting = MutableStateFlow(false)
+    private val _generatingSubtitle = MutableStateFlow(false)
     private var askJob: Job? = null
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
 
     val chat: StateFlow<ChatState> = _chat.asStateFlow()
     val shareFormat: StateFlow<ShareFormat> = _shareFormat.asStateFlow()
     val exporting: StateFlow<Boolean> = _exporting.asStateFlow()
+    val generatingSubtitle: StateFlow<Boolean> = _generatingSubtitle.asStateFlow()
     val playerState: StateFlow<PlayerUiState> = player.state
     val events: Flow<DetailEvent> = _events.receiveAsFlow()
 
@@ -336,6 +342,28 @@ class DetailViewModel @Inject constructor(
 
     fun mergeSpeakers(from: Int, into: Int) {
         withId { transcripts.mergeSpeakers(it, from, into) }
+    }
+
+    fun generateSubtitle() {
+        if (_generatingSubtitle.value) return
+        withId { id ->
+            _generatingSubtitle.value = true
+            try {
+                summarizer.generateSubtitle(id)
+                _events.send(DetailEvent.SubtitleGenerated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(DetailEvent.SubtitleFailed(e.message))
+            } finally {
+                _generatingSubtitle.value = false
+            }
+        }
+    }
+
+    /** Blank clears the subtitle. */
+    fun setSubtitle(text: String) {
+        withId { recordings.setSubtitle(it, text.trim().ifEmpty { null }) }
     }
 
     fun cancelSummary() {

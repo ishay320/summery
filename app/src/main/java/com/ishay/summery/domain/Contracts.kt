@@ -25,6 +25,8 @@ interface RecordingRepository {
     suspend fun setSummaryStatus(id: Long, status: StageStatus, error: String? = null)
     suspend fun setSpeakersStatus(id: Long, status: StageStatus, error: String? = null)
     suspend fun rename(id: Long, title: String)
+    /** Blank/null clears it. Reindexes search. */
+    suspend fun setSubtitle(id: Long, subtitle: String?)
     /** Deletes row + transcript + summary + audio file. */
     suspend fun delete(id: Long)
     /** Full-text search over title, transcript and summary. Empty query = observeAll(). */
@@ -171,6 +173,8 @@ interface Diarizer {
  */
 interface Summarizer {
     suspend fun summarize(recordingId: Long, presetId: String?)
+    /** (Re)generates only the subtitle from the existing summary (or transcript if none). Throws on failure. */
+    suspend fun generateSubtitle(recordingId: Long)
 }
 
 /** Impl: summarize slice. API keys in Android Keystore-backed storage. */

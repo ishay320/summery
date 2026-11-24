@@ -15,4 +15,5 @@
     <string name="sum_err_network">אין חיבור לספק: %1$s</string>
     <string name="sum_err_blocked">הספק חסם את התוכן: %1$s</string>
     <string name="sum_err_unknown">הסיכום נכשל: %1$s</string>
+    <string name="sum_err_empty_subtitle">הספק לא החזיר כותרת משנה שמישה.</string>
 </resources>

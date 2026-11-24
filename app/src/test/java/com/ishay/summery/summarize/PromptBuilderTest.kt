@@ -228,3 +228,44 @@ class SpeakerLabelTest {
         assertFalse(PromptBuilder.hasSpeakers(listOf(Segment(0, 1, "x"))))
     }
 }
+
+class SubtitleTextTest {
+    @Test
+    fun stripsQuotesMarkdownBulletsAndPeriod() {
+        assertEquals("Budget review", SubtitleText.clean("\"Budget review.\""))
+        assertEquals("Budget review", SubtitleText.clean("## **Budget review**"))
+        assertEquals("ישיבת תקציב", SubtitleText.clean("- “ישיבת תקציב”."))
+        assertEquals("Plan", SubtitleText.clean("* `Plan`"))
+    }
+
+    @Test
+    fun takesFirstNonBlankLine() {
+        assertEquals("First", SubtitleText.clean("\n  \n\"First\"\nSecond line"))
+        assertEquals("Title", SubtitleText.clean("###\n**\nTitle\nmore"))
+    }
+
+    @Test
+    fun capsAtEightyCharsOnWordBoundary() {
+        val long = List(30) { "word$it" }.joinToString(" ")
+        val out = SubtitleText.clean(long)!!
+        assertTrue(out.length <= SubtitleText.MAX_CHARS)
+        assertTrue(long.startsWith(out))
+        assertFalse(out.endsWith(" "))
+        assertEquals(80, SubtitleText.clean("x".repeat(200))!!.length)
+    }
+
+    @Test
+    fun emptyOrDecorationOnlyIsNull() {
+        assertNull(SubtitleText.clean(""))
+        assertNull(SubtitleText.clean("  \n \n"))
+        assertNull(SubtitleText.clean("\"\" ** - #"))
+    }
+
+    @Test
+    fun promptContainsSourceTruncated() {
+        val p = SubtitleText.prompt("a".repeat(10_000), fromSummary = true)
+        assertTrue(p.contains("summary:\n\n"))
+        assertTrue(p.length < 6_500)
+        assertTrue(SubtitleText.prompt("x", fromSummary = false).contains("transcript:"))
+    }
+}

@@ -29,6 +29,8 @@ class ErrorMessages @Inject constructor(
 
     fun presetMissing(id: String): String = context.getString(R.string.sum_err_preset_missing, id)
 
+    fun emptySubtitle(): String = context.getString(R.string.sum_err_empty_subtitle)
+
     fun describe(t: Throwable): String {
         val detail = t.message.orEmpty()
         return when (t) {

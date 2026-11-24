@@ -15,6 +15,7 @@ import com.ishay.summery.domain.StageStatus
 data class RecordingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
     val title: String,
+    val subtitle: String?,
     val audioPath: String,
     val source: RecordingSource,
     val durationMs: Long,

@@ -124,4 +124,12 @@
     <string name="detail_speaker_renamed">שמות הדוברים עודכנו</string>
     <string name="detail_speakers_updated">הדוברים עודכנו</string>
     <string name="detail_done">סיום</string>
+    <string name="detail_menu_generate_subtitle">יצירת כותרת משנה</string>
+    <string name="detail_menu_edit_subtitle">עריכת כותרת משנה</string>
+    <string name="detail_subtitle_generating">יוצר כותרת משנה…</string>
+    <string name="detail_subtitle_generated">כותרת המשנה עודכנה</string>
+    <string name="detail_subtitle_failed">לא ניתן היה ליצור כותרת משנה: %1$s</string>
+    <string name="detail_subtitle_title">עריכת כותרת משנה</string>
+    <string name="detail_subtitle_label">כותרת משנה</string>
+    <string name="detail_subtitle_hint">השאירו ריק כדי להסיר</string>
 </resources>

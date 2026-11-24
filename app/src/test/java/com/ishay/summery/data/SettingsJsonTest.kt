@@ -78,4 +78,12 @@ class SettingsJsonTest {
         prefs.write(AppSettings(liveTranscribe = true))
         assertEquals(true, prefs.toSettings().liveTranscribe)
     }
+
+    @Test
+    fun autoSubtitleDefaultsToTrueAndRoundTrips() = with(SettingsRepositoryImpl) {
+        assertEquals(true, mutablePreferencesOf().toSettings().autoSubtitle)
+        val prefs = mutablePreferencesOf()
+        prefs.write(AppSettings(autoSubtitle = false))
+        assertEquals(false, prefs.toSettings().autoSubtitle)
+    }
 }

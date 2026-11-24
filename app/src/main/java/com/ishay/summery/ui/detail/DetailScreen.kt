@@ -81,6 +81,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val progressLog by viewModel.progressLog.collectAsStateWithLifecycle()
     val summaryStartedAt by viewModel.summaryStartedAt.collectAsStateWithLifecycle()
     val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val generatingSubtitle by viewModel.generatingSubtitle.collectAsStateWithLifecycle()
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -90,6 +91,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
+    var showSubtitle by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showRetranscribe by remember { mutableStateOf(false) }
 
@@ -120,6 +122,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
         if (uri != null) viewModel.saveAudio(uri)
     }
     val audioSaved = stringResource(R.string.detail_audio_saved)
+    val subtitleDone = stringResource(R.string.detail_subtitle_generated)
+    val subtitleFailedFmt = stringResource(R.string.detail_subtitle_failed)
+    val unknownError = stringResource(R.string.detail_unknown_error)
     val audioSaveFailed = stringResource(R.string.detail_audio_save_failed)
 
     LaunchedEffect(viewModel) {
@@ -128,6 +133,12 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             when (event) {
                 is DetailEvent.PickAudioDestination -> saveAudioLauncher.launch(event.fileName)
                 DetailEvent.AudioSaved -> launchSnackbar(scope, snackbar, audioSaved)
+                DetailEvent.SubtitleGenerated -> launchSnackbar(scope, snackbar, subtitleDone)
+                is DetailEvent.SubtitleFailed -> launchSnackbar(
+                    scope,
+                    snackbar,
+                    subtitleFailedFmt.format(event.message?.takeIf { it.isNotBlank() } ?: unknownError),
+                )
                 DetailEvent.AudioSaveFailed -> launchSnackbar(scope, snackbar, audioSaveFailed)
                 is DetailEvent.ShareText -> {
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -186,13 +197,24 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = recording?.title.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                        modifier = Modifier.clickable(enabled = recording != null) { showRename = true },
-                    )
+                    Column(Modifier.clickable(enabled = recording != null) { showRename = true }) {
+                        Text(
+                            text = recording?.title.orEmpty(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
+                        )
+                        val subtitle = recording?.subtitle?.takeIf { it.isNotBlank() }
+                        if (generatingSubtitle || subtitle != null) {
+                            Text(
+                                text = if (generatingSubtitle) stringResource(R.string.detail_subtitle_generating) else subtitle.orEmpty(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -212,6 +234,21 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                             onClick = {
                                 menuOpen = false
                                 showRename = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_menu_generate_subtitle)) },
+                            enabled = !generatingSubtitle && (state.summary != null || hasSegments),
+                            onClick = {
+                                menuOpen = false
+                                viewModel.generateSubtitle()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.detail_menu_edit_subtitle)) },
+                            onClick = {
+                                menuOpen = false
+                                showSubtitle = true
                             },
                         )
                         DropdownMenuItem(
@@ -376,6 +413,16 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             onDismiss = { showShare = false },
         )
     }
+    if (showSubtitle && recording != null) {
+        SubtitleDialog(
+            initial = recording.subtitle.orEmpty(),
+            onDismiss = { showSubtitle = false },
+            onConfirm = {
+                showSubtitle = false
+                viewModel.setSubtitle(it)
+            },
+        )
+    }
     if (showRename && recording != null) {
         RenameDialog(
             initial = recording.title,
@@ -414,6 +461,28 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
 
 private fun launchSnackbar(scope: CoroutineScope, host: SnackbarHostState, message: String) {
     scope.launch { host.showSnackbar(message) }
+}
+
+@Composable
+private fun SubtitleDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.detail_subtitle_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.detail_subtitle_label)) },
+                supportingText = { Text(stringResource(R.string.detail_subtitle_hint)) },
+                maxLines = 3,
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(stringResource(R.string.detail_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_cancel)) } },
+    )
 }
 
 @Composable

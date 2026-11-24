@@ -240,4 +240,7 @@
     <string name="set_live_title">Transcribe while recording</string>
     <string name="set_live_desc">Shows the transcript live and has it ready when you stop. Uses the Zipformer engine (not Whisper) and extra CPU/battery while recording.</string>
     <string name="set_live_unavailable">Select the Zipformer engine and download its model first.</string>
+
+    <string name="set_subtitle_title">Add an AI subtitle after the summary</string>
+    <string name="set_subtitle_desc">After each summary the AI writes a short description shown under the recording\'s title and used for search. Costs one small extra request per summary. The title itself is never changed.</string>
 </resources>

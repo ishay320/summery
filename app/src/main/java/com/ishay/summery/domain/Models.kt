@@ -12,6 +12,8 @@ enum class StageStatus { NONE, QUEUED, RUNNING, DONE, FAILED }
 data class Recording(
     val id: Long = 0,
     val title: String,
+    /** Short AI-written description shown under the title and used for search; null = none. Never replaces [title]. */
+    val subtitle: String? = null,
     /** Absolute path of the audio file inside app-private storage. */
     val audioPath: String,
     val source: RecordingSource,
@@ -213,6 +215,8 @@ data class AppSettings(
     val zipformerModelId: String? = null,
     /** Transcribe live while recording (needs the Zipformer engine + its model). The transcript is ready when recording stops. */
     val liveTranscribe: Boolean = false,
+    /** After a summary is created, ask the LLM for a short subtitle (shown under the title, searchable). */
+    val autoSubtitle: Boolean = true,
 )
 
 /** Live transcript shown while recording. [lines] are finished segments (recording timeline), [partial] the current unfinished text. */

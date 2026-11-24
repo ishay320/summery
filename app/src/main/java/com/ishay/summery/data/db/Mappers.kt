@@ -9,6 +9,7 @@ import com.ishay.summery.domain.UsageTotals
 fun RecordingEntity.toDomain() = Recording(
     id = id,
     title = title,
+    subtitle = subtitle,
     audioPath = audioPath,
     source = source,
     durationMs = durationMs,
@@ -24,6 +25,7 @@ fun RecordingEntity.toDomain() = Recording(
 fun Recording.toEntity() = RecordingEntity(
     id = id,
     title = title,
+    subtitle = subtitle,
     audioPath = audioPath,
     source = source,
     durationMs = durationMs,

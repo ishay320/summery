@@ -49,6 +49,56 @@ class SummarizerImpl @Inject constructor(
             }
             throw e
         }
+        autoSubtitle(recordingId)
+    }
+
+    override suspend fun generateSubtitle(recordingId: Long) {
+        try {
+            withContext(LlmLog { progress.log(recordingId, it) }) { makeSubtitle(recordingId) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: SummarizeException) {
+            throw e
+        } catch (e: Throwable) {
+            throw SummarizeException(errors.describe(e), e)
+        }
+    }
+
+    /** Best effort after a saved summary: never throws (except cancellation) and never touches the summary status. */
+    private suspend fun autoSubtitle(recordingId: Long) {
+        try {
+            if (!settings.current().autoSubtitle) return
+            withContext(LlmLog { progress.log(recordingId, it) }) { makeSubtitle(recordingId) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            progress.log(recordingId, "Subtitle skipped: ${errors.describe(e)}")
+        }
+    }
+
+    /** One LLM call from the summary (else the transcript start); stores and returns the subtitle. */
+    private suspend fun makeSubtitle(recordingId: Long): String {
+        recordings.get(recordingId) ?: throw SummarizeException(errors.recordingMissing())
+        val current = settings.current()
+        val config = current.provider
+        val apiKey = secrets.get(config.type).orEmpty()
+        if (apiKey.isBlank() && requiresApiKey(config)) throw SummarizeException(errors.noKey(config.type))
+        if (config.model.isBlank()) throw SummarizeException(errors.noModel())
+
+        val summary = summaries.get(recordingId)?.markdown?.takeIf { it.isNotBlank() }
+        val source = summary ?: transcripts.get(recordingId)?.segments.orEmpty()
+            .filter { it.text.isNotBlank() }
+            .joinToString("\n") { it.text.trim() }
+            .takeIf { it.isNotBlank() }
+            ?: throw SummarizeException(errors.emptyTranscript())
+
+        progress.log(recordingId, "Generating subtitle…")
+        val call = LlmCaller(recordingId, config, apiKey, providers.get(config.type), SubtitleText.SYSTEM)
+        val answer = call.generate(SubtitleText.prompt(source, fromSummary = summary != null))
+        val subtitle = SubtitleText.clean(answer) ?: throw SummarizeException(errors.emptySubtitle())
+        recordings.setSubtitle(recordingId, subtitle)
+        progress.log(recordingId, "Subtitle: $subtitle")
+        return subtitle
     }
 
     /** Returns the id of the preset that was actually used. */

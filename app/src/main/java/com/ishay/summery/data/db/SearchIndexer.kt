@@ -22,7 +22,8 @@ class SearchIndexer @Inject constructor(
         recordings.upsertFts(
             RecordingFtsEntity(
                 rowId = recordingId,
-                title = title,
+                // Subtitle shares the title column so its words are searchable.
+                title = listOfNotNull(title, recordings.subtitleOf(recordingId)).joinToString(" "),
                 // Speaker names share the transcript column: a person's name finds the recording.
                 transcript = (transcripts.segmentTexts(recordingId) + transcripts.speakerNameTexts(recordingId))
                     .joinToString(" "),

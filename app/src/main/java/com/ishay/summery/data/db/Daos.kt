@@ -45,6 +45,12 @@ interface RecordingDao {
     @Query("SELECT title FROM recordings WHERE id = :id")
     suspend fun titleOf(id: Long): String?
 
+    @Query("SELECT subtitle FROM recordings WHERE id = :id")
+    suspend fun subtitleOf(id: Long): String?
+
+    @Query("UPDATE recordings SET subtitle = :subtitle WHERE id = :id")
+    suspend fun setSubtitle(id: Long, subtitle: String?)
+
     @Query("SELECT EXISTS(SELECT 1 FROM recordings WHERE id = :id)")
     suspend fun exists(id: Long): Boolean
 

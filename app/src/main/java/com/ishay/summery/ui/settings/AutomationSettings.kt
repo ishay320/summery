@@ -46,6 +46,12 @@ fun AutomationSettingsScreen(onBack: () -> Unit) {
                 onCheckedChange = { value -> vm.update { it.copy(autoSummarize = value) } },
             )
             SwitchRow(
+                title = stringResource(R.string.set_subtitle_title),
+                supporting = stringResource(R.string.set_subtitle_desc),
+                checked = s.autoSubtitle,
+                onCheckedChange = { value -> vm.update { it.copy(autoSubtitle = value) } },
+            )
+            SwitchRow(
                 title = stringResource(R.string.set_auto_notify),
                 supporting = stringResource(R.string.set_auto_notify_desc),
                 checked = s.notifyOnDone,
