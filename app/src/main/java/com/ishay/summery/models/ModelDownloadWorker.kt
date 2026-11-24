@@ -67,7 +67,7 @@ class ModelDownloadWorker @AssistedInject constructor(
             if (runAttemptCount + 1 >= MAX_ATTEMPTS) {
                 fail(id, e.message ?: appContext.getString(R.string.model_err_network))
             } else {
-                val part = store.partFile(id).length()
+                val part = store.downloadedBytes(spec)
                 states.set(DownloadState(id, DownloadStatus.QUEUED, part, spec.sizeBytes, e.message))
                 Result.retry()
             }
@@ -80,27 +80,39 @@ class ModelDownloadWorker @AssistedInject constructor(
     }
 
     private suspend fun download(spec: ModelSpec) {
-        val id = spec.id
-        val part = store.partFile(id)
-        var start = part.length()
-        if (spec.sizeBytes > 0 && start > spec.sizeBytes) {
-            part.delete()
-            start = 0
+        val parts = store.parts(spec)
+        val knownTotal = parts.all { it.sizeBytes > 0 }
+        val totalAll = if (knownTotal) parts.sumOf { it.sizeBytes } else 0L
+        var remaining = 0L
+        for (p in parts) {
+            if (p.target.isFile && (p.sha256 == null || p.target.length() == p.sizeBytes)) continue
+            if (p.sizeBytes > 0 && p.part.length() > p.sizeBytes) p.part.delete()
+            remaining += if (p.sizeBytes > 0) p.sizeBytes - p.part.length() else 0L
         }
-        if (spec.sizeBytes <= 0 || start < spec.sizeBytes) {
-            val free = StatFs(store.dir.path).availableBytes
-            val needed = (if (spec.sizeBytes > 0) spec.sizeBytes - start else 0L) + FREE_MARGIN
-            if (free < needed) throw Fatal(appContext.getString(R.string.model_err_space, needed / 1_048_576))
-            transfer(spec, part, start)
+        val needed = remaining + FREE_MARGIN
+        if (StatFs(store.dir.path).availableBytes < needed) {
+            throw Fatal(appContext.getString(R.string.model_err_space, needed / 1_048_576))
         }
-        verifyAndFinish(spec, part)
+        var base = 0L
+        for (p in parts) {
+            if (p.target.isFile && (p.sha256 == null || p.target.length() == p.sizeBytes)) {
+                base += p.target.length()
+                continue
+            }
+            p.target.parentFile?.mkdirs()
+            val start = if (p.part.exists()) p.part.length() else 0L
+            if (p.sizeBytes <= 0 || start < p.sizeBytes) transfer(spec, p, start, base, totalAll)
+            verifyAndRename(spec, p, base, totalAll)
+            base += p.target.length()
+        }
+        finish(spec, base)
     }
 
     @OptIn(kotlinx.coroutines.InternalCoroutinesApi::class)
-    private suspend fun transfer(spec: ModelSpec, part: File, startIn: Long) {
-        val id = spec.id
+    private suspend fun transfer(spec: ModelSpec, p: ModelStore.Part, startIn: Long, base: Long, totalAll: Long) {
+        val part = p.part
         var start = startIn
-        val builder = Request.Builder().url(spec.url)
+        val builder = Request.Builder().url(p.url)
         if (start > 0) builder.header("Range", "bytes=$start-")
         val call = client.newCall(builder.build())
         val reg = currentCoroutineContext().job.invokeOnCompletion(onCancelling = true) { call.cancel() }
@@ -127,25 +139,26 @@ class ModelDownloadWorker @AssistedInject constructor(
                     start = 0
                     append = false
                 }
-                val total = if (spec.sizeBytes > 0) spec.sizeBytes
+                val fileTotal = if (p.sizeBytes > 0) p.sizeBytes
                 else if (body.contentLength() > 0) start + body.contentLength() else 0L
+                val total = if (totalAll > 0) totalAll else if (fileTotal > 0) base + fileTotal else 0L
                 var done = start
                 RandomAccessFile(part, "rw").use { out ->
                     if (append) out.seek(start) else out.setLength(0)
                     val buf = ByteArray(BUFFER)
                     val input = body.byteStream()
-                    publish(spec, done, total, force = true)
+                    publish(spec, base + done, total, force = true)
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
-                        publish(spec, done, total, force = false)
+                        publish(spec, base + done, total, force = false)
                     }
                 }
-                if (total > 0 && done != total) throw IOException("Incomplete download: $done of $total bytes")
-                states.set(DownloadState(id, DownloadStatus.DOWNLOADING, done, total))
+                if (fileTotal > 0 && done != fileTotal) throw IOException("Incomplete download: $done of $fileTotal bytes")
+                states.set(DownloadState(spec.id, DownloadStatus.DOWNLOADING, base + done, total))
             }
         } finally {
             reg.dispose()
@@ -165,11 +178,11 @@ class ModelDownloadWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun verifyAndFinish(spec: ModelSpec, part: File) {
-        val id = spec.id
+    private suspend fun verifyAndRename(spec: ModelSpec, p: ModelStore.Part, base: Long, totalAll: Long) {
+        val part = p.part
         val size = part.length()
-        states.set(DownloadState(id, DownloadStatus.VERIFYING, size, size))
-        val expected = spec.sha256
+        states.set(DownloadState(spec.id, DownloadStatus.VERIFYING, base + size, if (totalAll > 0) totalAll else base + size))
+        val expected = p.sha256
         if (expected != null) {
             val md = MessageDigest.getInstance("SHA-256")
             part.inputStream().use { input ->
@@ -187,8 +200,11 @@ class ModelDownloadWorker @AssistedInject constructor(
                 throw Fatal(appContext.getString(R.string.model_err_hash))
             }
         }
-        val target = store.finalFile(id)
-        if (!part.renameTo(target)) throw IOException("Could not move model into place")
+        if (!part.renameTo(p.target)) throw IOException("Could not move model into place")
+    }
+
+    private suspend fun finish(spec: ModelSpec, size: Long) {
+        val id = spec.id
         store.refresh()
         states.set(DownloadState(id, DownloadStatus.DONE, size, size))
         settings.update { s ->
@@ -198,6 +214,7 @@ class ModelDownloadWorker @AssistedInject constructor(
                     if (s.diarization.segmentationModelId == null) s.copy(diarization = s.diarization.copy(segmentationModelId = id)) else s
                 ModelKind.SPEAKER_EMBEDDING ->
                     if (s.diarization.embeddingModelId == null) s.copy(diarization = s.diarization.copy(embeddingModelId = id)) else s
+                ModelKind.ASR_ZIPFORMER -> if (s.zipformerModelId == null) s.copy(zipformerModelId = id) else s
             }
         }
     }

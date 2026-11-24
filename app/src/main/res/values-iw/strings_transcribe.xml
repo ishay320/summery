@@ -17,4 +17,5 @@
     <string name="tr_gpu_reason_probe_crashed">בדיקת ה-GPU קרסה (בעיית דרייבר)</string>
     <string name="tr_gpu_reason_probe_timeout">בדיקת ה-GPU חרגה מהזמן המוקצב</string>
     <string name="tr_gpu_backend_probed">%1$s (בדיקת GPU מבודדת עברה)</string>
+    <string name="tr_error_no_zipformer">מודל התמלול המהיר לעברית אינו מותקן. הורידו אותו בהגדרות.</string>
 </resources>

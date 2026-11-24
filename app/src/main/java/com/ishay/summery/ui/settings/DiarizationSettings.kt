@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.R
 import com.ishay.summery.domain.DiarizationSettings
+import com.ishay.summery.domain.DownloadStatus
 import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.ModelSpec
@@ -57,6 +58,8 @@ import kotlinx.coroutines.launch
 private const val SLIDER_DEBOUNCE_MS = 300L
 private val SPEAKER_CHOICES = listOf(2, 3, 4, 5, 6)
 private const val MAX_SPEAKERS = 20
+private const val PYANNOTE_EMBEDDING_ID = "dia-emb-wespeaker-resnet34-lm"
+private const val PYANNOTE_THRESHOLD = 0.7f
 
 data class DiarizationModelsUi(
     val segmentation: List<ModelRow>,
@@ -172,6 +175,32 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
             ModelGroup(ui.segmentation, ui, modelsVm, ModelKind.SPEAKER_SEGMENTATION) { deleteTarget = it }
             SectionHeader(stringResource(R.string.set_dia_embedding))
             ModelGroup(ui.embedding, ui, modelsVm, ModelKind.SPEAKER_EMBEDDING) { deleteTarget = it }
+
+            SectionHeader(stringResource(R.string.set_dia_preset_section))
+            OutlinedButton(
+                onClick = {
+                    val embeddingInCatalog = ui.embedding.firstOrNull { it.spec.id == PYANNOTE_EMBEDDING_ID }
+                    updateDia {
+                        it.copy(
+                            embeddingModelId = if (embeddingInCatalog != null) PYANNOTE_EMBEDDING_ID else it.embeddingModelId,
+                            numSpeakers = 0,
+                            clusterThreshold = PYANNOTE_THRESHOLD,
+                            minDurationOffSec = 0f,
+                        )
+                    }
+                    if (embeddingInCatalog != null && embeddingInCatalog.installed == null &&
+                        embeddingInCatalog.download?.status.let { it != DownloadStatus.DOWNLOADING && it != DownloadStatus.QUEUED && it != DownloadStatus.VERIFYING }
+                    ) {
+                        modelsVm.download(PYANNOTE_EMBEDDING_ID)
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) { Text(stringResource(R.string.set_dia_preset_pyannote)) }
+            HelperText(stringResource(R.string.set_dia_preset_note))
+            HelperText(stringResource(R.string.set_dia_preset_threshold_note))
+            if (ui.embedding.none { it.spec.id == PYANNOTE_EMBEDDING_ID }) {
+                HelperText(stringResource(R.string.set_dia_preset_missing))
+            }
 
             SectionHeader(stringResource(R.string.set_dia_speakers))
             SpeakerCountChooser(dia.numSpeakers) { value -> updateDia { it.copy(numSpeakers = value) } }

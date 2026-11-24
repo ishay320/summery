@@ -1,5 +1,6 @@
 package com.ishay.summery.models
 
+import com.ishay.summery.domain.ModelFile
 import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelSpec
 
@@ -105,6 +106,15 @@ object ModelCatalog {
             sha256 = "eda0bf86422a9725a3523d5a1d3d75dedf340664e0ba65cfc1c7b2a78b6cf0b5",
             note = "Trained on Mandarin Chinese; larger (71 MB), may be more accurate.",
         ),
+        diaEmb(
+            id = "dia-emb-wespeaker-resnet34-lm",
+            label = "wespeaker ResNet34-LM (pyannote 3.1 pipeline embedding)",
+            file = "wespeaker_en_voxceleb_resnet34_LM.onnx",
+            sizeBytes = 26_530_550L,
+            sha256 = "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
+            note = "The embedding used by the pyannote 3.1 pipeline, trained on English VoxCeleb (26 MB).",
+        ),
+        zipformerHe(),
     )
 
     private const val DIA_NOTE = " None of the diarization models were trained specifically on Hebrew. " +
@@ -120,6 +130,29 @@ object ModelCatalog {
         minRamMb = 600,
         kind = ModelKind.SPEAKER_SEGMENTATION,
     )
+
+    private fun zipformerHe(): ModelSpec {
+        val base = "https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he/resolve/main/sherpa-onnx"
+        val files = listOf(
+            ModelFile("encoder.int8.onnx", "$base/encoder.int8.onnx", 70_478_964L, "6c6febcb74a09435315a1d872a6539f6e7fc2c333533f14c74edc0e85c49ffcd"),
+            ModelFile("decoder.int8.onnx", "$base/decoder.int8.onnx", 1_049_105L, "feb03e7c8aa761593a9284a6fa1e91259be3702de75f630062256c1a59c5a906"),
+            ModelFile("joiner.int8.onnx", "$base/joiner.int8.onnx", 771_805L, "1d2c6d8e6dabc5eb52de52e95718e9bdfbffbfe7ead3808fb5ffd74e83bd9cae"),
+            ModelFile("tokens.txt", "$base/tokens.txt", 17_086L, "e4ebb5e72a6aeef47437a55fa2308ebbedb7c51c557de7a89bf965c23ea9af4a"),
+        )
+        return ModelSpec(
+            id = "zipformer-he-66m-int8",
+            label = "ivrit.ai Zipformer-2 66M streaming (Hebrew, int8)",
+            description = "Fast Hebrew speech recognition on the CPU (~72 MB). Published WER on ivrit.ai test sets 5.1% (eval-d1) / " +
+                "8.9% (whatsapp), similar to Whisper large-v3-turbo; no punctuation, English words and numbers are weak. " +
+                "License CC-BY-4.0 (model by Yakov Kolani / ivrit.ai).",
+            url = files[0].url,
+            sizeBytes = files.sumOf { it.sizeBytes },
+            sha256 = files[0].sha256,
+            minRamMb = 500,
+            kind = ModelKind.ASR_ZIPFORMER,
+            files = files,
+        )
+    }
 
     private fun diaEmb(id: String, label: String, file: String, sizeBytes: Long, sha256: String, note: String) = ModelSpec(
         id = id,

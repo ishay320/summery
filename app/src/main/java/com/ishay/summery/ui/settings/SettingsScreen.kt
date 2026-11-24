@@ -25,6 +25,7 @@ import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.TranscriptionEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -107,7 +108,11 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             SectionHeader(stringResource(R.string.set_group_transcription))
             NavRow(
                 stringResource(R.string.set_models_title),
-                s.activeModelId?.let { vm.modelLabel(it) } ?: stringResource(R.string.set_summary_no_model),
+                if (s.transcriptionEngine == TranscriptionEngine.ZIPFORMER_HE) {
+                    stringResource(R.string.set_engine_zip)
+                } else {
+                    s.activeModelId?.let { vm.modelLabel(it) } ?: stringResource(R.string.set_summary_no_model)
+                },
             ) { onNavigate(ROUTE_MODELS) }
             NavRow(
                 stringResource(R.string.set_options_title),

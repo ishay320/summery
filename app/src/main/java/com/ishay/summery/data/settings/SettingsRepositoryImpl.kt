@@ -13,6 +13,7 @@ import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.ModelPrice
 import com.ishay.summery.domain.ProviderConfig
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.TranscriptionEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -43,6 +44,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val wifiOnlyDownloads = booleanPreferencesKey("wifiOnlyDownloads")
         val whisperThreads = intPreferencesKey("whisperThreads")
         val whisperUseGpu = booleanPreferencesKey("whisperUseGpu")
+        val transcriptionEngine = stringPreferencesKey("transcriptionEngine")
+        val zipformerModelId = stringPreferencesKey("zipformerModelId")
         val language = stringPreferencesKey("language")
         val glossary = stringPreferencesKey("glossary")
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
@@ -68,6 +71,9 @@ class SettingsRepositoryImpl @Inject constructor(
                 wifiOnlyDownloads = this[Keys.wifiOnlyDownloads] ?: d.wifiOnlyDownloads,
                 whisperThreads = this[Keys.whisperThreads] ?: d.whisperThreads,
                 whisperUseGpu = this[Keys.whisperUseGpu] ?: d.whisperUseGpu,
+                transcriptionEngine = TranscriptionEngine.entries.firstOrNull { it.name == this[Keys.transcriptionEngine] }
+                    ?: TranscriptionEngine.WHISPER,
+                zipformerModelId = this[Keys.zipformerModelId],
                 language = this[Keys.language] ?: d.language,
                 glossary = this[Keys.glossary] ?: d.glossary,
                 watchedFolderUri = this[Keys.watchedFolderUri],
@@ -92,6 +98,8 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.wifiOnlyDownloads] = s.wifiOnlyDownloads
             this[Keys.whisperThreads] = s.whisperThreads
             this[Keys.whisperUseGpu] = s.whisperUseGpu
+            this[Keys.transcriptionEngine] = s.transcriptionEngine.name
+            setOrRemove(Keys.zipformerModelId, s.zipformerModelId)
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
             setOrRemove(Keys.watchedFolderUri, s.watchedFolderUri)

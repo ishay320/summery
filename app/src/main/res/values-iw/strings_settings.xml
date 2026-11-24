@@ -212,4 +212,21 @@
     <string name="set_gpu_result_unknown">שגיאה לא ידועה</string>
     <string name="set_gpu_verdict_faster">ה-GPU מהיר יותר ב-%1$s%%</string>
     <string name="set_gpu_verdict_slower">ה-GPU איטי יותר ב-%1$s%%</string>
+
+    <!-- מנוע / תבנית -->
+    <string name="set_engine_title">מנוע</string>
+    <string name="set_engine_whisper">Whisper (ivrit.ai large-v3-turbo)</string>
+    <string name="set_engine_whisper_desc">המדויק ביותר ומוסיף פיסוק, אך איטי על המעבד. משתמש במודל ה-Whisper שנבחר למטה.</string>
+    <string name="set_engine_zip">Zipformer 66M ‏(ivrit.ai)</string>
+    <string name="set_engine_zip_desc">זיהוי זורם ומהיר על המעבד, בלי פיסוק. שיעור שגיאות מילים כ-5.1 / 8.9, דומה ל-Whisper turbo בעברית, אך חלש במילים באנגלית ובמספרים.</string>
+    <string name="set_engine_zip_credit">המודל מאת Yakov Kolani / ivrit.ai · רישיון CC-BY-4.0</string>
+    <string name="set_engine_zip_models">מודל Zipformer</string>
+    <string name="set_engine_whisper_models">מודלי Whisper</string>
+    <string name="set_engine_use_after_download">בסיום ההורדה הקישו \"שימוש\". עד אז התמלול ידווח שהמודל חסר.</string>
+    <string name="set_engine_whisper_only">Whisper בלבד: האפשרויות שלמטה אינן פעילות במנוע Zipformer.</string>
+    <string name="set_dia_preset_section">תבנית</string>
+    <string name="set_dia_preset_pyannote">צינור ivrit.ai pyannote 3.1</string>
+    <string name="set_dia_preset_note">אותם מודלים כמו pyannote 3.1 (הפיצול של ivrit.ai); משקלות הפילוח הייעודיים לעברית עדיין לא זמינים בפורמט שהאפליקציה יכולה להשתמש בו.</string>
+    <string name="set_dia_preset_threshold_note">מגדיר מספר דוברים אוטומטי, רגישות 0.70 וללא איחוד הפסקות. סף pyannote ‏(0.7045) הוא בסולם שונה מהאשכול באפליקציה, לכן 0.70 הוא הצעה להתחלה; כווננו בהתאם במחוון.</string>
+    <string name="set_dia_preset_missing">מודל ההטמעה wespeaker-resnet34-lm אינו בקטלוג של הגרסה הזו; התבנית משאירה את בחירת ההטמעה שלכם ללא שינוי.</string>
 </resources>

@@ -3,9 +3,11 @@ package com.ishay.summery.data
 import com.ishay.summery.data.settings.decodeDiarization
 import com.ishay.summery.data.settings.encodeDiarization
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ishay.summery.data.settings.SettingsRepositoryImpl
 import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.DiarizationSettings
+import com.ishay.summery.domain.TranscriptionEngine
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,10 +41,26 @@ class SettingsJsonTest {
     }
 
     @Test
-    fun whisperUseGpuDefaultsToTrueAndRoundTrips() = with(SettingsRepositoryImpl) {
-        assertEquals(true, mutablePreferencesOf().toSettings().whisperUseGpu)
+    fun whisperUseGpuDefaultsToFalseAndRoundTrips() = with(SettingsRepositoryImpl) {
+        assertEquals(false, mutablePreferencesOf().toSettings().whisperUseGpu)
         val prefs = mutablePreferencesOf()
-        prefs.write(AppSettings(whisperUseGpu = false))
-        assertEquals(false, prefs.toSettings().whisperUseGpu)
+        prefs.write(AppSettings(whisperUseGpu = true))
+        assertEquals(true, prefs.toSettings().whisperUseGpu)
+    }
+
+    @Test
+    fun engineAndZipformerRoundTripAndFallback() = with(SettingsRepositoryImpl) {
+        val defaults = mutablePreferencesOf().toSettings()
+        assertEquals(TranscriptionEngine.WHISPER, defaults.transcriptionEngine)
+        assertEquals(null, defaults.zipformerModelId)
+        val prefs = mutablePreferencesOf()
+        prefs.write(AppSettings(transcriptionEngine = TranscriptionEngine.entries.last(), zipformerModelId = "z1"))
+        val back = prefs.toSettings()
+        assertEquals(TranscriptionEngine.entries.last(), back.transcriptionEngine)
+        assertEquals("z1", back.zipformerModelId)
+        prefs.write(back.copy(zipformerModelId = null))
+        assertEquals(null, prefs.toSettings().zipformerModelId)
+        prefs[stringPreferencesKey("transcriptionEngine")] = "BOGUS"
+        assertEquals(TranscriptionEngine.WHISPER, prefs.toSettings().transcriptionEngine)
     }
 }

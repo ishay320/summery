@@ -17,3 +17,5 @@ class AudioMissingException(path: String) : TranscribeException(R.string.tr_erro
 class RecordingMissingException(id: Long) : TranscribeException(R.string.tr_error_recording_missing, "Recording $id not found")
 
 class DecodeException(message: String, cause: Throwable? = null) : TranscribeException(R.string.tr_error_decode, message, cause)
+
+class NoZipformerModelException : TranscribeException(R.string.tr_error_no_zipformer, "Zipformer model is not installed")

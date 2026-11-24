@@ -310,6 +310,9 @@ WJ(nativeTranscribe)(
             return RESULT_CANCELLED;
         }
         return rc;
+    } catch (const std::exception & e) {
+        LOGE("exception during transcription: %s", e.what());
+        return RESULT_NATIVE_EXCEPTION;
     } catch (...) {
         LOGE("exception during transcription");
         return RESULT_NATIVE_EXCEPTION;

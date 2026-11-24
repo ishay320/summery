@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +20,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,6 +51,7 @@ import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.ModelSpec
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.TranscriptionEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -58,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,6 +77,8 @@ data class ModelRow(
 
 data class ModelsUi(
     val rows: List<ModelRow>,
+    val zipformerRows: List<ModelRow>,
+    val engine: TranscriptionEngine,
     val wifiOnly: Boolean,
     /** True when the current default network is metered or absent. */
     val onMeteredNetwork: Boolean,
@@ -115,6 +123,9 @@ class ModelsViewModel @Inject constructor(
         val installedById = installed.associateBy { it.id }
         ModelsUi(
             rows = specs.map { ModelRow(it, installedById[it.id], downloads[it.id], it.id == settings.activeModelId) },
+            zipformerRows = all.filter { it.kind == ModelKind.ASR_ZIPFORMER }
+                .map { ModelRow(it, installedById[it.id], downloads[it.id], it.id == settings.zipformerModelId) },
+            engine = settings.transcriptionEngine,
             wifiOnly = settings.wifiOnlyDownloads,
             onMeteredNetwork = !unmetered,
         )
@@ -130,6 +141,23 @@ class ModelsViewModel @Inject constructor(
 
     fun use(id: String) {
         settingsWriteScope.launch { settingsRepository.update { it.copy(activeModelId = id) } }
+    }
+
+    fun useZipformer(id: String) {
+        settingsWriteScope.launch { settingsRepository.update { it.copy(zipformerModelId = id) } }
+    }
+
+    fun setEngine(engine: TranscriptionEngine) {
+        settingsWriteScope.launch {
+            val installed = models.observeInstalled().first().mapTo(HashSet()) { it.id }
+            val firstInstalled = models.catalog.firstOrNull { it.kind == ModelKind.ASR_ZIPFORMER && it.id in installed }?.id
+            settingsRepository.update {
+                it.copy(
+                    transcriptionEngine = engine,
+                    zipformerModelId = it.zipformerModelId ?: firstInstalled,
+                )
+            }
+        }
     }
 
     fun delete(id: String) {
@@ -198,6 +226,7 @@ fun ModelsSettingsScreen(onBack: () -> Unit) {
             if (spec.minRamMb > vm.deviceRamMb) ramWarning = RamWarning(spec, action) else action()
         }
         LazyColumn(Modifier.fillMaxWidth()) {
+            item { EngineSelector(state.engine, vm::setEngine) }
             item {
                 Column {
                     SwitchRow(
@@ -210,6 +239,29 @@ fun ModelsSettingsScreen(onBack: () -> Unit) {
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
             }
+            if (state.engine == TranscriptionEngine.ZIPFORMER_HE) {
+                item { SectionHeader(stringResource(R.string.set_engine_zip_models)) }
+                items(state.zipformerRows, key = { it.spec.id }) { row ->
+                    Column {
+                        ModelRowItem(
+                            row = row,
+                            waitingForWifi = state.wifiOnly && state.onMeteredNetwork,
+                            deviceRamMb = vm.deviceRamMb,
+                            onDownload = { guarded(row.spec) { vm.download(row.spec.id) } },
+                            onCancel = { vm.cancel(row.spec.id) },
+                            onUse = { guarded(row.spec) { vm.useZipformer(row.spec.id) } },
+                            onDelete = { deleteTarget = row.spec },
+                        )
+                        HorizontalDivider()
+                    }
+                }
+                item {
+                    if (state.zipformerRows.none { it.installed != null }) {
+                        HelperText(stringResource(R.string.set_engine_use_after_download))
+                    }
+                }
+            }
+            item { SectionHeader(stringResource(R.string.set_engine_whisper_models)) }
             items(state.rows, key = { it.spec.id }) { row ->
                 Column {
                 ModelRowItem(
@@ -449,5 +501,37 @@ private fun CustomModelDialog(onDismiss: () -> Unit, onConfirm: (label: String, 
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.set_cancel)) } },
+    )
+}
+
+@Composable
+private fun EngineSelector(engine: TranscriptionEngine, onSelect: (TranscriptionEngine) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.set_engine_title))
+        EngineRow(
+            selected = engine == TranscriptionEngine.WHISPER,
+            title = stringResource(R.string.set_engine_whisper),
+            description = stringResource(R.string.set_engine_whisper_desc),
+            onClick = { onSelect(TranscriptionEngine.WHISPER) },
+        )
+        EngineRow(
+            selected = engine == TranscriptionEngine.ZIPFORMER_HE,
+            title = stringResource(R.string.set_engine_zip),
+            description = stringResource(R.string.set_engine_zip_desc),
+            onClick = { onSelect(TranscriptionEngine.ZIPFORMER_HE) },
+        )
+        if (engine == TranscriptionEngine.ZIPFORMER_HE) {
+            HelperText(stringResource(R.string.set_engine_zip_credit))
+        }
+    }
+}
+
+@Composable
+private fun EngineRow(selected: Boolean, title: String, description: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(description) },
+        leadingContent = { RadioButton(selected = selected, onClick = null) },
+        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     )
 }

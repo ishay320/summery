@@ -219,4 +219,21 @@
     <string name="set_gpu_result_unknown">unknown error</string>
     <string name="set_gpu_verdict_faster">GPU is faster by %1$s%%</string>
     <string name="set_gpu_verdict_slower">GPU is slower by %1$s%%</string>
+
+    <!-- Engine / preset -->
+    <string name="set_engine_title">Engine</string>
+    <string name="set_engine_whisper">Whisper (ivrit.ai large-v3-turbo)</string>
+    <string name="set_engine_whisper_desc">Most accurate and adds punctuation, but slow on the CPU. Uses the Whisper model chosen below.</string>
+    <string name="set_engine_zip">Zipformer 66M (ivrit.ai)</string>
+    <string name="set_engine_zip_desc">Fast streaming recognition on the CPU, no punctuation. Word error rate about 5.1 / 8.9, similar to Whisper turbo on Hebrew, but English words and numbers are weak.</string>
+    <string name="set_engine_zip_credit">Model by Yakov Kolani / ivrit.ai · License CC-BY-4.0</string>
+    <string name="set_engine_zip_models">Zipformer model</string>
+    <string name="set_engine_whisper_models">Whisper models</string>
+    <string name="set_engine_use_after_download">After the download finishes, tap Use. Until then transcription will report that the model is missing.</string>
+    <string name="set_engine_whisper_only">Whisper only: the options below are ignored by the Zipformer engine.</string>
+    <string name="set_dia_preset_section">Preset</string>
+    <string name="set_dia_preset_pyannote">ivrit.ai pyannote 3.1 pipeline</string>
+    <string name="set_dia_preset_note">Same models as pyannote 3.1 (ivrit.ai fork); the Hebrew-specific segmentation weights are not available in a format the app can use yet.</string>
+    <string name="set_dia_preset_threshold_note">Sets automatic speaker count, sensitivity 0.70 and no pause merging. The pyannote threshold (0.7045) is on a different scale from this app\'s clustering, so treat 0.70 as a starting suggestion and adjust the slider.</string>
+    <string name="set_dia_preset_missing">The wespeaker-resnet34-lm embedding model is not in the catalog of this build; the preset leaves your embedding choice unchanged.</string>
 </resources>

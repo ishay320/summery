@@ -689,7 +689,7 @@ static void ggml_vk_create_pipeline_func(vk_device& device, vk_pipeline& pipelin
     try {
         pipeline->shader_module = device->device.createShaderModule(shader_module_create_info);
     } catch (const vk::SystemError& e) {
-        std::cerr << "ggml_vulkan: shader module creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+        GGML_LOG_ERROR("ggml_vulkan: shader module creation failed for %s: %s\n", pipeline->name.c_str(), e.what());
         throw;
     }
 
@@ -703,7 +703,7 @@ static void ggml_vk_create_pipeline_func(vk_device& device, vk_pipeline& pipelin
     try {
         pipeline->layout = device->device.createPipelineLayout(pipeline_layout_create_info);
     } catch (const vk::SystemError& e) {
-        std::cerr << "ggml_vulkan: pipeline layout creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+        GGML_LOG_ERROR("ggml_vulkan: pipeline layout creation failed for %s: %s\n", pipeline->name.c_str(), e.what());
         throw;
     }
 
@@ -773,7 +773,11 @@ static void ggml_vk_create_pipeline_func(vk_device& device, vk_pipeline& pipelin
     try {
         pipeline->pipeline = device->device.createComputePipeline(VK_NULL_HANDLE, compute_pipeline_create_info).value;
     } catch (const vk::SystemError& e) {
-        std::cerr << "ggml_vulkan: compute pipeline creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+        std::string spec_str;
+        for (uint32_t c : specialization_constants) { spec_str += std::to_string(c) + " "; }
+        GGML_LOG_ERROR("ggml_vulkan: compute pipeline creation failed for %s: %s (spv %zu bytes, spec [%s], full_subgroups=%d, required_subgroup_size=%u, robustness_off=%d)\n",
+                       pipeline->name.c_str(), e.what(), spv_size, spec_str.c_str(), (int) (device->subgroup_require_full_support && require_full_subgroups),
+                       (device->subgroup_size_control && required_subgroup_size > 0) ? required_subgroup_size : 0u, (int) (device->pipeline_robustness && disable_robustness));
         throw;
     }
 
@@ -1890,6 +1894,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
     const uint32_t mm_warp_16 = std::min(subgroup_size_16, 64u);
 
     const uint32_t mul_mat_subgroup_size = (device->vendor_id == VK_VENDOR_ID_INTEL && device->subgroup_size_control) ? device->subgroup_min_size : device->subgroup_size;
+
+    // Summery patch: see sg_create_quant and the FLASH_ATTN_EXT case of ggml_backend_vk_device_supports_op.
+    const bool adreno_proprietary = device->vendor_id == VK_VENDOR_ID_QUALCOMM && device->driver_id == vk::DriverId::eQualcommProprietary;
     const uint32_t mul_mat_subgroup_size_8 = std::max(mul_mat_subgroup_size, 8u);
     const uint32_t mul_mat_subgroup_size_16 = std::max(mul_mat_subgroup_size, 16u);
     const uint32_t mul_mat_subgroup_size_32 = std::max(mul_mat_subgroup_size, 32u);
@@ -2787,6 +2794,12 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
         auto sg_create_quant = [&](vk_matmul_pipeline_key key, const std::vector<vk_tile_config>& tc_base,
                                    const std::string& name, size_t len, const void* data, uint32_t pc_size, uint32_t pc,
                                    uint32_t rsgs = 0) {
+            if (adreno_proprietary) {
+                // Summery patch: the unified quantized mul_mm shader (MmTypeA spec-constant switch) fails pipeline creation on the
+                // Adreno proprietary driver (VK_ERROR_UNKNOWN). Without these pipelines ggml-vulkan dequantizes src0 to f16 and uses
+                // the plain f16 matmul instead, which compiles and runs there.
+                return;
+            }
             auto tc = filter_tc(tc_base, key.type_a, key.mul_mat_id);
             if (!tc.empty()) {
                 spec_fn_t qs = [&, type_a=key.type_a](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec_quant(wt, a, (uint32_t)type_a); };
@@ -5045,10 +5058,11 @@ vk_device ggml_vk_get_device(size_t idx) {
         device_create_info.setPNext(&device_features2);
         device->device = device->physical_device.createDevice(device_create_info);
 
-        // Summery patch: some drivers (Adreno) report the bufferDeviceAddress feature but the Vulkan-Hpp dispatcher ends up
-        // with a null vkGetBufferDeviceAddress (core 1.2 name not resolvable through the instance). Resolve it through the
-        // device (core name, then KHR alias); if neither exists, do not use buffer device addresses (calling null crashes).
-        if (device->buffer_device_address && VULKAN_HPP_DEFAULT_DISPATCHER.vkGetBufferDeviceAddress == nullptr) {
+        // Summery patch: some drivers (Adreno 730) report the bufferDeviceAddress feature, and vkGetInstanceProcAddr hands out a
+        // loader trampoline for vkGetBufferDeviceAddress, but the driver's own entry is NULL, so the call jumps to address 0.
+        // vkGetDeviceProcAddr returns NULL for entry points the driver does not implement: always resolve through the device
+        // (core name, then KHR alias) and disable buffer device addresses when neither exists.
+        if (device->buffer_device_address) {
             PFN_vkGetBufferDeviceAddress fn = (PFN_vkGetBufferDeviceAddress) vkGetDeviceProcAddr(device->device, "vkGetBufferDeviceAddress");
             if (fn == nullptr) {
                 fn = (PFN_vkGetBufferDeviceAddress) vkGetDeviceProcAddr(device->device, "vkGetBufferDeviceAddressKHR");
@@ -16061,6 +16075,12 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
             }
         case GGML_OP_FLASH_ATTN_EXT:
             {
+                // Summery patch: on the Adreno proprietary driver the scalar flash-attention shader runs at 1-10 GFLOPS (whisper's
+                // encoder needs 11.5 GFLOP per layer in one dispatch: several seconds, which trips the GPU hang detector and loses
+                // the device). Keep flash attention on the CPU there.
+                if (device->vendor_id == VK_VENDOR_ID_QUALCOMM && device->driver_id == vk::DriverId::eQualcommProprietary && !device->coopmat_support && !getenv("GGML_VK_FA_FORCE")) {
+                    return false;
+                }
                 // K/V row lists (ggml_flash_attn_ext_rows) are not supported
                 if (op->src[5] != nullptr) {
                     return false;

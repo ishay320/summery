@@ -1,5 +1,6 @@
 package com.ishay.summery.ui.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
+import com.ishay.summery.domain.TranscriptionEngine
 
 private const val MAX_THREADS = 8
 
@@ -100,21 +103,30 @@ fun TranscriptionOptionsScreen(onBack: () -> Unit) {
             }
             HelperText(stringResource(R.string.set_options_threads_help))
 
-            GpuAccelerationGroup(
-                useGpu = s.whisperUseGpu,
-                onUseGpuChange = { value -> vm.update { it.copy(whisperUseGpu = value) } },
-            )
+            val whisperOnly = s.transcriptionEngine == TranscriptionEngine.ZIPFORMER_HE
+            if (whisperOnly) {
+                HelperText(
+                    stringResource(R.string.set_engine_whisper_only),
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+            Column(Modifier.alpha(if (whisperOnly) 0.5f else 1f)) {
+                GpuAccelerationGroup(
+                    useGpu = s.whisperUseGpu,
+                    onUseGpuChange = { value -> vm.update { it.copy(whisperUseGpu = value) } },
+                )
 
-            SectionHeader(stringResource(R.string.set_options_glossary))
-            DebouncedTextField(
-                value = s.glossary,
-                onCommit = { value -> vm.update { it.copy(glossary = value) } },
-                label = stringResource(R.string.set_options_glossary_field),
-                supportingText = stringResource(R.string.set_options_glossary_help),
-                singleLine = false,
-                minLines = 4,
-                modifier = FieldModifier,
-            )
+                SectionHeader(stringResource(R.string.set_options_glossary))
+                DebouncedTextField(
+                    value = s.glossary,
+                    onCommit = { value -> vm.update { it.copy(glossary = value) } },
+                    label = stringResource(R.string.set_options_glossary_field),
+                    supportingText = stringResource(R.string.set_options_glossary_help),
+                    singleLine = false,
+                    minLines = 4,
+                    modifier = FieldModifier,
+                )
+            }
 
             SectionHeader(stringResource(R.string.set_options_behavior))
             SwitchRow(

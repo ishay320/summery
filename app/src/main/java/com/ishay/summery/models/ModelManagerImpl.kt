@@ -43,7 +43,7 @@ class ModelManagerImpl @Inject constructor(
 
     override fun enqueueDownload(modelId: String) {
         val spec = store.find(modelId) ?: return
-        states.set(DownloadState(modelId, DownloadStatus.QUEUED, store.partFile(modelId).length(), spec.sizeBytes))
+        states.set(DownloadState(modelId, DownloadStatus.QUEUED, store.downloadedBytes(spec), spec.sizeBytes))
         scope.launch {
             val unmetered = settings.current().wifiOnlyDownloads
             val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
@@ -69,8 +69,7 @@ class ModelManagerImpl @Inject constructor(
     override suspend fun delete(modelId: String) {
         cancelDownload(modelId)
         withContext(Dispatchers.IO) {
-            store.partFile(modelId).delete()
-            store.finalFile(modelId).delete()
+            store.deleteFiles(modelId)
             store.refresh()
         }
         settings.update { s ->
@@ -84,6 +83,7 @@ class ModelManagerImpl @Inject constructor(
             if (r.diarization.embeddingModelId == modelId) {
                 r = r.copy(diarization = r.diarization.copy(embeddingModelId = next(ModelKind.SPEAKER_EMBEDDING)))
             }
+            if (r.zipformerModelId == modelId) r = r.copy(zipformerModelId = next(ModelKind.ASR_ZIPFORMER))
             r
         }
     }

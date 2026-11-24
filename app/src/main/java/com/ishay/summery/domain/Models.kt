@@ -59,7 +59,13 @@ data class Summary(
 // ---------------------------------------------------------------- whisper models
 
 /** Which pipeline stage a downloadable model file belongs to. */
-enum class ModelKind { WHISPER, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING }
+enum class ModelKind { WHISPER, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING, ASR_ZIPFORMER }
+
+/** Speech-to-text engine used for transcription. */
+enum class TranscriptionEngine { WHISPER, ZIPFORMER_HE }
+
+/** One file of a multi-file model (e.g. the three zipformer parts + tokens). */
+data class ModelFile(val name: String, val url: String, val sizeBytes: Long, val sha256: String?)
 
 data class ModelSpec(
     val id: String,
@@ -71,6 +77,12 @@ data class ModelSpec(
     val sha256: String?,
     val minRamMb: Int,
     val kind: ModelKind = ModelKind.WHISPER,
+    /**
+     * Non-empty = multi-file model: every file is downloaded (in order, each verified) into the directory
+     * `models/<id>/`, and [ModelManager.pathOf] returns that DIRECTORY. [url]/[sha256] then describe the first file and
+     * [sizeBytes] is the sum of all files.
+     */
+    val files: List<ModelFile> = emptyList(),
 )
 
 data class InstalledModel(
@@ -190,8 +202,14 @@ data class AppSettings(
     /** Privacy: delete the audio file once transcript exists. */
     val deleteAudioAfterTranscribe: Boolean = false,
     val diarization: DiarizationSettings = DiarizationSettings(),
-    /** Try the GPU (Vulkan) for whisper; any failure silently falls back to CPU and is remembered (see WhisperAcceleration). */
-    val whisperUseGpu: Boolean = true,
+    /**
+     * Try the GPU (Vulkan) for whisper; any failure silently falls back to CPU and is remembered (see WhisperAcceleration).
+     * Off by default: on Adreno 730 the working GPU path is not faster than the CPU; use the benchmark before enabling.
+     */
+    val whisperUseGpu: Boolean = false,
+    /** Which ASR engine transcribes. ZIPFORMER_HE needs the model in [zipformerModelId] (sherpa-onnx, CPU, much faster). */
+    val transcriptionEngine: TranscriptionEngine = TranscriptionEngine.WHISPER,
+    val zipformerModelId: String? = null,
 )
 
 data class AccelerationStatus(

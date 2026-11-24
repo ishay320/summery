@@ -35,8 +35,36 @@ class ModelStore @Inject constructor(@ApplicationContext context: Context) {
     val installed: StateFlow<List<InstalledModel>> = _installed.asStateFlow()
 
     fun find(id: String): ModelSpec? = catalog.firstOrNull { it.id == id }
-    fun finalFile(id: String) = File(dir, "$id.bin")
-    fun partFile(id: String) = File(dir, "$id.bin.part")
+
+    /** One downloadable file of a model: single-file models yield one entry at `<id>.bin`. */
+    class Part(
+        val url: String,
+        val sizeBytes: Long,
+        val sha256: String?,
+        val part: File,
+        val target: File,
+    )
+
+    fun parts(spec: ModelSpec): List<Part> =
+        if (spec.files.isEmpty()) {
+            listOf(Part(spec.url, spec.sizeBytes, spec.sha256, File(dir, "${spec.id}.bin.part"), File(dir, "${spec.id}.bin")))
+        } else {
+            val d = File(dir, spec.id)
+            spec.files.map { Part(it.url, it.sizeBytes, it.sha256, File(d, "${it.name}.part"), File(d, it.name)) }
+        }
+
+    /** Directory for multi-file models, file for single-file ones. */
+    fun modelPath(spec: ModelSpec): String =
+        (if (spec.files.isEmpty()) File(dir, "${spec.id}.bin") else File(dir, spec.id)).absolutePath
+
+    fun downloadedBytes(spec: ModelSpec): Long =
+        parts(spec).sumOf { if (it.target.isFile) it.target.length() else if (it.part.isFile) it.part.length() else 0L }
+
+    fun deleteFiles(id: String) {
+        File(dir, "$id.bin").delete()
+        File(dir, "$id.bin.part").delete()
+        File(dir, id).deleteRecursively()
+    }
 
     fun refresh() {
         _installed.value = scan()
@@ -71,9 +99,9 @@ class ModelStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun scan(): List<InstalledModel> = catalog.mapNotNull { spec ->
-        val f = finalFile(spec.id)
-        if (!f.isFile) return@mapNotNull null
-        val ok = spec.sha256 == null || f.length() == spec.sizeBytes
-        if (ok) InstalledModel(spec.id, f.absolutePath, f.length()) else null
+        val parts = parts(spec)
+        val complete = parts.all { it.target.isFile && (it.sha256 == null || it.target.length() == it.sizeBytes) }
+        if (!complete) return@mapNotNull null
+        InstalledModel(spec.id, modelPath(spec), parts.sumOf { it.target.length() })
     }
 }

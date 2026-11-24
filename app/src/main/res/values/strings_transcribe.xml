@@ -17,4 +17,5 @@
     <string name="tr_gpu_reason_probe_crashed">The GPU test crashed (driver problem)</string>
     <string name="tr_gpu_reason_probe_timeout">The GPU test timed out</string>
     <string name="tr_gpu_backend_probed">%1$s (isolated GPU test passed)</string>
+    <string name="tr_error_no_zipformer">The Hebrew fast-transcription model is not installed. Download it in Settings.</string>
 </resources>
