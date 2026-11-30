@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- launcher shortcut -->
+    <string name="quickrec_shortcut_short">Quick voice task</string>
+    <string name="quickrec_shortcut_long">Speak a task over this screen</string>
+
+    <!-- popup -->
+    <string name="quickrec_listening">Listening… %1$d s</string>
+    <string name="quickrec_stop">Stop</string>
+    <string name="quickrec_transcribing">Transcribing…</string>
+    <string name="quickrec_thinking">Thinking…</string>
+    <string name="quickrec_heard">Heard: “%1$s”</string>
+    <string name="quickrec_undo">Undo</string>
+    <string name="quickrec_close">Close</string>
+    <string name="quickrec_mic_denied">The microphone is needed to add tasks by voice.</string>
+</resources>

@@ -100,3 +100,26 @@ Models (single ONNX files, downloaded by the existing Wi-Fi-only downloader, `Mo
 Data: `Segment.speaker: Int?`, speaker display names per recording (`TranscriptRepository.renameSpeaker`), `Recording.speakersStatus`, `Recording.numSpeakers` (0 = auto-detect, >0 = exact count, set per recording before identification).
 Slice ownership additions: `diarize/` (new slice: DiarizerImpl, DiarizeWorker, assignment algorithm; strings prefix `dia_`); data/models/pipeline/summarize/ui slices extend their own parts as above.
 Contract additions are in domain/Models.kt + Contracts.kt (ModelKind, DiarizationSettings, Segment.speaker, Recording.speakersStatus, Recording.numSpeakers, ModelManager.pathOf, TranscriptRepository.setSpeakers/clearSpeakers/observeSpeakerNames/getSpeakerNames/renameSpeaker, RecordingRepository.setSpeakersStatus/setNumSpeakers, Diarizer, Pipeline.identifySpeakers). Re-read both contract files.
+
+## Tasks by voice + AI (v0.1 feature)
+Goal: a Tasks tab with a push-to-talk button. The user speaks a command; it is transcribed on-device, interpreted by the configured LLM, and applied:
+create task, merge tasks, delete tasks, mark tasks done. Quick creation without AI: text field in the tab + launcher shortcut.
+Later: sync with Google Tasks (`Task.externalId` reserved; nothing else prepared, no dead code).
+Contract: `Task`, `TaskCommand`, `TaskCommandOutcome`, `VoiceCommandState` (domain/Models.kt); `TaskRepository`, `LlmCompletion`, `VoiceTranscriber`,
+`TaskCommandRunner`, `VoiceCommandController` (domain/Contracts.kt). Re-read both contract files.
+
+Flow: hold button -> `VoiceCommandController` (AudioRecord 16 kHz) -> `VoiceTranscriber` -> `TaskCommandRunner` (prompt = open tasks + command; reply = JSON commands)
+-> `TaskRepository` -> Tasks tab (Flow). Outcome sentence + Undo shown in a snackbar/sheet. Only transcript text of the command and open task titles go to the LLM.
+
+Slices (one worker each, touch only your paths):
+| Slice | Paths | Work |
+|---|---|---|
+| data | data/db (TaskEntity, TaskDao, Migration 4->5, AppDatabase v5), data/repo/TaskRepositoryImpl, data/di, tests | table `tasks`, repo impl, merge in one transaction |
+| summarize | summarize/LlmCompletionImpl + SummarizeModule binding, strings `sum_` if needed | one-shot completion via current provider, records usage |
+| transcribe | transcribe/VoiceTranscriberImpl + TranscribeModule binding | reuse engines (Zipformer / whisper) for a PCM array, no DB |
+| tasks (new) | tasks/ (+ tasks/di/TasksModule, MANIFEST_FRAGMENT.xml), strings `task_` | prompt builder, JSON parser (pure, unit-tested), runner with undo, mic capture controller |
+| ui/tasks | ui/tasks/ (TasksScreen, TasksViewModel, PushToTalkButton, QuickAddSheet), strings `taskui_` | list (open / done), check/uncheck, swipe delete, hold-to-talk, quick-add, result snackbar with Undo |
+| ui/app | ui/app (bottom nav Library/Tasks, route `tasks`, shortcut intents), res/xml/shortcuts.xml, manifest | launcher shortcuts "New task" (text quick-add) and "Voice task" (opens Tasks, starts hold-to-talk prompt) |
+| reviewers | read-only | each worker's output is reviewed by a dedicated reviewer before integration build |
+Entry point: `@Composable fun TasksScreen(onOpenSettings: () -> Unit, quickAction: TasksQuickAction? = null)`.
+Intent actions: `com.ishay.summery.action.QUICK_TASK_TEXT`, `com.ishay.summery.action.QUICK_TASK_VOICE`.

@@ -12,9 +12,11 @@ import androidx.room.TypeConverters
         SpeakerNameEntity::class,
         SummaryEntity::class,
         UsageEntity::class,
+        TaskEntity::class,
+        SubtaskEntity::class,
         RecordingFtsEntity::class,
     ],
-    version = 4,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -23,4 +25,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transcriptDao(): TranscriptDao
     abstract fun summaryDao(): SummaryDao
     abstract fun usageDao(): UsageDao
+    abstract fun taskDao(): TaskDao
 }

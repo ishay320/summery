@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- launcher shortcut -->
+    <string name="quickrec_shortcut_short">משימה קולית מהירה</string>
+    <string name="quickrec_shortcut_long">דברו משימה מעל המסך</string>
+
+    <!-- popup -->
+    <string name="quickrec_listening">מקשיב… %1$d שנ׳</string>
+    <string name="quickrec_stop">עצור</string>
+    <string name="quickrec_transcribing">מתמלל…</string>
+    <string name="quickrec_thinking">חושב…</string>
+    <string name="quickrec_heard">נשמע: “%1$s”</string>
+    <string name="quickrec_undo">ביטול</string>
+    <string name="quickrec_close">סגור</string>
+    <string name="quickrec_mic_denied">נדרשת גישה למיקרופון כדי להוסיף משימות בקול.</string>
+</resources>

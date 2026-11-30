@@ -257,3 +257,77 @@ object WorkKeys {
     const val RECORDING_ID = "recordingId"
     const val PRESET_ID = "presetId"
 }
+
+// ------------------------------------------------------------------ tasks (voice + AI task management)
+
+enum class TaskStatus { OPEN, DONE }
+
+/** Checklist item of a [Task]. [id] is 0 until stored. */
+data class Subtask(
+    val id: Long = 0,
+    val title: String,
+    val done: Boolean = false,
+)
+
+data class Task(
+    val id: Long = 0,
+    val title: String,
+    /** "Details" free text. */
+    val notes: String? = null,
+    val status: TaskStatus = TaskStatus.OPEN,
+    val createdAt: Long,
+    val updatedAt: Long,
+    /** Set when status becomes DONE, cleared when reopened. */
+    val completedAt: Long? = null,
+    /** Target date AND time, epoch ms (local time zone when shown); null = no target. */
+    val dueAt: Long? = null,
+    /** Ordered checklist; repository loads and stores it with the task. */
+    val subtasks: List<Subtask> = emptyList(),
+    /** Recording this task was created from (summary -> tasks); null otherwise. Set null if the recording is deleted. */
+    val sourceRecordingId: Long? = null,
+    /** Id in a remote task service (Google Tasks, later). Null = local only. Nothing writes it yet; kept so sync needs no re-model. */
+    val externalId: String? = null,
+)
+
+/** A task proposed by the AI from a summary, not yet stored. The user reviews/edits drafts before they become [Task]s. */
+data class TaskDraft(
+    val title: String,
+    val notes: String? = null,
+    val dueAt: Long? = null,
+    val subtasks: List<String> = emptyList(),
+)
+
+/** What the AI decided to do with a spoken command. Ids refer to [Task.id] of tasks the model was shown. */
+sealed interface TaskCommand {
+    data class Create(
+        val title: String,
+        val notes: String? = null,
+        val dueAt: Long? = null,
+        val subtasks: List<String> = emptyList(),
+    ) : TaskCommand
+    data class Complete(val ids: List<Long>) : TaskCommand
+    data class Delete(val ids: List<Long>) : TaskCommand
+    /** Replaces [ids] (>= 2) with one new task; subtasks of the originals are not carried over unless listed here. */
+    data class Merge(
+        val ids: List<Long>,
+        val title: String,
+        val notes: String? = null,
+        val dueAt: Long? = null,
+        val subtasks: List<String> = emptyList(),
+    ) : TaskCommand
+    /** Command was unclear or referred to nothing; [message] is shown to the user as is. */
+    data class Clarify(val message: String) : TaskCommand
+}
+
+/** Result of running one spoken command. [summary] is a short user-readable sentence in the command's language. */
+data class TaskCommandOutcome(val summary: String, val changed: Boolean, val canUndo: Boolean)
+
+sealed interface VoiceCommandState {
+    data object Idle : VoiceCommandState
+    data class Listening(val elapsedMs: Long) : VoiceCommandState
+    data object Transcribing : VoiceCommandState
+    data class Thinking(val heard: String) : VoiceCommandState
+    data class Done(val heard: String, val outcome: TaskCommandOutcome) : VoiceCommandState
+    /** [message] is user-readable. */
+    data class Error(val message: String) : VoiceCommandState
+}

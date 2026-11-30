@@ -62,6 +62,7 @@ fun SummaryTab(
     progressLog: List<String>,
     summaryStartedAt: Long?,
     onCancelSummary: () -> Unit,
+    onCreateTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val recording = state.recording ?: return
@@ -124,7 +125,7 @@ fun SummaryTab(
         }
 
         if (summary != null) {
-            SummaryContent(state, summary, summarizing, onSelectPreset, onSummarize)
+            SummaryContent(state, summary, summarizing, onSelectPreset, onSummarize, onCreateTasks)
         }
     }
 }
@@ -311,6 +312,7 @@ private fun SummaryContent(
     summarizing: Boolean,
     onSelectPreset: (String) -> Unit,
     onSummarize: (String?) -> Unit,
+    onCreateTasks: () -> Unit,
 ) {
     if (summary.markdown.isBlank()) {
         Text(stringResource(R.string.detail_summary_empty), style = MaterialTheme.typography.bodyMedium)
@@ -347,6 +349,13 @@ private fun SummaryContent(
     }
 
     CostMeter(state.usage)
+    Button(
+        onClick = onCreateTasks,
+        enabled = !summarizing,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.s2t_entry))
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.detail_regenerate_header), style = MaterialTheme.typography.titleSmall)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="task_err_no_permission">נדרשת הרשאת מיקרופון למשימות קוליות.</string>
+    <string name="task_err_recording">עצרו את הקלטת הפגישה לפני שימוש במשימות קוליות.</string>
+    <string name="task_err_mic">לא ניתן לפתוח את המיקרופון.</string>
+    <string name="task_err_generic">המשימה הקולית נכשלה.</string>
+    <string name="task_err_nothing_heard">לא נשמע דבר. החזיקו את הכפתור ודברו.</string>
+    <string name="task_err_unclear">לא הבנתי. נסו שוב.</string>
+    <string name="task_err_merge_targets">יש לבחור לפחות שתי משימות לאיחוד.</string>
+    <string name="task_sum_nothing">שום דבר לא השתנה.</string>
+    <string name="task_sum_created">משימות חדשות: %1$d</string>
+    <string name="task_sum_completed">הושלמו: %1$d</string>
+    <string name="task_sum_deleted">נמחקו: %1$d</string>
+    <string name="task_sum_merged">אוחדו: %1$d</string>
+    <string name="task_extract_no_recording">ההקלטה לא נמצאה.</string>
+    <string name="task_extract_no_source">אין בהקלטה סיכום או תמלול שממנו אפשר לחלץ משימות.</string>
+    <string name="task_extract_bad_reply">לא ניתן היה לקרוא את תשובת ה-AI. נסו שוב.</string>
+</resources>

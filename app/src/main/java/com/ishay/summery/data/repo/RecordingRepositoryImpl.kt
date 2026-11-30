@@ -23,6 +23,7 @@ class RecordingRepositoryImpl @Inject constructor(
     private val indexer: SearchIndexer,
 ) : RecordingRepository {
     private val dao = db.recordingDao()
+    private val taskDao = db.taskDao()
 
     override fun observeAll(): Flow<List<Recording>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -70,6 +71,7 @@ class RecordingRepositoryImpl @Inject constructor(
         db.withTransaction {
             dao.deleteFts(id)
             dao.delete(id)
+            taskDao.clearSourceRecording(id)
         }
         if (audioPath != null) {
             withContext(Dispatchers.IO) { File(audioPath).delete() }

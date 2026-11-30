@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- bottom navigation -->
+    <string name="taskshell_nav_library">ספרייה</string>
+    <string name="taskshell_nav_tasks">משימות</string>
+
+    <!-- launcher shortcuts -->
+    <string name="taskshell_shortcut_text_short">משימה חדשה</string>
+    <string name="taskshell_shortcut_text_long">הוספת משימה בהקלדה</string>
+    <string name="taskshell_shortcut_voice_short">משימה בקול</string>
+    <string name="taskshell_shortcut_voice_long">דברו משימה</string>
+</resources>

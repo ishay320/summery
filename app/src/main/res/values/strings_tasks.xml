@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="task_err_no_permission">Microphone permission is needed for voice tasks.</string>
+    <string name="task_err_recording">Stop the meeting recording before using voice tasks.</string>
+    <string name="task_err_mic">Could not open the microphone.</string>
+    <string name="task_err_generic">The voice task failed.</string>
+    <string name="task_err_nothing_heard">Nothing heard. Hold the button and speak.</string>
+    <string name="task_err_unclear">I did not understand. Try again.</string>
+    <string name="task_err_merge_targets">Name at least two tasks to merge.</string>
+    <string name="task_sum_nothing">Nothing changed.</string>
+    <string name="task_sum_created">Created %1$d</string>
+    <string name="task_sum_completed">Completed %1$d</string>
+    <string name="task_sum_deleted">Deleted %1$d</string>
+    <string name="task_sum_merged">Merged %1$d</string>
+    <string name="task_extract_no_recording">Recording not found.</string>
+    <string name="task_extract_no_source">This recording has no summary or transcript to take tasks from.</string>
+    <string name="task_extract_bad_reply">The AI reply could not be read. Try again.</string>
+</resources>

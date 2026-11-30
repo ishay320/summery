@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- bottom navigation -->
+    <string name="taskshell_nav_library">Library</string>
+    <string name="taskshell_nav_tasks">Tasks</string>
+
+    <!-- launcher shortcuts -->
+    <string name="taskshell_shortcut_text_short">New task</string>
+    <string name="taskshell_shortcut_text_long">Add a task by typing</string>
+    <string name="taskshell_shortcut_voice_short">Voice task</string>
+    <string name="taskshell_shortcut_voice_long">Speak a task</string>
+</resources>

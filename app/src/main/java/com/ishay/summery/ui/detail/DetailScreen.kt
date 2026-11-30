@@ -95,6 +95,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var showDelete by remember { mutableStateOf(false) }
     var showRetranscribe by remember { mutableStateOf(false) }
     var showSpeakerCount by remember { mutableStateOf(false) }
+    var showTasks by remember { mutableStateOf(false) }
 
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
@@ -351,6 +352,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                         progressLog = progressLog,
                         summaryStartedAt = summaryStartedAt,
                         onCancelSummary = viewModel::cancelSummary,
+                        onCreateTasks = { showTasks = true },
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else if (tab == ASK_TAB) {
@@ -465,6 +467,16 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             onConfirm = { count ->
                 showSpeakerCount = false
                 viewModel.identifySpeakers(count)
+            },
+        )
+    }
+    if (showTasks) {
+        SummaryToTasksSheet(
+            recordingId = recordingId,
+            onDismiss = { showTasks = false },
+            onSaved = { count ->
+                showTasks = false
+                launchSnackbar(scope, snackbar, context.resources.getQuantityString(R.plurals.s2t_added, count, count))
             },
         )
     }

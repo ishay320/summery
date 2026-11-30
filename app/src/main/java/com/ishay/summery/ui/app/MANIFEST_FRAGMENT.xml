@@ -15,6 +15,10 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
     </intent-filter>
+    <!-- Static launcher shortcuts: "New task" / "Voice task" (res/xml/shortcuts.xml) -->
+    <meta-data
+        android:name="android.app.shortcuts"
+        android:resource="@xml/shortcuts" />
     <!-- Deep link summery://recording/{id} (NavHost navDeepLink in AppNavHost) -->
     <intent-filter>
         <action android:name="android.intent.action.VIEW" />

@@ -2,7 +2,9 @@ package com.ishay.summery.summarize.di
 
 import com.ishay.summery.domain.PricingFetcher
 import com.ishay.summery.domain.TranscriptChat
+import com.ishay.summery.domain.LlmCompletion
 import com.ishay.summery.summarize.TranscriptChatImpl
+import com.ishay.summery.summarize.LlmCompletionImpl
 import com.ishay.summery.domain.ProviderModelLister
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.summarize.GeminiPricingFetcher
@@ -44,6 +46,10 @@ abstract class SummarizeModule {
     @Binds
     @Singleton
     abstract fun bindTranscriptChat(impl: TranscriptChatImpl): TranscriptChat
+
+    @Binds
+    @Singleton
+    abstract fun bindLlmCompletion(impl: LlmCompletionImpl): LlmCompletion
 
     @Binds
     @Singleton

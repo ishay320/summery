@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="task_new_text"
+        android:icon="@drawable/ic_shortcut_task_text"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/taskshell_shortcut_text_short"
+        android:shortcutLongLabel="@string/taskshell_shortcut_text_long">
+        <intent
+            android:action="com.ishay.summery.action.QUICK_TASK_TEXT"
+            android:targetPackage="com.ishay.summery"
+            android:targetClass="com.ishay.summery.ui.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="task_new_voice"
+        android:icon="@drawable/ic_shortcut_task_voice"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/taskshell_shortcut_voice_short"
+        android:shortcutLongLabel="@string/taskshell_shortcut_voice_long">
+        <intent
+            android:action="com.ishay.summery.action.QUICK_TASK_VOICE"
+            android:targetPackage="com.ishay.summery"
+            android:targetClass="com.ishay.summery.ui.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_voice_popup"
+        android:icon="@drawable/ic_shortcut_quick_voice"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/quickrec_shortcut_short"
+        android:shortcutLongLabel="@string/quickrec_shortcut_long">
+        <intent
+            android:action="com.ishay.summery.action.QUICK_VOICE_POPUP"
+            android:targetPackage="com.ishay.summery"
+            android:targetClass="com.ishay.summery.ui.quickrec.QuickRecordActivity" />
+    </shortcut>
+</shortcuts>

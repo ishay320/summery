@@ -10,15 +10,19 @@ import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.MIGRATION_1_2
 import com.ishay.summery.data.db.MIGRATION_2_3
 import com.ishay.summery.data.db.MIGRATION_3_4
+import com.ishay.summery.data.db.MIGRATION_4_5
+import com.ishay.summery.data.db.MIGRATION_5_6
 import com.ishay.summery.data.db.RecordingDao
 import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.TranscriptDao
 import com.ishay.summery.data.db.UsageDao
+import com.ishay.summery.data.db.TaskDao
 import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
 import com.ishay.summery.data.repo.RecordingRepositoryImpl
 import com.ishay.summery.data.repo.SummaryRepositoryImpl
 import com.ishay.summery.data.repo.TranscriptRepositoryImpl
 import com.ishay.summery.data.repo.UsageRepositoryImpl
+import com.ishay.summery.data.repo.TaskRepositoryImpl
 import com.ishay.summery.data.settings.SettingsRepositoryImpl
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.RecordingRepository
@@ -26,6 +30,7 @@ import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.UsageRepository
+import com.ishay.summery.domain.TaskRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -52,18 +57,20 @@ abstract class DataModule {
     @Binds abstract fun presets(impl: PromptPresetRepositoryImpl): PromptPresetRepository
     @Binds abstract fun settings(impl: SettingsRepositoryImpl): SettingsRepository
     @Binds abstract fun usage(impl: UsageRepositoryImpl): UsageRepository
+    @Binds abstract fun tasks(impl: TaskRepositoryImpl): TaskRepository
 
     companion object {
         @Provides @Singleton
         fun database(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "summery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()
         @Provides fun transcriptDao(db: AppDatabase): TranscriptDao = db.transcriptDao()
         @Provides fun summaryDao(db: AppDatabase): SummaryDao = db.summaryDao()
         @Provides fun usageDao(db: AppDatabase): UsageDao = db.usageDao()
+        @Provides fun taskDao(db: AppDatabase): TaskDao = db.taskDao()
 
         @Provides @Singleton @SettingsStore
         fun settingsStore(@ApplicationContext context: Context): DataStore<Preferences> =

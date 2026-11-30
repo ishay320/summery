@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="s2t_entry">Create tasks from summary</string>
+    <string name="s2t_sheet_title">Tasks from summary</string>
+    <string name="s2t_extra_label">Additional info (optional)</string>
+    <string name="s2t_extra_examples">For example: focus on my tasks only, deadline Friday</string>
+    <string name="s2t_create">Create tasks</string>
+    <string name="s2t_loading">Reading the summary...</string>
+    <string name="s2t_saving">Saving tasks...</string>
+    <string name="s2t_empty">No action items found in the summary.</string>
+    <string name="s2t_try_again">Try again with more info</string>
+    <string name="s2t_retry">Retry</string>
+    <string name="s2t_change_info">Change info</string>
+    <string name="s2t_unknown_error">Something went wrong</string>
+    <string name="s2t_review_hint">Check the tasks, then add the selected ones.</string>
+    <string name="s2t_task_title">Task</string>
+    <string name="s2t_notes">Details</string>
+    <string name="s2t_set_due">Set date and time</string>
+    <string name="s2t_clear_due">Clear</string>
+    <string name="s2t_subtasks">Subtasks</string>
+    <string name="s2t_subtask">Subtask</string>
+    <string name="s2t_add_subtask">Add subtask</string>
+    <string name="s2t_remove">Remove</string>
+    <string name="s2t_remove_task">Remove task</string>
+    <string name="s2t_ok">OK</string>
+    <string name="s2t_cancel">Cancel</string>
+    <plurals name="s2t_add_n">
+        <item quantity="one">Add %d task</item>
+        <item quantity="other">Add %d tasks</item>
+    </plurals>
+    <plurals name="s2t_added">
+        <item quantity="one">Added %d task</item>
+        <item quantity="other">Added %d tasks</item>
+    </plurals>
+</resources>

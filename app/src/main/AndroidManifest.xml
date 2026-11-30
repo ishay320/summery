@@ -44,6 +44,9 @@
                     android:scheme="summery"
                     android:host="recording" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -67,6 +70,15 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+
+        <!-- Launcher shortcut target (explicit intent, no filter). Not exported: static shortcuts may target private activities. -->
+        <activity
+            android:name=".ui.quickrec.QuickRecordActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="standard"
+            android:theme="@style/Theme.Summery.QuickRec" />
 
         <service
             android:name=".recording.RecordingService"

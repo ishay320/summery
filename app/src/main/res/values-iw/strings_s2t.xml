@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="s2t_entry">צור משימות מהסיכום</string>
+    <string name="s2t_sheet_title">משימות מהסיכום</string>
+    <string name="s2t_extra_label">מידע נוסף (לא חובה)</string>
+    <string name="s2t_extra_examples">לדוגמה: התמקד רק במשימות שלי, תאריך יעד ביום שישי</string>
+    <string name="s2t_create">צור משימות</string>
+    <string name="s2t_loading">קורא את הסיכום...</string>
+    <string name="s2t_saving">שומר משימות...</string>
+    <string name="s2t_empty">לא נמצאו פריטי פעולה בסיכום.</string>
+    <string name="s2t_try_again">נסה שוב עם מידע נוסף</string>
+    <string name="s2t_retry">נסה שוב</string>
+    <string name="s2t_change_info">שינוי המידע</string>
+    <string name="s2t_unknown_error">משהו השתבש</string>
+    <string name="s2t_review_hint">בדוק את המשימות, ואז הוסף את הנבחרות.</string>
+    <string name="s2t_task_title">משימה</string>
+    <string name="s2t_notes">פרטים</string>
+    <string name="s2t_set_due">בחירת תאריך ושעה</string>
+    <string name="s2t_clear_due">ניקוי</string>
+    <string name="s2t_subtasks">תתי-משימות</string>
+    <string name="s2t_subtask">תת-משימה</string>
+    <string name="s2t_add_subtask">הוספת תת-משימה</string>
+    <string name="s2t_remove">הסרה</string>
+    <string name="s2t_remove_task">הסרת משימה</string>
+    <string name="s2t_ok">אישור</string>
+    <string name="s2t_cancel">ביטול</string>
+    <plurals name="s2t_add_n">
+        <item quantity="one">הוסף משימה אחת</item>
+        <item quantity="two">הוסף %d משימות</item>
+        <item quantity="many">הוסף %d משימות</item>
+        <item quantity="other">הוסף %d משימות</item>
+    </plurals>
+    <plurals name="s2t_added">
+        <item quantity="one">נוספה משימה אחת</item>
+        <item quantity="two">נוספו %d משימות</item>
+        <item quantity="many">נוספו %d משימות</item>
+        <item quantity="other">נוספו %d משימות</item>
+    </plurals>
+</resources>

@@ -295,3 +295,88 @@ interface LiveTranscriber {
     /** Drops the session without saving (recording discarded/failed). */
     fun abort()
 }
+
+// ------------------------------------------------------------------ tasks
+
+/**
+ * Impl: data slice (Room, tables `tasks` + `subtasks`, subtasks cascade-deleted with their task).
+ * Every [Task] returned carries its ordered [Task.subtasks]; every write that takes a Task stores them too.
+ */
+interface TaskRepository {
+    /** OPEN tasks first (oldest first), then DONE tasks (most recently completed first). */
+    fun observeAll(): Flow<List<Task>>
+    suspend fun get(id: Long): Task?
+    suspend fun getOpen(): List<Task>
+    /** Stores the task and its subtasks (ids ignored, new ones assigned) in one transaction. Returns the new task id. */
+    suspend fun insert(task: Task): Long
+    /** Re-inserts [tasks] with their original task AND subtask ids (undo of delete/merge). One transaction. */
+    suspend fun restore(tasks: List<Task>)
+    /** Updates the task row and replaces its subtasks with [Task.subtasks] (keeps ids that still exist, inserts id==0 ones, deletes missing). One transaction. */
+    suspend fun update(task: Task)
+    /** Sets status and completedAt/updatedAt for each existing id; unknown ids are ignored. Subtasks untouched. */
+    suspend fun setDone(ids: List<Long>, done: Boolean)
+    /** Toggles one subtask and bumps the parent's updatedAt; unknown id ignored. */
+    suspend fun setSubtaskDone(subtaskId: Long, done: Boolean)
+    /** Unknown ids are ignored. */
+    suspend fun delete(ids: List<Long>)
+    /** One transaction: inserts [merged] (with its subtasks) and deletes [ids]. Returns the new id. */
+    suspend fun merge(ids: List<Long>, merged: Task): Long
+    suspend fun deleteDone()
+}
+
+/**
+ * Impl: tasks slice. Reads the recording's summary (fallback: transcript), plus the user's optional [extraInfo]
+ * ("focus on X", "deadline is Friday", names...), asks [LlmCompletion] for action items and returns drafts.
+ * Nothing is stored. Resolves relative dates against now/time zone. Empty list = no action items found.
+ * Throws SummarizeException (user-readable) on failure or when the recording has neither summary nor transcript.
+ */
+interface SummaryTaskExtractor {
+    suspend fun extract(recordingId: Long, extraInfo: String?): List<TaskDraft>
+}
+
+/**
+ * Impl: summarize slice (reuses ProviderRegistry, SecretStore, settings provider/model, UsageRepository).
+ * Plain text completion for non-summary features. Throws [com.ishay.summery.summarize.SummarizeException]
+ * with a user-readable message on failure (missing key, network, ...).
+ */
+interface LlmCompletion {
+    suspend fun complete(system: String, user: String): String
+}
+
+/**
+ * Impl: transcribe slice. Short one-shot dictation (a few seconds) using the active engine (settings.engine),
+ * same models as recording transcription. No transcript is stored. Returns trimmed text, possibly empty.
+ * Throws with a user-readable message when no model is installed or decoding fails.
+ */
+interface VoiceTranscriber {
+    /** 16 kHz mono float PCM in -1f..1f. */
+    suspend fun transcribe(pcm: FloatArray): String
+}
+
+/**
+ * Impl: tasks slice. Sends [text] plus the current OPEN tasks (id + title) to [LlmCompletion], parses the reply into
+ * [TaskCommand]s, applies them through [TaskRepository]. Only ids that were shown to the model are accepted.
+ * Remembers the inverse of the last applied command set for [undoLast].
+ */
+interface TaskCommandRunner {
+    suspend fun run(text: String): TaskCommandOutcome
+    /** Reverts the last [run] that changed something; no-op when there is nothing to undo. */
+    suspend fun undoLast()
+}
+
+/**
+ * Impl: tasks slice. Push-to-talk: [startListening] on press, [stopAndProcess] on release.
+ * Captures 16 kHz mono PCM with AudioRecord (max 30 s, auto-stops and processes at the limit), then
+ * [VoiceTranscriber] -> [TaskCommandRunner.run]. Refuses (state = Error) when RECORD_AUDIO is missing or
+ * [RecorderController] is recording a meeting. Must be started from a visible activity; no service.
+ */
+interface VoiceCommandController {
+    val state: StateFlow<VoiceCommandState>
+    fun startListening()
+    /** Ends capture and runs the pipeline. Press shorter than ~400 ms is treated as cancel (state = Idle). */
+    fun stopAndProcess()
+    fun cancel()
+    /** Back to Idle from Done/Error. */
+    fun dismiss()
+    fun undoLast()
+}
