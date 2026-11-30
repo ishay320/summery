@@ -441,7 +441,8 @@ class DetailViewModel @Inject constructor(
     fun togglePlay() = player.togglePlay()
     fun pausePlayback() = player.pause()
     fun seekTo(positionMs: Long) = player.seekTo(positionMs)
-    fun seekAndPlay(positionMs: Long) = player.seekAndPlay(positionMs)
+    /** Starts [SEEK_LEAD_IN_MS] before the tapped line: segment timestamps lag the audible start of the words. */
+    fun seekAndPlay(positionMs: Long) = player.seekAndPlay((positionMs - SEEK_LEAD_IN_MS).coerceAtLeast(0))
     fun skipBy(deltaMs: Long) = player.skipBy(deltaMs)
     fun setSpeed(speed: Float) = player.setSpeed(speed)
 
@@ -456,5 +457,6 @@ class DetailViewModel @Inject constructor(
     }
 }
 
+private const val SEEK_LEAD_IN_MS = 1_000L
 private const val MIME_MARKDOWN = "text/markdown"
 private const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
