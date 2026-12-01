@@ -14,6 +14,7 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,22 +81,37 @@ class DiarizerImpl @Inject constructor(
         val segmentationPath = models.pathOf(segmentationId)?.takeIf { File(it).isFile } ?: throw modelsMissing()
         val embeddingPath = models.pathOf(embeddingId)?.takeIf { File(it).isFile } ?: throw modelsMissing()
 
-        val request = DiarizeRequest(
-            audioPath = audio.absolutePath,
-            segmentationModel = segmentationPath,
-            embeddingModel = embeddingPath,
-            numClusters = if (recording.numSpeakers > 0) recording.numSpeakers else -1,
-            threshold = d.clusterThreshold,
-            minDurationOnSec = d.minDurationOnSec,
-            minDurationOffSec = d.minDurationOffSec,
-            threads = if (d.threads > 0) d.threads else defaultThreads(),
-            durationMs = recording.durationMs,
-        )
-        val budgetMs = maxOf(MIN_BUDGET_MS, recording.durationMs * BUDGET_FACTOR)
-        progress.update(id, SpeakerStage.DECODING, 0f)
-        val turns = withTimeoutOrNull(budgetMs) {
-            client.run(request) { stage, local -> progress.update(id, stage, local) }
-        } ?: throw timedOut(budgetMs / 60_000L)
+        val numClusters = if (recording.numSpeakers > 0) recording.numSpeakers else -1
+        val minOnMs = (d.minDurationOnSec * 1000).toLong()
+        val minOffMs = (d.minDurationOffSec * 1000).toLong()
+        val cacheFile = EmbeddingCache.file(context.filesDir, id)
+        val cached = withContext(Dispatchers.IO) {
+            EmbeddingCache.read(cacheFile)?.takeIf { EmbeddingCache.isValidFor(it, embeddingPath) }
+        }
+        val turns = if (cached != null) {
+            progress.update(id, SpeakerStage.GROUPING, 0f)
+            withContext(Dispatchers.IO) {
+                EmbeddingClusterer.turns(cached, numClusters, d.clusterThreshold, minOnMs, minOffMs)
+            }
+        } else {
+            val request = DiarizeRequest(
+                audioPath = audio.absolutePath,
+                segmentationModel = segmentationPath,
+                embeddingModel = embeddingPath,
+                numClusters = numClusters,
+                threshold = d.clusterThreshold,
+                minDurationOnSec = d.minDurationOnSec,
+                minDurationOffSec = d.minDurationOffSec,
+                threads = if (d.threads > 0) d.threads else defaultThreads(),
+                durationMs = recording.durationMs,
+                embeddingCachePath = cacheFile.absolutePath,
+            )
+            val budgetMs = maxOf(MIN_BUDGET_MS, recording.durationMs * BUDGET_FACTOR)
+            progress.update(id, SpeakerStage.DECODING, 0f)
+            withTimeoutOrNull(budgetMs) {
+                client.run(request) { stage, local -> progress.update(id, stage, local) }
+            } ?: throw timedOut(budgetMs / 60_000L)
+        }
 
         val assignment = SpeakerAssigner.mergeTinySpeakers(segments, SpeakerAssigner.assign(segments, turns))
         progress.update(id, SpeakerStage.SAVING, 0f)

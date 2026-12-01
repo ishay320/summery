@@ -15,6 +15,8 @@ internal data class DiarizeRequest(
     val threads: Int,
     /** Duration known to the app (0 = unknown; the decoder's own value is used too). */
     val durationMs: Long,
+    /** Where the windowed embeddings are saved (see [EmbeddingCache]). */
+    val embeddingCachePath: String,
 ) {
     fun toBundle(): Bundle = Bundle().apply {
         putString(K_AUDIO, audioPath)
@@ -26,6 +28,7 @@ internal data class DiarizeRequest(
         putFloat(K_OFF, minDurationOffSec)
         putInt(K_THREADS, threads)
         putLong(K_DURATION, durationMs)
+        putString(K_EMB_CACHE, embeddingCachePath)
     }
 
     companion object {
@@ -38,6 +41,7 @@ internal data class DiarizeRequest(
         private const val K_OFF = "off"
         private const val K_THREADS = "threads"
         private const val K_DURATION = "duration"
+        private const val K_EMB_CACHE = "embcache"
 
         fun fromBundle(b: Bundle) = DiarizeRequest(
             audioPath = b.getString(K_AUDIO).orEmpty(),
@@ -49,6 +53,7 @@ internal data class DiarizeRequest(
             minDurationOffSec = b.getFloat(K_OFF, 0.5f),
             threads = b.getInt(K_THREADS, 2),
             durationMs = b.getLong(K_DURATION, 0L),
+            embeddingCachePath = b.getString(K_EMB_CACHE).orEmpty(),
         )
     }
 }

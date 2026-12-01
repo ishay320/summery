@@ -9,6 +9,8 @@ import com.k2fsa.sherpa.onnx.OfflineSpeakerDiarizationConfig
 import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationModelConfig
 import com.k2fsa.sherpa.onnx.OfflineSpeakerSegmentationPyannoteModelConfig
 import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
+import java.io.File
 import java.util.concurrent.CancellationException
 import kotlin.math.roundToLong
 
@@ -35,6 +37,7 @@ internal object DiarizeEngine {
         try {
             check(engine.sampleRate() == AudioDecoder.TARGET_RATE) { "Unexpected engine sample rate ${engine.sampleRate()}" }
             progress(SpeakerStage.ANALYZING, 0f, true)
+            saveEmbeddings(request, samples, isCancelled)
             val result = engine.processWithCallback(
                 samples,
                 CancelCallback(isCancelled) { processed, total ->
@@ -64,6 +67,19 @@ internal object DiarizeEngine {
             minDurationOff = r.minDurationOffSec,
         )
         return OfflineSpeakerDiarization(null, config)
+    }
+
+    /** Saves windowed speaker embeddings so clustering can be re-run later without decoding or embedding again. */
+    private fun saveEmbeddings(r: DiarizeRequest, samples: FloatArray, isCancelled: () -> Boolean) {
+        val extractor = SpeakerEmbeddingExtractor(
+            null,
+            SpeakerEmbeddingExtractorConfig(model = r.embeddingModel, numThreads = r.threads, debug = false, provider = PROVIDER),
+        )
+        try {
+            EmbeddingCache.extract(samples, r.embeddingModel, extractor, File(r.embeddingCachePath), isCancelled) {}
+        } finally {
+            extractor.release()
+        }
     }
 
     /** Decodes the whole file into one array sized from the duration (+ a short zero tail); enforces the length limit on duration and on actual samples. */
