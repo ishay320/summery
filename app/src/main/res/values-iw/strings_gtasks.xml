@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gtasks_err_reconnect">הגישה ל-Google Tasks פגה. התחברו מחדש ל-Google Tasks בהגדרות.</string>
+    <string name="gtasks_err_connect_failed">לא ניתן היה להתחבר ל-Google Tasks (שגיאה %1$d).</string>
+    <string name="gtasks_err_cancelled">החיבור ל-Google Tasks בוטל.</string>
+    <string name="gtasks_err_network">אין חיבור ל-Google Tasks. בדקו את החיבור לאינטרנט ונסו שוב.</string>
+    <string name="gtasks_err_rate_limit">הגעתם למגבלת השימוש ב-Google Tasks. נסו שוב מאוחר יותר.</string>
+    <string name="gtasks_err_not_found">רשימה או משימה זו כבר לא קיימות ב-Google Tasks.</string>
+    <string name="gtasks_err_server">Google Tasks אינו זמין (שגיאה %1$d). נסו שוב מאוחר יותר.</string>
+    <string name="gtasks_err_rejected">Google Tasks דחה את הבקשה (שגיאה %1$d).</string>
+    <string name="gtasks_err_bad_reply">תשובה לא צפויה מ-Google Tasks.</string>
+</resources>

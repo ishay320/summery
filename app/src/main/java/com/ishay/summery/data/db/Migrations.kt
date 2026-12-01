@@ -56,3 +56,30 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_subtasks_taskId` ON `subtasks` (`taskId`)")
     }
 }
+
+/** v6 -> v7: task sources (Google Tasks mirror) with per-row sync state and remote timestamps. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `source` TEXT NOT NULL DEFAULT 'local'")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `syncState` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `remoteUpdatedAt` INTEGER")
+        db.execSQL("ALTER TABLE `subtasks` ADD COLUMN `externalId` TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_source` ON `tasks` (`source`)")
+    }
+}
+
+/**
+ * v7 -> v8: a task belongs to one of the remote lists its source mirrors. Rows of a remote source cannot be assigned a list
+ * (the old single list id lived only in settings), so they become plain local tasks; reconnecting re-pulls them.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `listId` TEXT")
+        db.execSQL("DELETE FROM `subtasks` WHERE `taskId` IN (SELECT `id` FROM `tasks` WHERE `source` <> 'local' AND `syncState` = 2)")
+        db.execSQL("DELETE FROM `tasks` WHERE `source` <> 'local' AND `syncState` = 2")
+        db.execSQL("UPDATE `subtasks` SET `externalId` = NULL")
+        db.execSQL(
+            "UPDATE `tasks` SET `source` = 'local', `externalId` = NULL, `remoteUpdatedAt` = NULL, `syncState` = 0 WHERE `source` <> 'local'",
+        )
+    }
+}

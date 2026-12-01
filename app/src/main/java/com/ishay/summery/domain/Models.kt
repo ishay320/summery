@@ -217,7 +217,51 @@ data class AppSettings(
     val liveTranscribe: Boolean = false,
     /** After a summary is created, ask the LLM for a short subtitle (shown under the title, searchable). */
     val autoSubtitle: Boolean = true,
+    val tasks: TaskSettings = TaskSettings(),
 )
+
+/** Where tasks live. Ids of [TaskSource]s. "local" always exists and needs no connection. */
+object TaskSources {
+    const val LOCAL = "local"
+    const val GOOGLE = "google"
+}
+
+/** Persisted per-source connection state (DataStore). Absent key = never connected. */
+data class TaskSourceConfig(
+    val connected: Boolean = false,
+    /** Remote lists the user chose to mirror (Google: task lists, e.g. Work, Personal). Empty until chosen. */
+    val lists: List<RemoteTaskList> = emptyList(),
+    /** Where new tasks of this source go; always one of [lists] (null only while [lists] is empty). */
+    val defaultListId: String? = null,
+    val lastSyncAt: Long? = null,
+    /** User-readable message of the last failed sync, cleared on success. */
+    val lastError: String? = null,
+)
+
+data class TaskSettings(
+    /** Source new tasks (typed, voice, from summaries) go to by default. Falls back to LOCAL when that source is not ready. */
+    val defaultSource: String = TaskSources.LOCAL,
+    val sources: Map<String, TaskSourceConfig> = emptyMap(),
+)
+
+/** Where a task lives: [source] and, for non-local sources, the remote [listId] (null for LOCAL). */
+data class TaskTarget(val source: String, val listId: String?)
+
+/** A source is ready when connected with at least one mirrored list and a default list that is one of them. */
+fun TaskSourceConfig.isReady(): Boolean = connected && lists.isNotEmpty() && lists.any { it.id == defaultListId }
+
+/** Every place a task can be put right now: LOCAL first, then each ready source's lists in the stored order. */
+fun AppSettings.taskTargets(): List<TaskTarget> =
+    listOf(TaskTarget(TaskSources.LOCAL, null)) +
+        tasks.sources.filter { (id, c) -> id != TaskSources.LOCAL && c.isReady() }
+            .flatMap { (id, c) -> c.lists.map { TaskTarget(id, it.id) } }
+
+/** Where a new task should be created right now: the default source's default list, else LOCAL. */
+fun AppSettings.newTaskTarget(): TaskTarget {
+    val id = tasks.defaultSource
+    val config = tasks.sources[id]
+    return if (id != TaskSources.LOCAL && config != null && config.isReady()) TaskTarget(id, config.defaultListId) else TaskTarget(TaskSources.LOCAL, null)
+}
 
 /** Live transcript shown while recording. [lines] are finished segments (recording timeline), [partial] the current unfinished text. */
 data class LiveTranscriptState(
@@ -267,6 +311,8 @@ data class Subtask(
     val id: Long = 0,
     val title: String,
     val done: Boolean = false,
+    /** Id of the matching remote (child) task; null = local only / not pushed yet. */
+    val externalId: String? = null,
 )
 
 data class Task(
@@ -279,15 +325,58 @@ data class Task(
     val updatedAt: Long,
     /** Set when status becomes DONE, cleared when reopened. */
     val completedAt: Long? = null,
-    /** Target date AND time, epoch ms (local time zone when shown); null = no target. */
+    /** Target date AND time, epoch ms (local time zone when shown); null = no target. Remote services may keep only the date. */
     val dueAt: Long? = null,
     /** Ordered checklist; repository loads and stores it with the task. */
     val subtasks: List<Subtask> = emptyList(),
     /** Recording this task was created from (summary -> tasks); null otherwise. Set null if the recording is deleted. */
     val sourceRecordingId: Long? = null,
-    /** Id in a remote task service (Google Tasks, later). Null = local only. Nothing writes it yet; kept so sync needs no re-model. */
+    /** Which [TaskSource] owns the task: [TaskSources.LOCAL] or a connected source id. */
+    val source: String = TaskSources.LOCAL,
+    /** Remote list the task lives in; set for every non-LOCAL task, null for LOCAL. */
+    val listId: String? = null,
+    /** Id of the matching remote task; null for local tasks and for remote-owned tasks not pushed yet. */
     val externalId: String? = null,
 )
+
+/** Sync bookkeeping of a stored task (never shown in UI). Tasks of source LOCAL are always CLEAN. */
+enum class TaskSyncState {
+    /** Matches the remote copy as of the last sync. */
+    CLEAN,
+    /** Changed locally (or never pushed) and must be pushed. */
+    DIRTY,
+    /** Deleted locally; row is kept hidden until the remote delete succeeded, then purged. */
+    DELETED,
+}
+
+data class SyncTask(
+    val task: Task,
+    val state: TaskSyncState,
+    /** Remote `updated` timestamp (epoch ms) seen at the last sync; null = never synced. */
+    val remoteUpdatedAt: Long?,
+)
+
+data class TaskSourceState(
+    val connected: Boolean = false,
+    val syncing: Boolean = false,
+    val lastSyncAt: Long? = null,
+    /** User-readable. */
+    val error: String? = null,
+    /** Titles of the mirrored lists, in stored order. */
+    val listTitles: List<String> = emptyList(),
+)
+
+data class RemoteTaskList(val id: String, val title: String)
+
+data class SyncResult(val pushed: Int, val pulled: Int, val removedLocal: Int, val removedRemote: Int)
+
+/** Step of the interactive connect flow. The UI launches [UserAction] with StartIntentSenderForResult and passes the result Intent to completeConnect. */
+sealed interface ConnectStep {
+    data object Connected : ConnectStep
+    data class UserAction(val intentSender: android.content.IntentSender) : ConnectStep
+    /** [message] is user-readable. */
+    data class Failed(val message: String) : ConnectStep
+}
 
 /** A task proposed by the AI from a summary, not yet stored. The user reviews/edits drafts before they become [Task]s. */
 data class TaskDraft(

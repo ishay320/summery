@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gtasks_err_reconnect">Google Tasks access expired. Reconnect Google Tasks in settings.</string>
+    <string name="gtasks_err_connect_failed">Could not connect to Google Tasks (error %1$d).</string>
+    <string name="gtasks_err_cancelled">Google Tasks connection was cancelled.</string>
+    <string name="gtasks_err_network">No connection to Google Tasks. Check your internet and try again.</string>
+    <string name="gtasks_err_rate_limit">Google Tasks limit reached. Try again later.</string>
+    <string name="gtasks_err_not_found">This list or task no longer exists in Google Tasks.</string>
+    <string name="gtasks_err_server">Google Tasks is unavailable (error %1$d). Try again later.</string>
+    <string name="gtasks_err_rejected">Google Tasks rejected the request (error %1$d).</string>
+    <string name="gtasks_err_bad_reply">Unexpected reply from Google Tasks.</string>
+</resources>

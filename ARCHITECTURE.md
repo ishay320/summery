@@ -123,3 +123,25 @@ Slices (one worker each, touch only your paths):
 | reviewers | read-only | each worker's output is reviewed by a dedicated reviewer before integration build |
 Entry point: `@Composable fun TasksScreen(onOpenSettings: () -> Unit, quickAction: TasksQuickAction? = null)`.
 Intent actions: `com.ishay.summery.action.QUICK_TASK_TEXT`, `com.ishay.summery.action.QUICK_TASK_VOICE`.
+
+## Task sources and Google Tasks sync (v0.2 feature)
+Tasks live in the local Room DB (single store the UI reads). Optional **sources** mirror one remote list into it; `Task.source` says who owns a task
+(`local` | `google` | future ids). Adding a backend = implement `TaskSource` and `@Binds @IntoSet` it; no UI/AI change except its settings row.
+Contract: Models.kt (TaskSources, TaskSettings, TaskSourceConfig, newTaskSource(), Task.source, Subtask.externalId, TaskSyncState, SyncTask, TaskSourceState, RemoteTaskList, SyncResult, ConnectStep),
+Contracts.kt (TaskRepository sync semantics, TaskSyncStore, TaskSource, TaskSyncManager), tasks/google/GoogleRemote.kt (GoogleTasksRemote, GoogleAuth, GoogleTasksException).
+
+- Auth: Google Play Services Authorization API (no client secret; Android OAuth client matched by package + SHA-1). Setup guide: docs/GOOGLE_TASKS_SETUP.md. Tokens are short-lived, fetched per sync.
+- Sync: full pull of the chosen list each time (small data), push of DIRTY/DELETED rows first. Conflict: newer timestamp wins (local `updatedAt` vs remote `updated`).
+  Remote deleted + local CLEAN => purge locally; remote deleted + local DIRTY => local wins, recreated remotely.
+- Google limits: `due` is date-only (local keeps the time while the date is unchanged); subtasks = child tasks (deeper levels flattened); no `source` move google -> local.
+- Triggers (tasks/sync): manual, app foreground, debounced after local change, periodic WorkManager while any source is connected.
+- Disconnect: choose to delete its tasks or keep them as local.
+
+| Slice | Paths |
+|---|---|
+| data | migration 6->7, TaskSyncStore impl, repository sync semantics, TaskSettings in settings DTO |
+| google api | tasks/google/{GoogleAuthImpl,GoogleTasksRemoteImpl,dto}, gradle dep, docs/GOOGLE_TASKS_SETUP.md |
+| google sync | tasks/google/{GoogleTaskMapper,GoogleTaskSync,GoogleTaskSource}, tests |
+| sync manager | tasks/sync/**, bootstrap, default source in AI runner + summary->tasks |
+| settings ui | ui/settings/TaskAccountsSettings.kt |
+| tasks ui | ui/tasks (badge, filter, sync button, source choice/move) |

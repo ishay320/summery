@@ -6,7 +6,10 @@ import com.ishay.summery.domain.Subtask
 import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.UsageRecord
 import com.ishay.summery.domain.UsageTotals
+import com.ishay.summery.domain.SyncTask
 import com.ishay.summery.domain.Task
+import com.ishay.summery.domain.TaskSources
+import com.ishay.summery.domain.TaskSyncState
 
 fun RecordingEntity.toDomain() = Recording(
     id = id,
@@ -104,12 +107,20 @@ fun TaskWithSubtasks.toDomain() = Task(
     updatedAt = task.updatedAt,
     completedAt = task.completedAt,
     dueAt = task.dueAt,
-    subtasks = subtasks.sortedBy { it.position }.map { Subtask(id = it.id, title = it.title, done = it.done) },
-    externalId = task.externalId,
+    subtasks = subtasks.sortedBy { it.position }.map { Subtask(id = it.id, title = it.title, done = it.done, externalId = it.externalId) },
     sourceRecordingId = task.sourceRecordingId,
+    source = task.source,
+    listId = task.listId,
+    externalId = task.externalId,
 )
 
-fun Task.toEntity() = TaskEntity(
+fun TaskWithSubtasks.toSyncTask() = SyncTask(
+    task = toDomain(),
+    state = task.syncState,
+    remoteUpdatedAt = task.remoteUpdatedAt,
+)
+
+fun Task.toEntity(syncState: TaskSyncState, remoteUpdatedAt: Long?) = TaskEntity(
     id = id,
     title = title,
     notes = notes,
@@ -120,12 +131,21 @@ fun Task.toEntity() = TaskEntity(
     dueAt = dueAt,
     externalId = externalId,
     sourceRecordingId = sourceRecordingId,
+    source = source,
+    listId = listId,
+    syncState = syncState,
+    remoteUpdatedAt = remoteUpdatedAt,
 )
 
-fun Subtask.toEntity(taskId: Long, position: Int, storedId: Long) = SubtaskEntity(
+/** Sync state of a task written by the user: LOCAL tasks stay CLEAN, remote-owned tasks must be pushed. */
+fun writeSyncState(source: String): TaskSyncState =
+    if (source == TaskSources.LOCAL) TaskSyncState.CLEAN else TaskSyncState.DIRTY
+
+fun Subtask.toEntity(taskId: Long, position: Int, storedId: Long, externalId: String? = this.externalId) = SubtaskEntity(
     id = storedId,
     taskId = taskId,
     title = title,
     done = done,
     position = position,
+    externalId = externalId,
 )

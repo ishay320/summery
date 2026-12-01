@@ -60,6 +60,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val transcribeOnlyWhileCharging = booleanPreferencesKey("transcribeOnlyWhileCharging")
         val deleteAudioAfterTranscribe = booleanPreferencesKey("deleteAudioAfterTranscribe")
         val diarization = stringPreferencesKey("diarization")
+        val tasks = stringPreferencesKey("tasks")
     }
 
     internal companion object {
@@ -94,6 +95,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 transcribeOnlyWhileCharging = this[Keys.transcribeOnlyWhileCharging] ?: d.transcribeOnlyWhileCharging,
                 deleteAudioAfterTranscribe = this[Keys.deleteAudioAfterTranscribe] ?: d.deleteAudioAfterTranscribe,
                 diarization = decodeDiarization(this[Keys.diarization]),
+                tasks = decodeTasks(this[Keys.tasks]),
             )
         }
 
@@ -118,6 +120,7 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.transcribeOnlyWhileCharging] = s.transcribeOnlyWhileCharging
             this[Keys.deleteAudioAfterTranscribe] = s.deleteAudioAfterTranscribe
             this[Keys.diarization] = encodeDiarization(s.diarization)
+            this[Keys.tasks] = encodeTasks(s.tasks)
         }
 
         fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {

@@ -2,11 +2,13 @@ package com.ishay.summery.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.Subtask
 import com.ishay.summery.domain.SummaryTaskExtractor
 import com.ishay.summery.domain.Task
 import com.ishay.summery.domain.TaskDraft
 import com.ishay.summery.domain.TaskRepository
+import com.ishay.summery.domain.newTaskTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -38,6 +40,7 @@ data class DraftItem(val key: Long, val draft: TaskDraft, val selected: Boolean 
 class SummaryToTasksViewModel @Inject constructor(
     private val extractor: SummaryTaskExtractor,
     private val tasks: TaskRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<SummaryToTasksState>(SummaryToTasksState.Input())
@@ -101,6 +104,7 @@ class SummaryToTasksViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = try {
                 val now = System.currentTimeMillis()
+                val target = settings.current().newTaskTarget()
                 for (item in toSave) {
                     val draft = item.draft
                     tasks.insert(
@@ -115,6 +119,8 @@ class SummaryToTasksViewModel @Inject constructor(
                                 .filter { it.isNotEmpty() }
                                 .map { Subtask(title = it) },
                             sourceRecordingId = recordingId,
+                            source = target.source,
+                            listId = target.listId,
                         ),
                     )
                 }

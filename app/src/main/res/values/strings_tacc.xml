@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tacc_title">Task accounts</string>
+    <string name="tacc_nav_title">Task accounts</string>
+    <string name="tacc_nav_summary">Local tasks and optional sync accounts</string>
+    <string name="tacc_local_title">Local tasks</string>
+    <string name="tacc_local_summary">Stored on this phone</string>
+    <string name="tacc_local_label">Local</string>
+    <string name="tacc_help">Tasks are always kept on this phone. You can also connect an account to mirror one of its task lists two-way. Google Tasks needs a one-time setup (see docs/GOOGLE_TASKS_SETUP.md) and stores only the due date; the due time stays on this phone.</string>
+    <string name="tacc_status_off">Not connected</string>
+    <string name="tacc_status_connected">Connected: %1$s</string>
+    <string name="tacc_status_no_list">Connected, no list chosen</string>
+    <string name="tacc_status_syncing">Syncing...</string>
+    <string name="tacc_last_sync">Last sync: %1$s</string>
+    <string name="tacc_connect">Connect</string>
+    <string name="tacc_choose_list">Choose lists</string>
+    <string name="tacc_sync_now">Sync now</string>
+    <string name="tacc_disconnect">Disconnect</string>
+    <string name="tacc_pick_title">Choose lists</string>
+    <string name="tacc_pick_removed_warning">Tasks of removed lists are deleted from this phone; they stay in Google.</string>
+    <string name="tacc_pick_empty">No lists found.</string>
+    <string name="tacc_pick_confirm">Use lists</string>
+    <string name="tacc_cancel">Cancel</string>
+    <string name="tacc_disconnect_title">Disconnect %1$s</string>
+    <string name="tacc_disconnect_text">What should happen to its tasks?</string>
+    <string name="tacc_disconnect_remove">Remove its tasks from this phone</string>
+    <string name="tacc_disconnect_keep">Keep them as local tasks</string>
+    <string name="tacc_default_group">Default for new tasks</string>
+    <string name="tacc_default_list_label">Default list for new tasks</string>
+    <string name="tacc_list_default_mark">%1$s (default)</string>
+    <string name="tacc_default_help">New tasks go to the selected place when it is connected; otherwise they stay local.</string>
+    <string name="tacc_error_generic">Something went wrong. Please try again.</string>
+</resources>

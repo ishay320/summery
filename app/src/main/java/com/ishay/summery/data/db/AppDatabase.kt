@@ -16,7 +16,7 @@ import androidx.room.TypeConverters
         SubtaskEntity::class,
         RecordingFtsEntity::class,
     ],
-    version = 6,
+    version = 8,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

@@ -1,7 +1,9 @@
 package com.ishay.summery.ui.tasks
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +26,10 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +55,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
+import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.Subtask
 import com.ishay.summery.domain.Task
+import com.ishay.summery.domain.TaskSources
+import com.ishay.summery.domain.TaskTarget
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -64,13 +72,18 @@ private val DEFAULT_TIME: LocalTime = LocalTime.of(9, 0)
 
 /**
  * Creates a task (id == 0) or edits an existing one. [onSave] receives the full task; status and timestamps
- * are taken from [task] and the ViewModel stamps updatedAt.
+ * are taken from [task] and the ViewModel stamps updatedAt. [targets] are every place a task can live (LOCAL first);
+ * a new task starts in its own source/list, which is the creation target.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditSheet(
     task: Task,
+    targets: List<TaskTarget>,
+    settings: AppSettings?,
+    sourceLabel: (String) -> String,
     onSave: (Task) -> Unit,
+    onMove: (Task, TaskTarget) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -82,6 +95,8 @@ fun TaskEditSheet(
     var notes by remember(task) { mutableStateOf(task.notes.orEmpty()) }
     var dueAt by remember(task) { mutableStateOf(task.dueAt) }
     val subtasks = remember(task) { mutableStateListOf<Subtask>().apply { addAll(task.subtasks) } }
+    var target by remember(task) { mutableStateOf(TaskTarget(task.source, task.listId)) }
+    var moveMenu by remember { mutableStateOf(false) }
     var newSubtask by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -150,16 +165,17 @@ fun TaskEditSheet(
             newSubtask = ""
         }
     }
-    val save = {
-        onSave(
-            task.copy(
-                title = title.trim(),
-                notes = notes.trim().takeIf { it.isNotEmpty() },
-                dueAt = dueAt,
-                subtasks = subtasks.toList(),
-            ),
+    val buildTask = {
+        task.copy(
+            title = title.trim(),
+            notes = notes.trim().takeIf { it.isNotEmpty() },
+            dueAt = dueAt,
+            subtasks = subtasks.toList(),
+            source = target.source,
+            listId = target.listId,
         )
     }
+    val save = { onSave(buildTask()) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -191,6 +207,62 @@ fun TaskEditSheet(
                 label = { Text(stringResource(R.string.taskui_field_details)) },
                 minLines = 3,
             )
+            if (isNew) {
+                if (targets.size > 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.tasksync_save_to),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            targets.forEach { option ->
+                                FilterChip(
+                                    selected = target == option,
+                                    onClick = { target = option },
+                                    label = { Text(targetName(option, settings, sourceLabel)) },
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (task.source != TaskSources.LOCAL) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.tasksync_stored_in,
+                            targetName(TaskTarget(task.source, task.listId), settings, sourceLabel),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (task.externalId != null) {
+                        Text(
+                            stringResource(R.string.tasksync_list_locked),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (task.externalId == null && targets.size > 1) {
+                Box {
+                    TextButton(onClick = { moveMenu = true }) { Text(stringResource(R.string.tasksync_move_to)) }
+                    DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                        targets.filter { it.source != TaskSources.LOCAL }.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(targetName(option, settings, sourceLabel)) },
+                                onClick = {
+                                    moveMenu = false
+                                    onMove(buildTask(), option)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             Text(
                 stringResource(R.string.taskui_field_due),
                 style = MaterialTheme.typography.titleSmall,
@@ -219,6 +291,13 @@ fun TaskEditSheet(
                         Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.taskui_clear_target))
                     }
                 }
+            }
+            if (target.source != TaskSources.LOCAL) {
+                Text(
+                    stringResource(R.string.tasksync_date_only, sourceLabel(target.source)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 stringResource(R.string.taskui_subtasks),

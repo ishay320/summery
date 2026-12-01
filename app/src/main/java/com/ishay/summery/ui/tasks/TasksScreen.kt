@@ -3,8 +3,11 @@ package com.ishay.summery.ui.tasks
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,20 +17,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,8 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
+import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.Task
+import com.ishay.summery.domain.TaskSources
 import com.ishay.summery.domain.TaskStatus
+import com.ishay.summery.domain.TaskTarget
+import com.ishay.summery.domain.newTaskTarget
+import com.ishay.summery.domain.taskTargets
 import kotlinx.coroutines.launch
 
 enum class TasksQuickAction { TEXT, VOICE }
@@ -77,11 +90,26 @@ fun TasksScreen(
     val snackbarHost = remember { SnackbarHostState() }
     val lists by viewModel.taskLists.collectAsStateWithLifecycle()
     val voice by viewModel.voiceState.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    val syncStates by viewModel.syncStates.collectAsStateWithLifecycle()
+
+    val settings = appSettings
+    val targets = settings?.taskTargets().orEmpty()
+    val remoteTargets = targets.filter { it.source != TaskSources.LOCAL }
+    val hasRemote = remoteTargets.isNotEmpty()
+    val multiSource = remoteTargets.map { it.source }.distinct().size > 1
 
     var showQuickAdd by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Task?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var doneExpanded by rememberSaveable { mutableStateOf(false) }
+    var filterSource by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterList by rememberSaveable { mutableStateOf<String?>(null) }
+    var dismissedError by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeFilter = filterSource?.let { TaskTarget(it, filterList) }?.takeIf { it in targets }
+    val creationTarget = activeFilter ?: settings?.newTaskTarget() ?: TaskTarget(TaskSources.LOCAL, null)
+    val syncing = syncStates.values.any { it.syncing }
+    val syncError = syncStates.entries.firstNotNullOfOrNull { (id, state) -> state.error?.let { id to it } }
 
     val voiceHint = stringResource(R.string.taskui_voice_hint)
     LaunchedEffect(quickAction) {
@@ -92,6 +120,7 @@ fun TasksScreen(
         }
         onQuickActionHandled()
     }
+    LaunchedEffect(Unit) { viewModel.syncOnOpen() }
 
     val micDeniedMessage = stringResource(R.string.taskui_mic_denied)
     val appSettingsLabel = stringResource(R.string.taskui_app_settings)
@@ -108,19 +137,81 @@ fun TasksScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.taskui_title)) },
-                actions = {
-                    if (lists?.done?.isNotEmpty() == true) {
-                        IconButton(onClick = { confirmClear = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.taskui_clear_done))
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.taskui_title)) },
+                    actions = {
+                        if (hasRemote) {
+                            if (syncing) {
+                                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                }
+                            } else {
+                                IconButton(onClick = viewModel::syncNow) {
+                                    Icon(Icons.Filled.Sync, contentDescription = stringResource(R.string.tasksync_sync))
+                                }
+                            }
+                        }
+                        if (lists?.done?.isNotEmpty() == true) {
+                            IconButton(onClick = { confirmClear = true }) {
+                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.taskui_clear_done))
+                            }
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.taskui_settings))
+                        }
+                    },
+                )
+                if (hasRemote) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = activeFilter == null,
+                            onClick = {
+                                filterSource = null
+                                filterList = null
+                            },
+                            label = { Text(stringResource(R.string.tasksync_filter_all)) },
+                        )
+                        targets.forEach { target ->
+                            FilterChip(
+                                selected = activeFilter == target,
+                                onClick = {
+                                    filterSource = target.source
+                                    filterList = target.listId
+                                },
+                                label = { Text(targetName(target, settings, viewModel::sourceLabel)) },
+                            )
                         }
                     }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.taskui_settings))
+                }
+                syncError?.takeIf { it.second != dismissedError }?.let { (id, error) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.tasksync_sync_error, viewModel.sourceLabel(id), error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { dismissedError = error }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tasksync_dismiss))
+                        }
                     }
-                },
-            )
+                }
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { showQuickAdd = true }) {
@@ -145,6 +236,7 @@ fun TasksScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { innerPadding ->
         val data = lists ?: return@Scaffold
+        val shown = TaskLists(data.open.inTarget(activeFilter), data.done.inTarget(activeFilter))
         if (data.open.isEmpty() && data.done.isEmpty()) {
             EmptyState(Modifier.padding(innerPadding))
         } else {
@@ -153,7 +245,7 @@ fun TasksScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (data.open.isEmpty()) {
+                if (shown.open.isEmpty()) {
                     item(key = "all_done") {
                         Text(
                             stringResource(R.string.taskui_all_done),
@@ -163,16 +255,17 @@ fun TasksScreen(
                         )
                     }
                 }
-                items(data.open, key = { it.id }) { task ->
+                items(shown.open, key = { it.id }) { task ->
                     TaskRow(
                         task = task,
+                        badge = taskBadge(task, settings, multiSource, viewModel::sourceLabel),
                         onToggle = { viewModel.toggleDone(task.id) },
                         onEdit = { editing = task },
                         onDelete = { viewModel.delete(task.id) },
                         onSubtaskToggle = { id, done -> viewModel.setSubtaskDone(id, done) },
                     )
                 }
-                if (data.done.isNotEmpty()) {
+                if (shown.done.isNotEmpty()) {
                     item(key = "done_header") {
                         Row(
                             modifier = Modifier
@@ -182,7 +275,7 @@ fun TasksScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                stringResource(R.string.taskui_done_section, data.done.size),
+                                stringResource(R.string.taskui_done_section, shown.done.size),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -196,9 +289,10 @@ fun TasksScreen(
                         }
                     }
                     if (doneExpanded) {
-                        items(data.done, key = { it.id }) { task ->
+                        items(shown.done, key = { it.id }) { task ->
                             TaskRow(
                                 task = task,
+                                badge = taskBadge(task, settings, multiSource, viewModel::sourceLabel),
                                 onToggle = { viewModel.toggleDone(task.id) },
                                 onEdit = { editing = task },
                                 onDelete = { viewModel.delete(task.id) },
@@ -213,8 +307,8 @@ fun TasksScreen(
 
     if (showQuickAdd) {
         QuickAddSheet(
-            onAdd = viewModel::add,
-            onMoreDetails = { title -> editing = newTask(title) },
+            onAdd = { viewModel.add(it, creationTarget) },
+            onMoreDetails = { title -> viewModel.newDraft(title, creationTarget) { editing = it } },
             onDismiss = { showQuickAdd = false },
         )
     }
@@ -222,8 +316,15 @@ fun TasksScreen(
     editing?.let { task ->
         TaskEditSheet(
             task = task,
+            targets = targets,
+            settings = settings,
+            sourceLabel = viewModel::sourceLabel,
             onSave = { updated ->
                 viewModel.save(updated)
+                editing = null
+            },
+            onMove = { updated, target ->
+                viewModel.saveAndMove(updated, target)
                 editing = null
             },
             onDelete = {
@@ -276,6 +377,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 @Composable
 private fun TaskRow(
     task: Task,
+    badge: String?,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -311,7 +413,7 @@ private fun TaskRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (dueAt != null || task.sourceRecordingId != null) {
+                    if (dueAt != null || task.sourceRecordingId != null || badge != null) {
                         Row(
                             modifier = Modifier.padding(top = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -343,6 +445,12 @@ private fun TaskRow(
                                     } else {
                                         AssistChipDefaults.assistChipColors()
                                     },
+                                )
+                            }
+                            badge?.let { label ->
+                                AssistChip(
+                                    onClick = onEdit,
+                                    label = { Text(label) },
                                 )
                             }
                             if (task.sourceRecordingId != null) {
@@ -407,7 +515,34 @@ private fun TaskRow(
     }
 }
 
-private fun newTask(title: String): Task {
-    val now = System.currentTimeMillis()
-    return Task(title = title, createdAt = now, updatedAt = now)
+private fun List<Task>.inTarget(target: TaskTarget?): List<Task> =
+    if (target == null) this else filter { it.source == target.source && it.listId == target.listId }
+
+/** Name of a remote list as the user chose it in settings; falls back to the list id when the list is unknown. */
+internal fun AppSettings.listTitle(target: TaskTarget): String =
+    tasks.sources[target.source]?.lists?.firstOrNull { it.id == target.listId }?.title ?: target.listId.orEmpty()
+
+/** "Local", or "<source label> / <list title>" for a remote list. */
+@Composable
+internal fun targetName(target: TaskTarget, settings: AppSettings?, sourceLabel: (String) -> String): String =
+    if (target.source == TaskSources.LOCAL) {
+        stringResource(R.string.tasksync_source_local)
+    } else {
+        stringResource(
+            R.string.tasksync_target_name,
+            sourceLabel(target.source),
+            settings?.listTitle(target) ?: target.listId.orEmpty(),
+        )
+    }
+
+/** Row badge of a task: null for local tasks; the list title, prefixed by the source label when several sources are connected. */
+@Composable
+private fun taskBadge(task: Task, settings: AppSettings?, multiSource: Boolean, sourceLabel: (String) -> String): String? {
+    if (task.source == TaskSources.LOCAL) return null
+    val target = TaskTarget(task.source, task.listId)
+    return if (multiSource) {
+        targetName(target, settings, sourceLabel)
+    } else {
+        settings?.listTitle(target) ?: target.listId.orEmpty()
+    }
 }

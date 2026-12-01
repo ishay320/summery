@@ -301,6 +301,12 @@ interface LiveTranscriber {
 /**
  * Impl: data slice (Room, tables `tasks` + `subtasks`, subtasks cascade-deleted with their task).
  * Every [Task] returned carries its ordered [Task.subtasks]; every write that takes a Task stores them too.
+ *
+ * Sync bookkeeping (see [TaskSyncStore]): tasks whose source != LOCAL become [TaskSyncState.DIRTY] on every write made
+ * through this interface (insert, update, setDone, setSubtaskDone, merge result, restore, moveTo). delete()/deleteDone()/merge()
+ * on such a task that has an externalId marks it [TaskSyncState.DELETED] (hidden from every read here) instead of removing it;
+ * without an externalId (never pushed) it is removed for real. LOCAL tasks are always CLEAN and removed for real.
+ * Reads (observeAll/get/getOpen) hide DELETED rows and return tasks of all sources.
  */
 interface TaskRepository {
     /** OPEN tasks first (oldest first), then DONE tasks (most recently completed first). */
@@ -309,9 +315,9 @@ interface TaskRepository {
     suspend fun getOpen(): List<Task>
     /** Stores the task and its subtasks (ids ignored, new ones assigned) in one transaction. Returns the new task id. */
     suspend fun insert(task: Task): Long
-    /** Re-inserts [tasks] with their original task AND subtask ids (undo of delete/merge). One transaction. */
+    /** Re-inserts [tasks] with their original task AND subtask ids (undo of delete/merge); also revives DELETED rows with those ids. One transaction. */
     suspend fun restore(tasks: List<Task>)
-    /** Updates the task row and replaces its subtasks with [Task.subtasks] (keeps ids that still exist, inserts id==0 ones, deletes missing). One transaction. */
+    /** Updates the task row and replaces its subtasks with [Task.subtasks] (keeps ids that still exist, inserts id==0 ones, deletes missing). Never changes source/externalId. One transaction. */
     suspend fun update(task: Task)
     /** Sets status and completedAt/updatedAt for each existing id; unknown ids are ignored. Subtasks untouched. */
     suspend fun setDone(ids: List<Long>, done: Boolean)
@@ -322,6 +328,83 @@ interface TaskRepository {
     /** One transaction: inserts [merged] (with its subtasks) and deletes [ids]. Returns the new id. */
     suspend fun merge(ids: List<Long>, merged: Task): Long
     suspend fun deleteDone()
+    /**
+     * Moves a task that has no externalId yet (e.g. LOCAL) to [target] (source + list); it becomes DIRTY and is created remotely on the
+     * next sync. LOCAL target clears listId and makes it CLEAN. No-op when the task has an externalId or does not exist.
+     * Moving a synced task to another list is not supported.
+     */
+    suspend fun moveTo(id: Long, target: TaskTarget)
+}
+
+/**
+ * Impl: data slice. Storage access for [TaskSource] implementations only (UI and AI code use [TaskRepository]).
+ * Methods here never mark rows DIRTY and never touch updatedAt.
+ */
+interface TaskSyncStore {
+    /** Every stored task of [source] in remote list [listId], including CLEAN ones and DELETED tombstones. */
+    suspend fun all(source: String, listId: String): List<SyncTask>
+    /**
+     * Stores a task that came from the remote as CLEAN. task.id == 0 inserts; otherwise updates that row (all fields incl. subtasks,
+     * keeping subtask ids matched by externalId). Returns the local id.
+     */
+    suspend fun saveFromRemote(source: String, task: Task, remoteUpdatedAt: Long): Long
+    /**
+     * After a push: stores [externalId], [remoteUpdatedAt] and the subtasks' externalIds (key = local subtask id).
+     * [pushedUpdatedAt] = the local task's `updatedAt` that was pushed: the state becomes CLEAN only if the stored row still has that
+     * updatedAt AND the same subtask ids; otherwise the user edited meanwhile and the row stays DIRTY (ids/timestamps are still stored).
+     * One transaction.
+     */
+    suspend fun markPushed(taskId: Long, externalId: String, remoteUpdatedAt: Long, subtaskExternalIds: Map<Long, String>, pushedUpdatedAt: Long)
+    /** Removes rows for real (remote deletion confirmed or remote copy vanished). */
+    suspend fun purge(taskIds: List<Long>)
+    /** Source disconnected: [deleteTasks] true removes all its rows (every list), false converts them to LOCAL (source=LOCAL, listId and externalIds cleared, CLEAN, tombstones removed). */
+    suspend fun detach(source: String, deleteTasks: Boolean)
+    /** The user stopped mirroring one list: removes its rows for real, tombstones included (the remote list itself is untouched). */
+    suspend fun detachList(source: String, listId: String)
+    /** Number of DIRTY/DELETED rows of non-LOCAL sources; emits on every change (drives "sync soon"). */
+    fun observePendingCount(): Flow<Int>
+}
+
+/**
+ * One optional task backend (Google Tasks now; others later register the same way: bind into the Set<TaskSource> multibinding).
+ * Impl: one slice per source. The local database stays the single store the UI reads; a source mirrors the remote lists the user chose into it.
+ * All suspend functions throw a user-readable [Exception] message on failure (never leak tokens).
+ */
+interface TaskSource {
+    /** Stable id, equals [Task.source], e.g. [TaskSources.GOOGLE]. */
+    val id: String
+    /** Display name (proper noun, not localized), e.g. "Google Tasks". */
+    val label: String
+    /** Derived from settings (connected/lists/lastSync/error) + in-memory syncing flag. */
+    val state: StateFlow<TaskSourceState>
+    /** Starts the account/permission flow. [ConnectStep.Connected] when no UI is needed. */
+    suspend fun connect(): ConnectStep
+    /** Call with the result Intent of the launched [ConnectStep.UserAction]. May return another UserAction. */
+    suspend fun completeConnect(result: android.content.Intent?): ConnectStep
+    /** Remote lists the user can choose from. Requires a connected account. */
+    suspend fun lists(): List<RemoteTaskList>
+    /**
+     * Sets the mirrored lists (>= 1) and the default list for new tasks (must be one of them); marks the source connected in settings.
+     * Lists dropped since the last call are removed from the phone ([TaskSyncStore.detachList], their remote data stays). Does not sync.
+     */
+    suspend fun setLists(lists: List<RemoteTaskList>, defaultListId: String)
+    /** Forgets credentials and settings; tasks are deleted or kept as LOCAL ([TaskSyncStore.detach]). */
+    suspend fun disconnect(removeTasks: Boolean)
+    /** Two-way sync of every mirrored list (each independently: one list failing does not stop the others; the first error is rethrown at the end). No-op returning summed zeros when not connected/no lists. Serialized per source. */
+    suspend fun sync(): SyncResult
+}
+
+/**
+ * Impl: tasks slice (tasks/sync). Owns scheduling: WorkManager unique one-off sync (network constraint), periodic sync while any source
+ * is connected, and "sync soon" (debounced ~5 s) whenever [TaskSyncStore.observePendingCount] grows or the app returns to foreground.
+ */
+interface TaskSyncManager {
+    val sources: List<TaskSource>
+    fun source(id: String): TaskSource?
+    /** Ids of sources that are connected AND have a list chosen. */
+    val states: StateFlow<Map<String, TaskSourceState>>
+    /** Runs sync of every connected source now (unique work, REPLACE-safe); returns immediately. */
+    fun syncNow()
 }
 
 /**

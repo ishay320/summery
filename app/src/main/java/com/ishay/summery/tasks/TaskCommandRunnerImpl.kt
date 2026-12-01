@@ -3,6 +3,7 @@ package com.ishay.summery.tasks
 import android.content.Context
 import com.ishay.summery.R
 import com.ishay.summery.domain.LlmCompletion
+import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.Subtask
 import com.ishay.summery.domain.Task
 import com.ishay.summery.domain.TaskCommand
@@ -10,6 +11,8 @@ import com.ishay.summery.domain.TaskCommandOutcome
 import com.ishay.summery.domain.TaskCommandRunner
 import com.ishay.summery.domain.TaskRepository
 import com.ishay.summery.domain.TaskStatus
+import com.ishay.summery.domain.TaskTarget
+import com.ishay.summery.domain.newTaskTarget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.ZoneId
 import javax.inject.Inject
@@ -22,6 +25,7 @@ class TaskCommandRunnerImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val llm: LlmCompletion,
     private val tasks: TaskRepository,
+    private val settings: SettingsRepository,
 ) : TaskCommandRunner {
     private val mutex = Mutex()
     /** Inverse of the last run that changed something. Guarded by [mutex]. */
@@ -41,7 +45,8 @@ class TaskCommandRunnerImpl @Inject constructor(
             mergeMessage = context.getString(R.string.task_err_merge_targets),
         )
         val batch = Batch()
-        commands.forEach { applyCommand(it, now, batch) }
+        val target = settings.current().newTaskTarget()
+        commands.forEach { applyCommand(it, now, target, batch) }
         if (batch.changed) lastBatch = batch
         TaskCommandOutcome(
             summary = summary(batch, commands.filterIsInstance<TaskCommand.Clarify>().map { it.message }),
@@ -58,10 +63,10 @@ class TaskCommandRunnerImpl @Inject constructor(
     }
 
     /** Ids are claimed once per run so a later command never acts on a task an earlier one already changed. */
-    private suspend fun applyCommand(cmd: TaskCommand, now: Long, b: Batch) {
+    private suspend fun applyCommand(cmd: TaskCommand, now: Long, target: TaskTarget, b: Batch) {
         when (cmd) {
             is TaskCommand.Create -> b.createdIds += tasks.insert(
-                newTask(cmd.title, cmd.notes, cmd.dueAt, cmd.subtasks, now),
+                newTask(cmd.title, cmd.notes, cmd.dueAt, cmd.subtasks, now, target),
             )
             is TaskCommand.Complete -> {
                 val ids = claim(cmd.ids, b).filter { it.status == TaskStatus.OPEN }.map { it.id }
@@ -82,7 +87,7 @@ class TaskCommandRunnerImpl @Inject constructor(
                 if (found.size >= 2) {
                     val id = tasks.merge(
                         found.map { it.id },
-                        newTask(cmd.title, cmd.notes, cmd.dueAt, cmd.subtasks, now),
+                        newTask(cmd.title, cmd.notes, cmd.dueAt, cmd.subtasks, now, target),
                     )
                     b.mergedIds += id
                     b.merged += found
@@ -92,13 +97,15 @@ class TaskCommandRunnerImpl @Inject constructor(
         }
     }
 
-    private fun newTask(title: String, notes: String?, dueAt: Long?, subtasks: List<String>, now: Long) = Task(
+    private fun newTask(title: String, notes: String?, dueAt: Long?, subtasks: List<String>, now: Long, target: TaskTarget) = Task(
         title = title,
         notes = notes,
         createdAt = now,
         updatedAt = now,
         dueAt = dueAt,
         subtasks = subtasks.map { Subtask(title = it) },
+        source = target.source,
+        listId = target.listId,
     )
 
     private suspend fun claim(ids: List<Long>, b: Batch): List<Task> {

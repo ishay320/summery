@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gsync_err_sync_failed">הסנכרון עם Google Tasks נכשל. נסו שוב מאוחר יותר.</string>
+    <string name="gsync_err_no_lists">יש לבחור לפחות רשימת משימות אחת של Google.</string>
+    <string name="gsync_err_default_not_listed">רשימת ברירת המחדל חייבת להיות אחת מהרשימות שנבחרו.</string>
+</resources>

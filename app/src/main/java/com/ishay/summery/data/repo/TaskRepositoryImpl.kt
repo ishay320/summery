@@ -4,9 +4,14 @@ import androidx.room.withTransaction
 import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.toDomain
 import com.ishay.summery.data.db.toEntity
+import com.ishay.summery.data.db.writeSubtasks
+import com.ishay.summery.data.db.writeSyncState
 import com.ishay.summery.domain.Task
 import com.ishay.summery.domain.TaskRepository
+import com.ishay.summery.domain.TaskSources
 import com.ishay.summery.domain.TaskStatus
+import com.ishay.summery.domain.TaskSyncState
+import com.ishay.summery.domain.TaskTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -24,28 +29,29 @@ class TaskRepositoryImpl @Inject constructor(
 
     override suspend fun getOpen(): List<Task> = dao.getOpen().map { it.toDomain() }
 
-    override suspend fun insert(task: Task): Long = db.withTransaction {
-        val id = dao.insert(task.toEntity())
-        dao.upsertSubtasks(task.subtasks.mapIndexed { i, s -> s.toEntity(id, i, storedId = 0) })
-        id
-    }
+    override suspend fun insert(task: Task): Long = db.withTransaction { insertTask(task) }
 
     override suspend fun restore(tasks: List<Task>) = db.withTransaction {
-        dao.upsertAll(tasks.map { it.toEntity() })
         for (task in tasks) {
+            dao.upsert(task.toEntity(writeSyncState(task.source), remoteUpdatedAt = dao.findEntity(task.id)?.remoteUpdatedAt))
             dao.deleteSubtasksOf(task.id)
             dao.upsertSubtasks(task.subtasks.mapIndexed { i, s -> s.toEntity(task.id, i, storedId = s.id) })
         }
     }
 
     override suspend fun update(task: Task) = db.withTransaction {
-        if (dao.update(task.toEntity()) == 0) return@withTransaction
-        val existing = dao.subtaskIds(task.id).toSet()
-        val removed = existing - task.subtasks.map { it.id }.toSet()
-        if (removed.isNotEmpty()) dao.deleteSubtasks(removed.toList())
-        dao.upsertSubtasks(
+        val row = dao.findEntity(task.id) ?: return@withTransaction
+        if (row.syncState == TaskSyncState.DELETED) return@withTransaction
+        dao.update(
+            task.copy(source = row.source, listId = row.listId, externalId = row.externalId)
+                .toEntity(writeSyncState(row.source), row.remoteUpdatedAt),
+        )
+        val stored = dao.subtasksOf(task.id).associateBy { it.id }
+        dao.writeSubtasks(
+            task.id,
             task.subtasks.mapIndexed { i, s ->
-                s.toEntity(task.id, i, storedId = if (s.id in existing) s.id else 0)
+                val kept = stored[s.id]
+                s.toEntity(task.id, i, storedId = kept?.id ?: 0L, externalId = kept?.externalId)
             },
         )
     }
@@ -66,14 +72,31 @@ class TaskRepositoryImpl @Inject constructor(
         dao.setSubtaskDone(subtaskId, done)
     }
 
-    override suspend fun delete(ids: List<Long>) = dao.delete(ids)
-
-    override suspend fun merge(ids: List<Long>, merged: Task): Long = db.withTransaction {
-        dao.delete(ids)
-        val id = dao.insert(merged.toEntity())
-        dao.upsertSubtasks(merged.subtasks.mapIndexed { i, s -> s.toEntity(id, i, storedId = 0) })
-        id
+    override suspend fun delete(ids: List<Long>) = db.withTransaction {
+        dao.hardDelete(ids)
+        dao.markDeleted(ids)
     }
 
-    override suspend fun deleteDone() = dao.deleteDone()
+    override suspend fun merge(ids: List<Long>, merged: Task): Long = db.withTransaction {
+        delete(ids)
+        insertTask(merged)
+    }
+
+    override suspend fun deleteDone() = db.withTransaction {
+        dao.hardDeleteDone()
+        dao.markDeletedDone()
+    }
+
+    override suspend fun moveTo(id: Long, target: TaskTarget) = db.withTransaction {
+        val row = dao.findEntity(id) ?: return@withTransaction
+        if (row.externalId != null) return@withTransaction
+        val listId = if (target.source == TaskSources.LOCAL) null else target.listId ?: return@withTransaction
+        dao.moveTo(id, target.source, listId, writeSyncState(target.source))
+    }
+
+    private suspend fun insertTask(task: Task): Long {
+        val id = dao.insert(task.copy(id = 0).toEntity(writeSyncState(task.source), remoteUpdatedAt = null))
+        dao.upsertSubtasks(task.subtasks.mapIndexed { i, s -> s.toEntity(id, i, storedId = 0) })
+        return id
+    }
 }

@@ -43,6 +43,7 @@ private const val ROUTE_PRESET_PREFIX = "preset:"
 private const val ROUTE_PRESET_NEW = "preset:new"
 private const val ROUTE_AUTOMATION = "automation"
 private const val ROUTE_USAGE = "usage"
+private const val ROUTE_TASKS = "tasks"
 
 @HiltViewModel
 class SettingsMainViewModel @Inject constructor(
@@ -84,6 +85,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             onClose = { route = ROUTE_PRESETS },
         )
         route == ROUTE_AUTOMATION -> AutomationSettingsScreen(onBack = toMain)
+        route == ROUTE_TASKS -> TaskAccountsScreen(onBack = toMain)
         route == ROUTE_USAGE -> UsageSettingsScreen(onBack = toMain)
         else -> Unit
     }
@@ -149,6 +151,11 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
                     if (s.notifyOnDone) on else off,
                 ),
             ) { onNavigate(ROUTE_AUTOMATION) }
+
+            SectionHeader(stringResource(R.string.tacc_title))
+            NavRow(stringResource(R.string.tacc_nav_title), stringResource(R.string.tacc_nav_summary)) {
+                onNavigate(ROUTE_TASKS)
+            }
 
             SectionHeader(stringResource(R.string.set_group_cost))
             NavRow(stringResource(R.string.set_usage_title), stringResource(R.string.set_usage_summary)) {

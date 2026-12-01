@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import androidx.core.content.getSystemService
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.ishay.summery.tasks.sync.TaskSyncBootstrap
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -19,6 +20,7 @@ object NotificationChannels {
 class SummeryApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var taskSyncBootstrap: TaskSyncBootstrap
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -26,6 +28,7 @@ class SummeryApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        taskSyncBootstrap.start()
     }
 
     private fun createNotificationChannels() {

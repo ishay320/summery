@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasksync_sync">סנכרון עכשיו</string>
+    <string name="tasksync_sync_error">הסנכרון של %1$s נכשל: %2$s</string>
+    <string name="tasksync_dismiss">סגור</string>
+    <string name="tasksync_filter_all">הכל</string>
+    <string name="tasksync_source_local">מקומי</string>
+    <string name="tasksync_target_name">%1$s / %2$s</string>
+    <string name="tasksync_save_to">שמירה ל-</string>
+    <string name="tasksync_move_to">העברה אל...</string>
+    <string name="tasksync_stored_in">נשמר ב-%1$s</string>
+    <string name="tasksync_list_locked">משימות מסונכרנות נשארות ברשימה שלהן; רק משימות מקומיות ניתנות להעברה.</string>
+    <string name="tasksync_date_only">%1$s שומר רק את התאריך; השעה נשארת בטלפון הזה</string>
+</resources>

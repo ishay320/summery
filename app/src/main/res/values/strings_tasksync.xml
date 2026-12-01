@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasksync_sync">Sync now</string>
+    <string name="tasksync_sync_error">%1$s sync failed: %2$s</string>
+    <string name="tasksync_dismiss">Dismiss</string>
+    <string name="tasksync_filter_all">All</string>
+    <string name="tasksync_source_local">Local</string>
+    <string name="tasksync_target_name">%1$s / %2$s</string>
+    <string name="tasksync_save_to">Save to</string>
+    <string name="tasksync_move_to">Move to...</string>
+    <string name="tasksync_stored_in">Stored in %1$s</string>
+    <string name="tasksync_list_locked">Synced tasks stay in their list; only local tasks can be moved.</string>
+    <string name="tasksync_date_only">%1$s keeps only the date; time stays on this phone</string>
+</resources>

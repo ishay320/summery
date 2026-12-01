@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tacc_title">חשבונות משימות</string>
+    <string name="tacc_nav_title">חשבונות משימות</string>
+    <string name="tacc_nav_summary">משימות מקומיות וחשבונות סנכרון אופציונליים</string>
+    <string name="tacc_local_title">משימות מקומיות</string>
+    <string name="tacc_local_summary">נשמרות בטלפון הזה</string>
+    <string name="tacc_local_label">מקומי</string>
+    <string name="tacc_help">המשימות תמיד נשמרות בטלפון הזה. אפשר גם לחבר חשבון ולסנכרן בשני הכיוונים רשימת משימות שלו. משימות Google דורשות הגדרה חד-פעמית (ראו docs/GOOGLE_TASKS_SETUP.md) ושומרות רק את תאריך היעד; שעת היעד נשארת בטלפון הזה.</string>
+    <string name="tacc_status_off">לא מחובר</string>
+    <string name="tacc_status_connected">מחובר: %1$s</string>
+    <string name="tacc_status_no_list">מחובר, לא נבחרה רשימה</string>
+    <string name="tacc_status_syncing">מסנכרן...</string>
+    <string name="tacc_last_sync">סנכרון אחרון: %1$s</string>
+    <string name="tacc_connect">התחבר</string>
+    <string name="tacc_choose_list">בחר רשימות</string>
+    <string name="tacc_sync_now">סנכרן עכשיו</string>
+    <string name="tacc_disconnect">נתק</string>
+    <string name="tacc_pick_title">בחר רשימות</string>
+    <string name="tacc_pick_removed_warning">משימות של רשימות שהוסרו יימחקו מהטלפון הזה; הן יישארו ב-Google.</string>
+    <string name="tacc_pick_empty">לא נמצאו רשימות.</string>
+    <string name="tacc_pick_confirm">השתמש ברשימות</string>
+    <string name="tacc_cancel">ביטול</string>
+    <string name="tacc_disconnect_title">ניתוק %1$s</string>
+    <string name="tacc_disconnect_text">מה לעשות עם המשימות שלו?</string>
+    <string name="tacc_disconnect_remove">הסר את משימותיו מהטלפון</string>
+    <string name="tacc_disconnect_keep">השאר אותן כמשימות מקומיות</string>
+    <string name="tacc_default_group">ברירת מחדל למשימות חדשות</string>
+    <string name="tacc_default_list_label">רשימת ברירת מחדל למשימות חדשות</string>
+    <string name="tacc_list_default_mark">%1$s (ברירת מחדל)</string>
+    <string name="tacc_default_help">משימות חדשות יועברו למקום הנבחר כשהוא מחובר; אחרת הן יישארו מקומיות.</string>
+    <string name="tacc_error_generic">משהו השתבש. נסו שוב.</string>
+</resources>

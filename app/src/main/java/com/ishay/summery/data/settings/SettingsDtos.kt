@@ -4,6 +4,10 @@ import com.ishay.summery.domain.DiarizationSettings
 import com.ishay.summery.domain.ModelPrice
 import com.ishay.summery.domain.ProviderConfig
 import com.ishay.summery.domain.ProviderType
+import com.ishay.summery.domain.RemoteTaskList
+import com.ishay.summery.domain.TaskSettings
+import com.ishay.summery.domain.TaskSourceConfig
+import com.ishay.summery.domain.TaskSources
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -77,3 +81,41 @@ internal fun encodeDiarization(value: DiarizationSettings): String =
 internal fun decodeDiarization(raw: String?): DiarizationSettings =
     raw?.let { runCatching { settingsJson.decodeFromString(DiarizationDto.serializer(), it).toDomain() }.getOrNull() }
         ?: DiarizationSettings()
+
+@Serializable
+data class RemoteTaskListDto(val id: String, val title: String = "")
+
+@Serializable
+data class TaskSourceConfigDto(
+    val connected: Boolean = false,
+    val lists: List<RemoteTaskListDto> = emptyList(),
+    val defaultListId: String? = null,
+    val lastSyncAt: Long? = null,
+    val lastError: String? = null,
+)
+
+@Serializable
+data class TaskSettingsDto(
+    val defaultSource: String = TaskSources.LOCAL,
+    val sources: Map<String, TaskSourceConfigDto> = emptyMap(),
+)
+
+fun TaskSourceConfig.toDto() = TaskSourceConfigDto(
+    connected, lists.map { RemoteTaskListDto(it.id, it.title) }, defaultListId, lastSyncAt, lastError,
+)
+
+fun TaskSourceConfigDto.toDomain() = TaskSourceConfig(
+    connected, lists.map { RemoteTaskList(it.id, it.title) }, defaultListId, lastSyncAt, lastError,
+)
+
+fun TaskSettings.toDto() = TaskSettingsDto(defaultSource, sources.mapValues { it.value.toDto() })
+
+fun TaskSettingsDto.toDomain() = TaskSettings(defaultSource, sources.mapValues { it.value.toDomain() })
+
+internal fun encodeTasks(value: TaskSettings): String =
+    settingsJson.encodeToString(TaskSettingsDto.serializer(), value.toDto())
+
+/** Missing or corrupt JSON yields defaults. */
+internal fun decodeTasks(raw: String?): TaskSettings =
+    raw?.let { runCatching { settingsJson.decodeFromString(TaskSettingsDto.serializer(), it).toDomain() }.getOrNull() }
+        ?: TaskSettings()

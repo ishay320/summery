@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gsync_err_sync_failed">Google Tasks sync failed. Try again later.</string>
+    <string name="gsync_err_no_lists">Choose at least one Google task list.</string>
+    <string name="gsync_err_default_not_listed">The default list must be one of the chosen lists.</string>
+</resources>
