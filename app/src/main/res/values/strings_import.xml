@@ -19,7 +19,7 @@
     <string name="imp_min_duration">Minimum length in seconds (0 = off)</string>
     <string name="imp_only_callers">Only process calls from</string>
     <string name="imp_ignore_callers">Never process calls from</string>
-    <string name="imp_callers_helper">One name or number per line. Matched against the audio file name, ignoring case.</string>
+    <string name="imp_callers_helper">One name or phone number per line. Matched against the audio file name, ignoring case.</string>
     <string name="imp_mode_header">Processing</string>
     <string name="imp_mode_full">Full: transcript + summary</string>
     <string name="imp_mode_transcript">Transcript only, no AI</string>
@@ -27,4 +27,15 @@
 
     <!-- Manual actions -->
     <string name="imp_transcribe_only">Transcribe only (no AI summary)</string>
+
+    <!-- Contact picker -->
+    <string name="imp_contacts_choose">Choose from contacts</string>
+    <string name="imp_contacts_title">Choose contacts</string>
+    <string name="imp_contacts_permission_explain">To list your contacts, the app needs access to them. Names and numbers are only used to match call recordings on this phone.</string>
+    <string name="imp_contacts_allow">Allow</string>
+    <string name="imp_contacts_denied">Contacts access was denied. You can still type names or numbers by hand.</string>
+    <string name="imp_contacts_search">Search by name or number</string>
+    <string name="imp_contacts_empty">No contacts found.</string>
+    <string name="imp_contacts_confirm">Add</string>
+    <string name="imp_contacts_cancel">Cancel</string>
 </resources>

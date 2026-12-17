@@ -40,4 +40,31 @@ class ImportRulesTest {
         val rules = ImportRules(onlyCallers = listOf("JOHN"))
         assertEquals(AutoProcess.FULL, rules.decide("call_john_2026.mp3", 60_000))
     }
+
+    @Test
+    fun internationalNumberMatchesUnsavedCallerFile() {
+        val rules = ImportRules(onlyCallers = listOf("+972 50-123-4567"))
+        assertEquals(AutoProcess.FULL, rules.decide("Call recording 0501234567_261217_112911.m4a", 60_000))
+    }
+
+    @Test
+    fun differentNumberDoesNotMatch() {
+        val rules = ImportRules(ignoreCallers = listOf("+972 50-123-4568"))
+        assertEquals(AutoProcess.FULL, rules.decide("Call recording 0501234567_261217_112911.m4a", 60_000))
+        val only = ImportRules(onlyCallers = listOf("+972 50-123-4568"))
+        assertEquals(AutoProcess.NONE, only.decide("Call recording 0501234567_261217_112911.m4a", 60_000))
+    }
+
+    @Test
+    fun nameLineStillMatchesCaseInsensitively() {
+        val rules = ImportRules(onlyCallers = listOf("Alice"))
+        assertEquals(AutoProcess.FULL, rules.decide("Call recording alice_261217_112911.m4a", 60_000))
+    }
+
+    @Test
+    fun shortNumericLineIsTreatedAsName() {
+        val rules = ImportRules(onlyCallers = listOf("2024"))
+        assertEquals(AutoProcess.FULL, rules.decide("Meeting 2024 notes.m4a", 60_000))
+        assertEquals(AutoProcess.NONE, rules.decide("Call recording 0501234567_261217_112911.m4a", 60_000))
+    }
 }

@@ -20,7 +20,7 @@
     <string name="imp_min_duration">משך מינימלי בשניות (0 = כבוי)</string>
     <string name="imp_only_callers">לעבד רק שיחות מ־</string>
     <string name="imp_ignore_callers">לעולם לא לעבד שיחות מ־</string>
-    <string name="imp_callers_helper">שם או מספר בכל שורה. ההתאמה נעשית לפי שם קובץ האודיו, ללא הבחנה בין אותיות גדולות וקטנות.</string>
+    <string name="imp_callers_helper">שם או מספר טלפון בכל שורה. ההתאמה נעשית מול שם קובץ האודיו, ללא הבחנה בין אותיות גדולות וקטנות.</string>
     <string name="imp_mode_header">עיבוד</string>
     <string name="imp_mode_full">מלא: תמלול + סיכום</string>
     <string name="imp_mode_transcript">תמלול בלבד, ללא AI</string>
@@ -28,4 +28,15 @@
 
     <!-- Manual actions -->
     <string name="imp_transcribe_only">תמלול בלבד (ללא סיכום AI)</string>
+
+    <!-- Contact picker -->
+    <string name="imp_contacts_choose">בחירה מאנשי הקשר</string>
+    <string name="imp_contacts_title">בחירת אנשי קשר</string>
+    <string name="imp_contacts_permission_explain">כדי להציג את אנשי הקשר שלכם, האפליקציה צריכה לגשת אליהם. השמות והמספרים משמשים רק להתאמת הקלטות שיחות בטלפון הזה.</string>
+    <string name="imp_contacts_allow">לאפשר</string>
+    <string name="imp_contacts_denied">הגישה לאנשי הקשר נדחתה. אפשר עדיין להקליד שמות או מספרים ידנית.</string>
+    <string name="imp_contacts_search">חיפוש לפי שם או מספר</string>
+    <string name="imp_contacts_empty">לא נמצאו אנשי קשר.</string>
+    <string name="imp_contacts_confirm">הוספה</string>
+    <string name="imp_contacts_cancel">ביטול</string>
 </resources>

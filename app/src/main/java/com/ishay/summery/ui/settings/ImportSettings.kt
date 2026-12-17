@@ -7,6 +7,8 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,9 +19,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -147,6 +153,7 @@ private fun WatchedFolderItem(uriString: String, onRemove: () -> Unit) {
 
 @Composable
 private fun CallerField(label: String, names: List<String>, onCommit: (List<String>) -> Unit) {
+    var pickingContacts by remember { mutableStateOf(false) }
     DebouncedTextField(
         value = names.joinToString("\n"),
         onCommit = { text -> onCommit(text.split('\n')) },
@@ -156,6 +163,23 @@ private fun CallerField(label: String, names: List<String>, onCommit: (List<Stri
         minLines = 2,
         supportingText = stringResource(R.string.imp_callers_helper),
     )
+    Row(FieldModifier, horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = { pickingContacts = true }) {
+            Text(stringResource(R.string.imp_contacts_choose))
+        }
+    }
+    if (pickingContacts) {
+        ContactPickerDialog(
+            onDismiss = { pickingContacts = false },
+            onPicked = { picked ->
+                pickingContacts = false
+                val existing = names.filter { it.isNotBlank() }
+                val known = existing.mapTo(mutableSetOf()) { it.lowercase() }
+                val added = picked.map { it.trim() }.filter { it.isNotEmpty() && known.add(it.lowercase()) }
+                if (added.isNotEmpty()) onCommit(existing + added)
+            },
+        )
+    }
 }
 
 private fun AutoProcess.labelRes(): Int = when (this) {
