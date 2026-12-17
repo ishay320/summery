@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Watched folders -->
+    <string name="imp_folders_header">תיקיות במעקב</string>
+    <string name="imp_folders_empty">עדיין אין תיקיות. הוסיפו תיקייה כדי לייבא ממנה הקלטות אוטומטית.</string>
+    <string name="imp_folders_explain">הפנו את התיקיות לתיקיות הקלטת השיחות של חייגן הטלפון כדי שהשיחות ייובאו אוטומטית. קובצי אודיו חדשים שיופיעו בהן יועתקו לאפליקציה. האם יעובדו תלוי בכללים שלמטה.</string>
+    <string name="imp_folder_add">הוספת תיקייה</string>
+    <string name="imp_folder_remove">הפסקת מעקב אחר התיקייה</string>
+    <string name="imp_suggested_header">תיקיות מוצעות</string>
+    <string name="imp_suggested_hint">הבחירה תפתח את בוחר התיקיות במיקום הזה. יש לאשר את התיקייה כדי לאפשר לאפליקציה לגשת אליה.</string>
+    <plurals name="imp_folders_count">
+        <item quantity="one">תיקייה אחת</item>
+        <item quantity="two">שתי תיקיות</item>
+        <item quantity="other">%d תיקיות</item>
+    </plurals>
+
+    <!-- Import rules -->
+    <string name="imp_rules_header">כללי ייבוא</string>
+    <string name="imp_rules_explain">הקלטות שאינן עומדות בכללים עדיין מיובאות, אבל נשארות ללא עיבוד. אפשר לעבד אותן מאוחר יותר מתוך ההקלטה.</string>
+    <string name="imp_min_duration">משך מינימלי בשניות (0 = כבוי)</string>
+    <string name="imp_only_callers">לעבד רק שיחות מ־</string>
+    <string name="imp_ignore_callers">לעולם לא לעבד שיחות מ־</string>
+    <string name="imp_callers_helper">שם או מספר בכל שורה. ההתאמה נעשית לפי שם קובץ האודיו, ללא הבחנה בין אותיות גדולות וקטנות.</string>
+    <string name="imp_mode_header">עיבוד</string>
+    <string name="imp_mode_full">מלא: תמלול + סיכום</string>
+    <string name="imp_mode_transcript">תמלול בלבד, ללא AI</string>
+    <string name="imp_mode_none">ללא עיבוד אוטומטי, אבחר בעצמי</string>
+
+    <!-- Manual actions -->
+    <string name="imp_transcribe_only">תמלול בלבד (ללא סיכום AI)</string>
+</resources>

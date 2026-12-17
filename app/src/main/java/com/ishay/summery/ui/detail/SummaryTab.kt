@@ -58,6 +58,7 @@ fun SummaryTab(
     onSelectPreset: (String) -> Unit,
     onSummarize: (String?) -> Unit,
     onTranscribe: () -> Unit,
+    onTranscribeOnly: () -> Unit,
     onCancelTranscribe: () -> Unit,
     progressLog: List<String>,
     summaryStartedAt: Long?,
@@ -101,7 +102,10 @@ fun SummaryTab(
                 ),
             ) {
                 if (state.audioAvailable) {
-                    Button(onClick = onTranscribe) { Text(stringResource(R.string.detail_transcribe)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onTranscribe) { Text(stringResource(R.string.detail_transcribe)) }
+                        OutlinedButton(onClick = onTranscribeOnly) { Text(stringResource(R.string.imp_transcribe_only)) }
+                    }
                 }
             }
         }

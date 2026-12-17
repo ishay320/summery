@@ -348,6 +348,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                         onSelectPreset = viewModel::selectPreset,
                         onSummarize = viewModel::summarize,
                         onTranscribe = viewModel::transcribe,
+                        onTranscribeOnly = viewModel::transcribeOnly,
                         onCancelTranscribe = viewModel::cancelTranscription,
                         progressLog = progressLog,
                         summaryStartedAt = summaryStartedAt,

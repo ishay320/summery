@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -128,7 +129,7 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             SectionHeader(stringResource(R.string.set_group_import))
             NavRow(
                 stringResource(R.string.set_import_title),
-                if (s.watchedFolderUri == null) none else stringResource(R.string.set_import_active),
+                if (s.watchedFolderUris.isEmpty()) none else LocalContext.current.resources.getQuantityString(R.plurals.imp_folders_count, s.watchedFolderUris.size, s.watchedFolderUris.size),
             ) { onNavigate(ROUTE_IMPORT) }
 
             SectionHeader(stringResource(R.string.set_group_summarization))

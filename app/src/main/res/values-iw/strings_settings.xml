@@ -70,13 +70,6 @@
     <string name="set_options_delete_audio_desc">פרטיות: קובץ האודיו נמחק לאחר שנוצר תמלול. לא ניתן יהיה להשמיע או לתמלל מחדש.</string>
 
     <string name="set_import_title">ייבוא</string>
-    <string name="set_import_folder">תיקייה במעקב</string>
-    <string name="set_import_none">לא נבחרה תיקייה</string>
-    <string name="set_import_active">התיקייה במעקב אחר קובצי אודיו חדשים</string>
-    <string name="set_import_choose">בחירת תיקייה</string>
-    <string name="set_import_change">החלפת תיקייה</string>
-    <string name="set_import_clear">הפסקת מעקב</string>
-    <string name="set_import_explain">הפנו לתיקיית הקלטות השיחות של חייגן הטלפון כדי שהשיחות ייובאו אוטומטית. קובצי אודיו חדשים שיופיעו שם יועתקו לאפליקציה ויעובדו.</string>
 
     <string name="set_provider_title">ספק הסיכום</string>
     <string name="set_provider_section">ספק</string>

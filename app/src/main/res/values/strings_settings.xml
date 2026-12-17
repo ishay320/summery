@@ -73,13 +73,6 @@
 
     <!-- Import -->
     <string name="set_import_title">Import</string>
-    <string name="set_import_folder">Watched folder</string>
-    <string name="set_import_none">No folder selected</string>
-    <string name="set_import_active">Watching this folder for new audio</string>
-    <string name="set_import_choose">Choose folder</string>
-    <string name="set_import_change">Change folder</string>
-    <string name="set_import_clear">Stop watching</string>
-    <string name="set_import_explain">Point this at your phone dialer\'s call-recording folder so calls are imported automatically. New audio files that appear there are copied into the app and processed.</string>
 
     <!-- Provider -->
     <string name="set_provider_title">Summarization provider</string>

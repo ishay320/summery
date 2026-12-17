@@ -11,6 +11,8 @@ import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.RecordingImporter
+import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.decide
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +38,7 @@ class RecordingImporterImpl @Inject constructor(
     private val storage: AudioStorage,
     private val recordings: RecordingRepository,
     private val pipeline: Pipeline,
+    private val settings: SettingsRepository,
 ) : RecordingImporter {
 
     private class SourceInfo(val name: String?, val size: Long, val lastModified: Long)
@@ -43,11 +46,11 @@ class RecordingImporterImpl @Inject constructor(
     private val mutex = Mutex()
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
-    override suspend fun import(uri: Uri): Long = mutex.withLock {
-        withContext(Dispatchers.IO) { importLocked(uri) }
+    override suspend fun import(uri: Uri, fromWatchedFolder: Boolean): Long = mutex.withLock {
+        withContext(Dispatchers.IO) { importLocked(uri, fromWatchedFolder) }
     }
 
-    private suspend fun importLocked(uri: Uri): Long {
+    private suspend fun importLocked(uri: Uri, fromWatchedFolder: Boolean): Long {
         val info = querySource(uri)
         val key = sha256("$uri|${info.size}|${info.lastModified}")
         if (key in prefs.getStringSet(KEY_IMPORTED, emptySet()).orEmpty()) {
@@ -72,11 +75,16 @@ class RecordingImporterImpl @Inject constructor(
                     source = RecordingSource.IMPORT,
                     durationMs = duration,
                     createdAt = if (info.lastModified > 0) info.lastModified else System.currentTimeMillis(),
+                    sourceName = info.name,
                 ),
             )
             inserted = true
             rememberKey(key)
-            pipeline.onNewRecording(id)
+            if (fromWatchedFolder) {
+                pipeline.onNewRecording(id, settings.current().importRules.decide(info.name, duration))
+            } else {
+                pipeline.onNewRecording(id)
+            }
             return id
         } finally {
             if (!inserted) target.delete()

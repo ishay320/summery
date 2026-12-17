@@ -3,8 +3,19 @@
     <string name="upd_button">Update</string>
     <string name="upd_available">Version %1$s is available</string>
     <string name="upd_failed">Could not update the app.</string>
-    <string name="upd_failed_detail">Could not update the app: %1$s</string>
     <string name="upd_not_checked">Check for an update first.</string>
     <string name="upd_allow_installs">Allow installs from this app, then tap Update again.</string>
-    <string name="upd_install_failed">Could not install the update. Check your connection and try again.</string>
+    <string name="upd_size">Download size: %1$s MB</string>
+    <string name="upd_progress">%1$s of %2$s MB</string>
+    <string name="upd_progress_unknown">%1$s MB downloaded</string>
+    <string name="upd_download_install">Download and install</string>
+    <string name="upd_save">Save to Downloads</string>
+    <string name="upd_retry">Retry</string>
+    <string name="upd_saved">Saved to Downloads: %1$s</string>
+    <!-- data -->
+    <string name="upd_download_failed">Could not download the update</string>
+    <string name="upd_save_failed">Could not save the update to Downloads</string>
+    <string name="upd_not_downloaded">Download the update first.</string>
+    <string name="upd_install_error">Could not open the installer</string>
+    <string name="upd_install_failed">Could not install the update: %1$s</string>
 </resources>

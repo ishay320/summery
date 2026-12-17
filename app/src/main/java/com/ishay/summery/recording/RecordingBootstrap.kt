@@ -25,7 +25,7 @@ class RecordingBootstrap @Inject constructor(
         scope.launch { recovery.runOnce() }
         scope.launch {
             settings.settings
-                .distinctUntilChangedBy { it.watchedFolderUri }
+                .distinctUntilChangedBy { it.watchedFolderUris }
                 .collect { scheduler.apply(it) }
         }
     }

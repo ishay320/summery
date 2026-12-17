@@ -31,6 +31,8 @@ data class Recording(
     val presetId: String? = null,
     /** Last failure message (either stage), null when healthy. */
     val error: String? = null,
+    /** Original file name incl. extension when imported; null for mic recordings. */
+    val sourceName: String? = null,
 )
 
 data class Segment(
@@ -181,6 +183,20 @@ data class DiarizationSettings(
     val labelsInSummary: Boolean = true,
 )
 
+/** What happens automatically to an imported recording. FULL = today's behaviour (global autoTranscribe/autoSummarize flags). */
+enum class AutoProcess { FULL, TRANSCRIPT_ONLY, NONE }
+
+data class ImportRules(
+    /** 0 = off. Shorter recordings are imported but not auto-processed. */
+    val minDurationSec: Int = 0,
+    /** Non-empty: only recordings whose file name contains one of these (case-insensitive) are auto-processed. */
+    val onlyCallers: List<String> = emptyList(),
+    /** Recordings whose file name contains one of these (case-insensitive) are never auto-processed. */
+    val ignoreCallers: List<String> = emptyList(),
+    /** Applied to recordings that pass the rules above. */
+    val processing: AutoProcess = AutoProcess.FULL,
+)
+
 data class AppSettings(
     // transcription
     val activeModelId: String? = null,
@@ -191,8 +207,9 @@ data class AppSettings(
     /** Free text names/jargon fed to whisper as initial prompt. */
     val glossary: String = "",
     // import
-    /** SAF tree uri of a folder (e.g. the dialer's call-recording folder) to auto-import from; null = off. */
-    val watchedFolderUri: String? = null,
+    /** SAF tree uris of folders to auto-import from (e.g. the dialer's call-recording folders); empty = off. */
+    val watchedFolderUris: List<String> = emptyList(),
+    val importRules: ImportRules = ImportRules(),
     // summarization
     val provider: ProviderConfig = ProviderConfig(),
     val defaultPresetId: String = "meeting",

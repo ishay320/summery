@@ -8,8 +8,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.ishay.summery.data.di.SettingsStore
 import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.AutoProcess
+import com.ishay.summery.domain.ImportRules
 import com.ishay.summery.domain.ModelPrice
 import com.ishay.summery.domain.ProviderConfig
 import com.ishay.summery.domain.SettingsRepository
@@ -51,6 +54,12 @@ class SettingsRepositoryImpl @Inject constructor(
         val language = stringPreferencesKey("language")
         val glossary = stringPreferencesKey("glossary")
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
+        val watchedFolderUris = stringSetPreferencesKey("watchedFolderUris")
+        // watchedFolderUri above is the legacy single-folder key: read as fallback only, removed on write.
+        val importMinDurationSec = intPreferencesKey("importMinDurationSec")
+        val importOnlyCallers = stringPreferencesKey("importOnlyCallers")
+        val importIgnoreCallers = stringPreferencesKey("importIgnoreCallers")
+        val importProcessing = stringPreferencesKey("importProcessing")
         val provider = stringPreferencesKey("provider")
         val defaultPresetId = stringPreferencesKey("defaultPresetId")
         val prices = stringPreferencesKey("prices")
@@ -81,7 +90,8 @@ class SettingsRepositoryImpl @Inject constructor(
                 autoSubtitle = this[Keys.autoSubtitle] ?: d.autoSubtitle,
                 language = this[Keys.language] ?: d.language,
                 glossary = this[Keys.glossary] ?: d.glossary,
-                watchedFolderUri = this[Keys.watchedFolderUri],
+                watchedFolderUris = this[Keys.watchedFolderUris]?.takeIf { it.isNotEmpty() }?.toList()
+                    ?: listOfNotNull(this[Keys.watchedFolderUri]),
                 provider = this[Keys.provider]?.let { s ->
                     runCatching { json.decodeFromString(ProviderConfigDto.serializer(), s).toDomain() }.getOrNull()
                 } ?: d.provider,
@@ -96,6 +106,13 @@ class SettingsRepositoryImpl @Inject constructor(
                 deleteAudioAfterTranscribe = this[Keys.deleteAudioAfterTranscribe] ?: d.deleteAudioAfterTranscribe,
                 diarization = decodeDiarization(this[Keys.diarization]),
                 tasks = decodeTasks(this[Keys.tasks]),
+                importRules = ImportRules(
+                    minDurationSec = this[Keys.importMinDurationSec] ?: d.importRules.minDurationSec,
+                    onlyCallers = this[Keys.importOnlyCallers].toCallerList() ?: d.importRules.onlyCallers,
+                    ignoreCallers = this[Keys.importIgnoreCallers].toCallerList() ?: d.importRules.ignoreCallers,
+                    processing = AutoProcess.entries.firstOrNull { it.name == this[Keys.importProcessing] }
+                        ?: AutoProcess.FULL,
+                ),
             )
         }
 
@@ -110,7 +127,8 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.autoSubtitle] = s.autoSubtitle
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
-            setOrRemove(Keys.watchedFolderUri, s.watchedFolderUri)
+            this[Keys.watchedFolderUris] = s.watchedFolderUris.toSet()
+            remove(Keys.watchedFolderUri)
             this[Keys.provider] = json.encodeToString(ProviderConfigDto.serializer(), s.provider.toDto())
             this[Keys.defaultPresetId] = s.defaultPresetId
             this[Keys.prices] = json.encodeToString(pricesSerializer, s.prices.map(ModelPrice::toDto))
@@ -121,7 +139,15 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.deleteAudioAfterTranscribe] = s.deleteAudioAfterTranscribe
             this[Keys.diarization] = encodeDiarization(s.diarization)
             this[Keys.tasks] = encodeTasks(s.tasks)
+            this[Keys.importMinDurationSec] = s.importRules.minDurationSec
+            this[Keys.importOnlyCallers] = s.importRules.onlyCallers.joinToString("\n")
+            this[Keys.importIgnoreCallers] = s.importRules.ignoreCallers.joinToString("\n")
+            this[Keys.importProcessing] = s.importRules.processing.name
         }
+
+        /** Newline-separated caller list; blank entries dropped. Null when the key is absent. */
+        fun String?.toCallerList(): List<String>? =
+            this?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
 
         fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
             if (value == null) remove(key) else this[key] = value

@@ -3,8 +3,19 @@
     <string name="upd_button">עדכון</string>
     <string name="upd_available">גרסה %1$s זמינה</string>
     <string name="upd_failed">לא ניתן לעדכן את האפליקציה.</string>
-    <string name="upd_failed_detail">לא ניתן לעדכן את האפליקציה: %1$s</string>
     <string name="upd_not_checked">בדוק/י קודם אם יש עדכון.</string>
     <string name="upd_allow_installs">אפשר/י התקנה מהאפליקציה הזאת, ואז לחץ/י על עדכון שוב.</string>
-    <string name="upd_install_failed">לא ניתן להתקין את העדכון. בדוק/י את החיבור ונסה/י שוב.</string>
+    <string name="upd_size">גודל ההורדה: %1$s MB</string>
+    <string name="upd_progress">%1$s מתוך %2$s MB</string>
+    <string name="upd_progress_unknown">הורדו %1$s MB</string>
+    <string name="upd_download_install">הורדה והתקנה</string>
+    <string name="upd_save">שמירה להורדות</string>
+    <string name="upd_retry">נסה/י שוב</string>
+    <string name="upd_saved">נשמר בתיקיית ההורדות: %1$s</string>
+    <!-- data -->
+    <string name="upd_download_failed">לא ניתן להוריד את העדכון</string>
+    <string name="upd_save_failed">לא ניתן לשמור את העדכון בתיקיית ההורדות</string>
+    <string name="upd_not_downloaded">הורד/י את העדכון קודם.</string>
+    <string name="upd_install_error">לא ניתן לפתוח את מתקין העדכון</string>
+    <string name="upd_install_failed">לא ניתן להתקין את העדכון: %1$s</string>
 </resources>

@@ -125,7 +125,7 @@ interface RecorderController {
 
 /** Impl: recording slice. Copies the uri content into app storage, inserts a Recording, calls Pipeline.onNewRecording. */
 interface RecordingImporter {
-    suspend fun import(uri: Uri): Long
+    suspend fun import(uri: Uri, fromWatchedFolder: Boolean = false): Long
 }
 
 // ------------------------------------------------------------------ models slice
@@ -200,9 +200,10 @@ interface ProviderModelLister {
  * Workers take input Data keys from [WorkKeys].
  */
 interface Pipeline {
-    /** Called after a new recording/import is inserted. Applies the auto-* settings. */
-    fun onNewRecording(recordingId: Long)
-    fun transcribe(recordingId: Long)
+    /** Called after a new recording/import is inserted. Applies the auto-* settings. mode null/FULL = global settings; TRANSCRIPT_ONLY transcribes but never summarizes; NONE queues nothing. */
+    fun onNewRecording(recordingId: Long, mode: AutoProcess? = null)
+    /** summarize=false forces a transcript-only chain even when autoSummarize is on. */
+    fun transcribe(recordingId: Long, summarize: Boolean = true)
     fun summarize(recordingId: Long, presetId: String?)
     fun cancel(recordingId: Long)
     /** Runs speaker identification only (needs a transcript). Honors settings; chains nothing else. */
@@ -474,12 +475,22 @@ interface FeedbackRepository {
 
 // ------------------------------------------------------------------ app update
 
-data class AppUpdate(val version: String)
+data class AppUpdate(val version: String, val sizeBytes: Long = 0)
 
-/** Impl: data slice (GitHub Releases of the public repo; no sign-in). Both calls never throw except cancellation. */
+/** Impl: data slice (GitHub Releases of the public repo; no sign-in). No call throws except on cancellation. */
 interface UpdateChecker {
     /** Reads the latest GitHub Release; returns it when newer than this build, or null when up to date or unavailable. */
     suspend fun check(): AppUpdate?
-    /** Downloads and starts installing the release found by the last [check]. Failure carries a user-readable message. */
+    /**
+     * Downloads the APK found by [check] into the app cache. [onProgress] gets (bytesRead, totalBytes; -1 if unknown).
+     * A complete earlier download is reused. Failure message includes the cause. Cancellation-safe; deletes partial files.
+     */
+    suspend fun download(onProgress: (Long, Long) -> Unit): Result<Unit>
+    /**
+     * Hands the downloaded APK to the system PackageInstaller (session + user confirmation). First sends the user to
+     * 'Install unknown apps' settings if not allowed (Result.failure with a readable message). Failure message includes the cause.
+     */
     suspend fun install(): Result<Unit>
+    /** Copies the downloaded APK into the public Downloads folder (MediaStore.Downloads, no storage permission) and returns the saved file name. */
+    suspend fun saveToDownloads(): Result<String>
 }

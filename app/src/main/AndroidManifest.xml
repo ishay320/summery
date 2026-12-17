@@ -111,16 +111,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Update APK handed to the system installer (cache/updates/, see res/xml/update_paths.xml) -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/update_paths" />
-        </provider>
+        <!-- Install session status from GitHubUpdateChecker.install() (PackageInstaller). Not exported. -->
+        <receiver
+            android:name=".data.update.UpdateInstallReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.startup.InitializationProvider"

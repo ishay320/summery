@@ -18,13 +18,13 @@ class WatchedFolderScheduler @Inject constructor(
     /** Enqueues/cancels the periodic scan. A newly chosen folder only imports files that appear after the choice. */
     fun apply(settings: AppSettings) {
         val manager = WorkManager.getInstance(context)
-        val folder = settings.watchedFolderUri
-        if (folder == null) {
+        val folders = settings.watchedFolderUris
+        if (folders.isEmpty()) {
             manager.cancelUniqueWork(UNIQUE_NAME)
             state.clear()
             return
         }
-        if (state.folderUri != folder) state.reset(folder, System.currentTimeMillis())
+        state.retain(folders, System.currentTimeMillis())
         manager.enqueueUniquePeriodicWork(
             UNIQUE_NAME,
             ExistingPeriodicWorkPolicy.KEEP,

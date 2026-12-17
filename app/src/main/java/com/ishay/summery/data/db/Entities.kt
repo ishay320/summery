@@ -27,6 +27,7 @@ data class RecordingEntity(
     @ColumnInfo(defaultValue = "0") val numSpeakers: Int,
     val presetId: String?,
     val error: String?,
+    val sourceName: String?,
 )
 
 @Entity(

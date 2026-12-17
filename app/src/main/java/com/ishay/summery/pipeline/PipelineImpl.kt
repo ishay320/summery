@@ -12,6 +12,7 @@ import android.content.Context
 import com.ishay.summery.R
 import com.ishay.summery.diarize.DiarizeWorker
 import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.AutoProcess
 import com.ishay.summery.domain.Pipeline
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
@@ -46,18 +47,23 @@ class PipelineImpl @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onNewRecording(recordingId: Long) {
+    override fun onNewRecording(recordingId: Long, mode: AutoProcess?) {
+        if (mode == AutoProcess.NONE) return
         scope.launch {
             val s = settingsRepository.current()
-            if (!s.autoTranscribe) return@launch
             val transcribed = recordings.get(recordingId)?.transcriptStatus == StageStatus.DONE
-            enqueueFullChain(recordingId, s, ExistingWorkPolicy.KEEP, skipTranscribe = transcribed)
+            if (mode == AutoProcess.TRANSCRIPT_ONLY) {
+                enqueueFullChain(recordingId, s.copy(autoSummarize = false), ExistingWorkPolicy.KEEP, skipTranscribe = transcribed)
+            } else {
+                if (!s.autoTranscribe) return@launch
+                enqueueFullChain(recordingId, s, ExistingWorkPolicy.KEEP, skipTranscribe = transcribed)
+            }
         }
     }
 
-    override fun transcribe(recordingId: Long) {
+    override fun transcribe(recordingId: Long, summarize: Boolean) {
         scope.launch {
-            val s = settingsRepository.current()
+            val s = settingsRepository.current().let { if (summarize) it else it.copy(autoSummarize = false) }
             workManager.cancelUniqueWork(summarizeName(recordingId))
             workManager.cancelUniqueWork(speakersName(recordingId))
             transcripts.clear(recordingId)

@@ -16,6 +16,8 @@ data class PromptContext(
     val durationMs: Long,
     /** Transcript language code from settings (`he`, `en`, ...). */
     val languageCode: String,
+    /** Original file name of an imported recording; null for live recordings. */
+    val sourceName: String? = null,
 )
 
 @Singleton
@@ -29,6 +31,7 @@ class PromptBuilder @Inject constructor(
     /**
      * Renders [preset] into the user message. Placeholders are replaced in a single pass, so text inside
      * [transcriptBody] that looks like a placeholder is never expanded. Without `{{transcript}}` the body is appended.
+     * When the file name is known and `{{filename}}` is absent, a `Recording file name:` line is prepended.
      */
     fun build(
         preset: PromptPreset,
@@ -44,10 +47,13 @@ class PromptBuilder @Inject constructor(
             "duration" to formatDuration(context.durationMs),
             "language" to languageName(context.languageCode, hebrewUi = containsHebrew(template)),
             "transcript" to transcriptBody,
+            "filename" to context.sourceName.orEmpty(),
         )
-        val hasTranscript = PLACEHOLDER.findAll(template).any { it.groupValues[1].lowercase() == "transcript" }
+        val placeholders = PLACEHOLDER.findAll(template).map { it.groupValues[1].lowercase() }.toSet()
         val rendered = PLACEHOLDER.replace(template) { m -> values[m.groupValues[1].lowercase()] ?: m.value }
-        return if (hasTranscript) rendered else rendered + TRANSCRIPT_DELIMITER + transcriptBody
+        val message = if ("transcript" in placeholders) rendered else rendered + TRANSCRIPT_DELIMITER + transcriptBody
+        val fileName = context.sourceName?.takeIf { it.isNotBlank() }
+        return if (fileName != null && "filename" !in placeholders) "Recording file name: $fileName\n\n$message" else message
     }
 
     companion object {

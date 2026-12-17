@@ -70,6 +70,8 @@ import com.ishay.summery.domain.AppUpdate
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.ui.app.Permissions
+import com.ishay.summery.ui.app.UpdateDialog
+import com.ishay.summery.ui.app.UpdateUiState
 import com.ishay.summery.ui.app.UpdateViewModel
 import com.ishay.summery.ui.feedback.FeedbackDialog
 import com.ishay.summery.ui.library.components.InfoBanner
@@ -100,9 +102,8 @@ fun LibraryScreen(
     val speakerProgress by viewModel.speakerProgress.collectAsStateWithLifecycle()
     val needsLlm by viewModel.needsLlm.collectAsStateWithLifecycle()
     val updateViewModel: UpdateViewModel = hiltViewModel()
-    val update by updateViewModel.update.collectAsStateWithLifecycle()
-    val installing by updateViewModel.installing.collectAsStateWithLifecycle()
-    val updateError by updateViewModel.error.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val updateSaved by updateViewModel.saved.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val selecting = selection.isNotEmpty()
@@ -112,6 +113,7 @@ fun LibraryScreen(
     var pendingDelete by remember { mutableStateOf<Recording?>(null) }
     var renaming by remember { mutableStateOf<Recording?>(null) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
+    var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -169,12 +171,11 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(updateError) {
-        val error = updateError ?: return@LaunchedEffect
-        snackbar.showSnackbar(
-            if (error.isEmpty()) context.getString(R.string.upd_failed)
-            else context.getString(R.string.upd_failed_detail, error),
-        )
+    LaunchedEffect(updateSaved) {
+        val name = updateSaved ?: return@LaunchedEffect
+        showUpdateDialog = false
+        updateViewModel.dismissSaved()
+        snackbar.showSnackbar(context.getString(R.string.upd_saved, name))
     }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -248,9 +249,8 @@ fun LibraryScreen(
                 },
                 onOpenSettings = onOpenSettings,
                 onOpenFeedback = { showFeedback = true },
-                update = update,
-                installing = installing,
-                onInstallUpdate = updateViewModel::install,
+                updateState = updateState,
+                onOpenUpdate = { showUpdateDialog = true },
             )
         },
         bottomBar = {
@@ -323,6 +323,16 @@ fun LibraryScreen(
 
     if (showFeedback) {
         FeedbackDialog(onDismiss = { showFeedback = false })
+    }
+
+    if (showUpdateDialog) {
+        UpdateDialog(
+            state = updateState,
+            onDownloadInstall = updateViewModel::downloadAndInstall,
+            onSave = updateViewModel::saveToDownloads,
+            onCancel = updateViewModel::cancel,
+            onDismiss = { showUpdateDialog = false },
+        )
     }
 
     batchConfirm?.let { kind ->
@@ -423,9 +433,8 @@ private fun LibraryTopBar(
     onStopSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFeedback: () -> Unit,
-    update: AppUpdate?,
-    installing: Boolean,
-    onInstallUpdate: () -> Unit,
+    updateState: UpdateUiState,
+    onOpenUpdate: () -> Unit,
 ) {
     if (searching) {
         var text by rememberSaveable { mutableStateOf(query) }
@@ -476,27 +485,43 @@ private fun LibraryTopBar(
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.lib_settings))
                 }
-                if (update != null) {
-                    val availableDescription = stringResource(R.string.upd_available, update.version)
-                    if (installing) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        }
-                    } else {
-                        TextButton(
-                            onClick = onInstallUpdate,
-                            modifier = Modifier.semantics { contentDescription = availableDescription },
-                        ) { Text(stringResource(R.string.upd_button)) }
-                    }
+                when (updateState) {
+                    UpdateUiState.None -> Unit
+                    is UpdateUiState.Downloading -> UpdateProgressButton(updateState, onOpenUpdate)
+                    is UpdateUiState.Available -> UpdateButton(updateState.update, onOpenUpdate)
+                    is UpdateUiState.Downloaded -> UpdateButton(updateState.update, onOpenUpdate)
+                    is UpdateUiState.Failed -> UpdateButton(updateState.update, onOpenUpdate)
                 }
                 IconButton(onClick = onOpenFeedback) {
                     Icon(Icons.Filled.Feedback, contentDescription = stringResource(R.string.fb_button_desc))
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun UpdateButton(update: AppUpdate, onClick: () -> Unit) {
+    val description = stringResource(R.string.upd_available, update.version)
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description },
+    ) { Text(stringResource(R.string.upd_button)) }
+}
+
+@Composable
+private fun UpdateProgressButton(state: UpdateUiState.Downloading, onClick: () -> Unit) {
+    val description = stringResource(R.string.upd_available, state.update.version)
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
+        if (state.total > 0) {
+            CircularProgressIndicator(
+                progress = { (state.bytes.toFloat() / state.total).coerceIn(0f, 1f) },
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
     }
 }
 

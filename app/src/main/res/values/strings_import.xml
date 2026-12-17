@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Watched folders -->
+    <string name="imp_folders_header">Watched folders</string>
+    <string name="imp_folders_empty">No folders yet. Add a folder to import its recordings automatically.</string>
+    <string name="imp_folders_explain">Point these at your phone dialer\'s call-recording folders so calls are imported automatically. New audio files that appear in them are copied into the app. Whether they are processed depends on the rules below.</string>
+    <string name="imp_folder_add">Add folder</string>
+    <string name="imp_folder_remove">Stop watching this folder</string>
+    <string name="imp_suggested_header">Suggested folders</string>
+    <string name="imp_suggested_hint">Opens the folder picker at this location. Confirm the folder to give the app access to it.</string>
+    <plurals name="imp_folders_count">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+
+    <!-- Import rules -->
+    <string name="imp_rules_header">Import rules</string>
+    <string name="imp_rules_explain">Recordings that don\'t pass these rules are still imported, but left unprocessed. You can process them later from the recording.</string>
+    <string name="imp_min_duration">Minimum length in seconds (0 = off)</string>
+    <string name="imp_only_callers">Only process calls from</string>
+    <string name="imp_ignore_callers">Never process calls from</string>
+    <string name="imp_callers_helper">One name or number per line. Matched against the audio file name, ignoring case.</string>
+    <string name="imp_mode_header">Processing</string>
+    <string name="imp_mode_full">Full: transcript + summary</string>
+    <string name="imp_mode_transcript">Transcript only, no AI</string>
+    <string name="imp_mode_none">Don\'t process automatically, I\'ll choose</string>
+
+    <!-- Manual actions -->
+    <string name="imp_transcribe_only">Transcribe only (no AI summary)</string>
+</resources>

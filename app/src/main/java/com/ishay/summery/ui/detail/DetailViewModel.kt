@@ -243,11 +243,15 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun transcribe() {
+    fun transcribe() = startTranscription(summarize = true)
+
+    fun transcribeOnly() = startTranscription(summarize = false)
+
+    private fun startTranscription(summarize: Boolean) {
         withId { id ->
             recordings.setTranscriptStatus(id, StageStatus.QUEUED)
             try {
-                pipeline.transcribe(id)
+                pipeline.transcribe(id, summarize)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

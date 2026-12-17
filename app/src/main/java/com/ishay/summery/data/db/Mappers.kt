@@ -26,6 +26,7 @@ fun RecordingEntity.toDomain() = Recording(
     numSpeakers = numSpeakers,
     presetId = presetId,
     error = error,
+    sourceName = sourceName,
 )
 
 fun Recording.toEntity() = RecordingEntity(
@@ -43,6 +44,7 @@ fun Recording.toEntity() = RecordingEntity(
     numSpeakers = numSpeakers,
     presetId = presetId,
     error = error,
+    sourceName = sourceName,
 )
 
 fun SegmentEntity.toDomain() = Segment(startMs = startMs, endMs = endMs, text = text, speaker = speaker)

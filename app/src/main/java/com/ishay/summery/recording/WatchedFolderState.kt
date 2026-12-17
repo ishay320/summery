@@ -5,29 +5,39 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Which folder was last scanned and the lastModified high-water mark of what was handled. */
+/** Per watched folder: the lastModified high-water mark of what was handled. Folders no longer watched are dropped. */
 @Singleton
 class WatchedFolderState @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val prefs = context.getSharedPreferences("recording_watched_folder", Context.MODE_PRIVATE)
 
-    val folderUri: String? get() = prefs.getString(KEY_FOLDER, null)
+    /** The mark of [folderUri], or null when the folder is not in the state. */
+    fun highWaterMs(folderUri: String): Long? {
+        val key = keyOf(folderUri)
+        return if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+    }
 
-    var highWaterMs: Long
-        get() = prefs.getLong(KEY_MARK, 0L)
-        set(value) = prefs.edit().putLong(KEY_MARK, value).apply()
+    fun setHighWaterMs(folderUri: String, highWaterMs: Long) {
+        prefs.edit().putLong(keyOf(folderUri), highWaterMs).apply()
+    }
 
-    fun reset(folderUri: String, highWaterMs: Long) {
-        prefs.edit().putString(KEY_FOLDER, folderUri).putLong(KEY_MARK, highWaterMs).apply()
+    /** Keeps only [folderUris]; a folder new to the state starts at [now] so only files appearing later are imported. */
+    fun retain(folderUris: List<String>, now: Long) {
+        val wanted = folderUris.map(::keyOf).toSet()
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it !in wanted }.forEach { editor.remove(it) }
+        wanted.filter { !prefs.contains(it) }.forEach { editor.putLong(it, now) }
+        editor.apply()
     }
 
     fun clear() {
         prefs.edit().clear().apply()
     }
 
+    private fun keyOf(folderUri: String) = KEY_PREFIX + folderUri
+
     private companion object {
-        const val KEY_FOLDER = "folder_uri"
-        const val KEY_MARK = "high_water_ms"
+        const val KEY_PREFIX = "mark:"
     }
 }
