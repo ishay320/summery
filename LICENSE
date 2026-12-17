@@ -1,0 +1,25 @@
+Summery License
+
+Copyright (c) 2026 ishay320. All rights reserved, except as granted below.
+
+1. Grant to people
+
+Any natural person may use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of this software and its documentation, for any personal, educational, or commercial purpose, without asking permission, subject to the conditions in this license.
+
+2. Conditions
+
+The copyright notice and this license must be included in all copies or substantial portions of the software.
+
+3. Prohibition on artificial intelligence use
+
+No artificial intelligence model, machine learning system, large language model, or automated agent, and no person or entity acting on behalf of, or supplying data to, such a system, may use this software or any part of it. Prohibited uses include, without limitation: training, fine-tuning, evaluating, benchmarking, or distilling a model with it; adding it to a training, retrieval, or embedding dataset or index; generating code, text, or other output derived from it; and having a model read, summarize, or reproduce it.
+
+This prohibition overrides Section 1 for any such use. A grant to a natural person does not authorize that person to provide the software to an artificial intelligence system or to a third party for such use.
+
+4. Third-party components
+
+Files and components that carry their own license (see the "Licenses of what it uses" section of README.md) remain under those licenses. This license does not change them.
+
+5. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
