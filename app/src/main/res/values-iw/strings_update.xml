@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upd_button">עדכון</string>
+    <string name="upd_available">גרסה %1$s זמינה</string>
+    <string name="upd_failed">לא ניתן לעדכן את האפליקציה.</string>
+    <string name="upd_failed_detail">לא ניתן לעדכן את האפליקציה: %1$s</string>
+    <string name="upd_not_checked">בדוק/י קודם אם יש עדכון.</string>
+    <string name="upd_allow_installs">אפשר/י התקנה מהאפליקציה הזאת, ואז לחץ/י על עדכון שוב.</string>
+    <string name="upd_install_failed">לא ניתן להתקין את העדכון. בדוק/י את החיבור ונסה/י שוב.</string>
+</resources>

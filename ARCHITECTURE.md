@@ -145,3 +145,19 @@ Contracts.kt (TaskRepository sync semantics, TaskSyncStore, TaskSource, TaskSync
 | sync manager | tasks/sync/**, bootstrap, default source in AI runner + summary->tasks |
 | settings ui | ui/settings/TaskAccountsSettings.kt |
 | tasks ui | ui/tasks (badge, filter, sync button, source choice/move) |
+
+## Feedback to the developer
+Sent only when the user presses Send in the Feedback dialog, opened from the Feedback button in the LibraryScreen top bar. No opt-in setting. Contract: `FeedbackType`, `FeedbackRepository.send(type, text, photo: Uri?)` (domain/Contracts.kt).
+The data impl writes one anonymous Firestore document to collection `feedback`: `type` (enum name), `text` (trimmed, 1..2000 chars), `appVersion`, `createdAt` (server timestamp), and optional `photo` (base64 NO_WRAP of a compressed JPEG, at most 900_000 chars).
+No transcripts, recordings or device ids are sent. Backend rules (create-only, exactly those keys): `firebase/firestore.rules`; setup in README ("Feedback backend").
+
+| Slice | Paths | Work |
+|---|---|---|
+| data | data/feedback (FirestoreFeedbackRepository), data/di | Firestore write with validation, photo JPEG compression and base64 encoding |
+| ui/feedback | ui/feedback (FeedbackDialog, its ViewModel), strings `fb_`; LibraryScreen top-bar button | message field, type picker, optional single photo, send with result message |
+
+## App updates (GitHub Releases)
+Update check: `data/update` (UpdateChecker impl) queries `api.github.com` unauthenticated for the latest release of the public repo `ishay320/summery`, silently at app start.
+The release tag is `build-<N>` (N = `versionCode`). If N > installed `versionCode`, the Update button in LibraryScreen is shown; `ui/app/UpdateViewModel` drives it.
+Tapping Update downloads the release `.apk` and opens the Android installer (user allows *Install unknown apps* once). No account, no sign-in. Contract: `AppUpdate`, `UpdateChecker` (domain/Contracts.kt).
+

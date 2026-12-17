@@ -18,11 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +56,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -62,9 +66,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
+import com.ishay.summery.domain.AppUpdate
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.ui.app.Permissions
+import com.ishay.summery.ui.app.UpdateViewModel
+import com.ishay.summery.ui.feedback.FeedbackDialog
 import com.ishay.summery.ui.library.components.InfoBanner
 import com.ishay.summery.ui.library.components.LibraryIcons
 import com.ishay.summery.ui.library.components.RecorderBar
@@ -92,6 +99,10 @@ fun LibraryScreen(
     val speakersEnabled by viewModel.speakersEnabled.collectAsStateWithLifecycle()
     val speakerProgress by viewModel.speakerProgress.collectAsStateWithLifecycle()
     val needsLlm by viewModel.needsLlm.collectAsStateWithLifecycle()
+    val updateViewModel: UpdateViewModel = hiltViewModel()
+    val update by updateViewModel.update.collectAsStateWithLifecycle()
+    val installing by updateViewModel.installing.collectAsStateWithLifecycle()
+    val updateError by updateViewModel.error.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val selecting = selection.isNotEmpty()
@@ -100,6 +111,7 @@ fun LibraryScreen(
     var batchConfirm by remember { mutableStateOf<BatchConfirm?>(null) }
     var pendingDelete by remember { mutableStateOf<Recording?>(null) }
     var renaming by remember { mutableStateOf<Recording?>(null) }
+    var showFeedback by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -155,6 +167,14 @@ fun LibraryScreen(
         if (state is RecorderState.Error) {
             snackbar.showSnackbar(context.getString(R.string.lib_recording_error, state.message))
         }
+    }
+
+    LaunchedEffect(updateError) {
+        val error = updateError ?: return@LaunchedEffect
+        snackbar.showSnackbar(
+            if (error.isEmpty()) context.getString(R.string.upd_failed)
+            else context.getString(R.string.upd_failed_detail, error),
+        )
     }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -227,6 +247,10 @@ fun LibraryScreen(
                     viewModel.setQuery("")
                 },
                 onOpenSettings = onOpenSettings,
+                onOpenFeedback = { showFeedback = true },
+                update = update,
+                installing = installing,
+                onInstallUpdate = updateViewModel::install,
             )
         },
         bottomBar = {
@@ -295,6 +319,10 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showFeedback) {
+        FeedbackDialog(onDismiss = { showFeedback = false })
     }
 
     batchConfirm?.let { kind ->
@@ -394,6 +422,10 @@ private fun LibraryTopBar(
     onStartSearch: () -> Unit,
     onStopSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenFeedback: () -> Unit,
+    update: AppUpdate?,
+    installing: Boolean,
+    onInstallUpdate: () -> Unit,
 ) {
     if (searching) {
         var text by rememberSaveable { mutableStateOf(query) }
@@ -443,6 +475,25 @@ private fun LibraryTopBar(
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.lib_settings))
+                }
+                if (update != null) {
+                    val availableDescription = stringResource(R.string.upd_available, update.version)
+                    if (installing) {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onInstallUpdate,
+                            modifier = Modifier.semantics { contentDescription = availableDescription },
+                        ) { Text(stringResource(R.string.upd_button)) }
+                    }
+                }
+                IconButton(onClick = onOpenFeedback) {
+                    Icon(Icons.Filled.Feedback, contentDescription = stringResource(R.string.fb_button_desc))
                 }
             },
         )

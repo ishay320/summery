@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_title">Send feedback</string>
+    <string name="fb_button_desc">Send feedback</string>
+    <string name="fb_disclosure">Sending feedback shares the text you type, the photo you attach (if any), the app version and the time with the developer through Google Firebase. Recordings and transcripts are never sent.</string>
+    <string name="fb_type_suggestion">Suggestion</string>
+    <string name="fb_type_bug">Bug</string>
+    <string name="fb_type_other">Other</string>
+    <string name="fb_text_label">Your feedback</string>
+    <string name="fb_counter">%1$d/%2$d</string>
+    <string name="fb_attach">Attach photo</string>
+    <string name="fb_photo_thumbnail">Attached photo</string>
+    <string name="fb_remove_photo">Remove photo</string>
+    <string name="fb_send">Send</string>
+    <string name="fb_failed">Could not send feedback: %1$s</string>
+</resources>

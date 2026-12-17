@@ -13,3 +13,5 @@ build/
 *.jks
 /app/libs/*.aar
 .kotlin/
+/.github-token
+/app/google-services.json

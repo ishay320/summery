@@ -463,3 +463,23 @@ interface VoiceCommandController {
     fun dismiss()
     fun undoLast()
 }
+
+enum class FeedbackType { SUGGESTION, BUG, OTHER }
+
+/** Impl: data slice (Firestore). Sends one anonymous feedback document; never includes transcripts, recordings or device ids. */
+interface FeedbackRepository {
+    /** [photo] is an optional content Uri picked by the user. Fails with a user-readable message. */
+    suspend fun send(type: FeedbackType, text: String, photo: Uri? = null): Result<Unit>
+}
+
+// ------------------------------------------------------------------ app update
+
+data class AppUpdate(val version: String)
+
+/** Impl: data slice (GitHub Releases of the public repo; no sign-in). Both calls never throw except cancellation. */
+interface UpdateChecker {
+    /** Reads the latest GitHub Release; returns it when newer than this build, or null when up to date or unavailable. */
+    suspend fun check(): AppUpdate?
+    /** Downloads and starts installing the release found by the last [check]. Failure carries a user-readable message. */
+    suspend fun install(): Result<Unit>
+}

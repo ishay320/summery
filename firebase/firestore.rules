@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Anonymous app feedback: create-only, exactly these fields (photo optional). Read it in the Firebase console.
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['type', 'text', 'appVersion', 'createdAt', 'photo'])
+        && request.resource.data.type in ['SUGGESTION', 'BUG', 'OTHER']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.appVersion is string
+        && request.resource.data.appVersion.size() <= 32
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 900000))
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

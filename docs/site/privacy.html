@@ -8,8 +8,8 @@
 </head>
 <body>
 <h1>Privacy policy</h1>
-<p>Last updated: 2026-12-01</p>
-<p>Summery is a personal app. The developer runs no server and receives no data from the app.</p>
+<p>Last updated: 2026-12-17</p>
+<p>Summery is a personal app. The developer runs no server and receives no data from the app, except the optional feedback you choose to send (see below).</p>
 
 <h2>Data stored on your phone</h2>
 <p>Recordings, transcripts, summaries, tasks and settings are stored only in the app's private storage on your phone. API keys you enter are stored encrypted on the device.</p>
@@ -18,13 +18,15 @@
 <ul>
 <li><strong>AI provider you choose</strong> (Gemini, an OpenAI-compatible server, or Anthropic): transcript text, and for task commands the spoken command text and your open task titles, are sent to the provider you configured, using your own API key. Audio is never sent.</li>
 <li><strong>Google Tasks</strong> (only if you connect it): the app uses the scope <code>https://www.googleapis.com/auth/tasks</code> to read, create, update and delete tasks in the task lists you select, so they match the copy on your phone. This data goes only between your phone and Google. It is not shared with anyone else and not used for advertising.</li>
+<li><strong>Feedback to the developer</strong> (only if you write one and press send in the Feedback dialog; nothing is sent otherwise): the text you type, the type you pick (suggestion, bug or other), an optional photo you choose to attach, the app version and a timestamp are stored in Google Firebase Firestore, operated by Google as the developer's processor. The photo is compressed to JPEG before it is sent. The message is anonymous: no transcripts, recordings, account, or device identifier are sent. Do not put personal information in it, and do not attach photos of sensitive content. It is used only to improve the app and is not shared or used for advertising.</li>
+<li><strong>GitHub</strong> (update check): at app start the app asks the GitHub API (<code>api.github.com</code>, no account or sign-in) for the latest release of the public repository <code>ishay320/summery</code>. If you tap Update, the app downloads that release's APK from GitHub. GitHub receives only what any HTTPS request reveals, such as your IP address. The app sends no other data and no identifier.</li>
 </ul>
 
 <h2>Google API Services User Data Policy</h2>
 <p>Summery's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
 <h2>Your control</h2>
-<p>You can disconnect Google Tasks at any time in the app (Settings, Task accounts), which also revokes the app's access. You can also remove access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Uninstalling the app deletes all data stored on the phone.</p>
+<p>You can disconnect Google Tasks at any time in the app (Settings, Task accounts), which also revokes the app's access. You can also remove access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Feedback is sent only when you press send, and individual messages cannot be matched to you afterwards because they carry no identifier. Uninstalling the app deletes all data stored on the phone.</p>
 
 <h2>Contact</h2>
 <p>ishay320 (replace with your contact email).</p>

@@ -19,6 +19,7 @@ import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.TranscriptDao
 import com.ishay.summery.data.db.UsageDao
 import com.ishay.summery.data.db.TaskDao
+import com.ishay.summery.data.feedback.FirestoreFeedbackRepository
 import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
 import com.ishay.summery.data.repo.RecordingRepositoryImpl
 import com.ishay.summery.data.repo.SummaryRepositoryImpl
@@ -27,6 +28,8 @@ import com.ishay.summery.data.repo.UsageRepositoryImpl
 import com.ishay.summery.data.repo.TaskRepositoryImpl
 import com.ishay.summery.data.repo.TaskSyncStoreImpl
 import com.ishay.summery.data.settings.SettingsRepositoryImpl
+import com.ishay.summery.data.update.GitHubUpdateChecker
+import com.ishay.summery.domain.FeedbackRepository
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
@@ -35,6 +38,7 @@ import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.UsageRepository
 import com.ishay.summery.domain.TaskRepository
 import com.ishay.summery.domain.TaskSyncStore
+import com.ishay.summery.domain.UpdateChecker
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -63,6 +67,8 @@ abstract class DataModule {
     @Binds abstract fun usage(impl: UsageRepositoryImpl): UsageRepository
     @Binds abstract fun tasks(impl: TaskRepositoryImpl): TaskRepository
     @Binds abstract fun taskSync(impl: TaskSyncStoreImpl): TaskSyncStore
+    @Binds abstract fun feedback(impl: FirestoreFeedbackRepository): FeedbackRepository
+    @Binds abstract fun updateChecker(impl: GitHubUpdateChecker): UpdateChecker
 
     companion object {
         @Provides @Singleton

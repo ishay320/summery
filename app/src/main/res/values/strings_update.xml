@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upd_button">Update</string>
+    <string name="upd_available">Version %1$s is available</string>
+    <string name="upd_failed">Could not update the app.</string>
+    <string name="upd_failed_detail">Could not update the app: %1$s</string>
+    <string name="upd_not_checked">Check for an update first.</string>
+    <string name="upd_allow_installs">Allow installs from this app, then tap Update again.</string>
+    <string name="upd_install_failed">Could not install the update. Check your connection and try again.</string>
+</resources>

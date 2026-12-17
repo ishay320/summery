@@ -7,6 +7,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized.
 - Transcription runs on the device: **Zipformer-2 66M Hebrew** (default, fast) or **Whisper large-v3-turbo (ivrit.ai)**, both downloaded from Settings.
 - Speaker identification uses sherpa-onnx (pyannote segmentation 3.0 + wespeaker ResNet34-LM).
 - Only transcript text goes to the LLM you configure (Gemini, any OpenAI-compatible server, or Anthropic). Audio never leaves the phone.
+- Feedback (the **Feedback** button on the main screen) sends only what you write, the type you pick, an optional photo you attach, the app version and a timestamp to Google Firebase Firestore, and only when you press Send. No transcripts, recordings or device identifiers are included.
+- Updates: at app start the app silently checks GitHub Releases of the public repo `ishay320/summery`. If a newer build exists, an **Update** button appears on the main screen (see [Updates](#updates)).
 
 ## Quick start on this PC (ishay320's machine)
 
@@ -125,7 +127,28 @@ You can also copy the APK to the phone and open it there (allow *Install unknown
 2. **Settings → Transcription:** pick the engine and download its model over Wi-Fi (Zipformer ≈ 72 MB, default; Whisper turbo q5_0 ≈ 574 MB).
 3. **Settings → Summarization provider:** choose a provider, paste your API key, tap *Fetch models* and pick one. Keys are stored in the Android Keystore.
 4. Optional: **Settings → Speaker identification** → turn it on and download the two small models (6 MB + 26 MB).
-5. Record, or import audio (file picker, "Share" from another app, or a watched folder such as your dialer's call-recording folder).
+5. Optional: to send a suggestion or bug report, use the **Feedback** button at the top of the main screen (see [Feedback backend](#feedback-backend-firebase)). Nothing is sent unless you press Send.
+6. Record, or import audio (file picker, "Share" from another app, or a watched folder such as your dialer's call-recording folder).
+
+## Updates
+
+At app start the app silently asks the GitHub API (`api.github.com`, unauthenticated) for the latest release of the public repo `ishay320/summery`. The release tag is `build-<N>`, where `N` is the app's `versionCode`. If `N` is greater than the installed version, an **Update** button appears on the main screen. Tapping it downloads the release's `.apk` from GitHub and opens the Android installer. The first time, allow *Install unknown apps* for Summery when Android asks.
+
+There is no account and no sign-in. The only data involved is what any HTTPS request reveals to GitHub, such as your IP address.
+
+## Releasing an update
+
+1. Bump `versionCode` in `app/build.gradle.kts`.
+2. Export a fine-grained GitHub token with *Contents: read and write* on `ishay320/summery`: `export GITHUB_TOKEN=...`
+3. Run `scripts/release.sh "notes"`.
+
+## Feedback backend (Firebase)
+
+The in-app feedback writes one anonymous document per message to the Firestore collection `feedback` (fields `type`, `text`, `appVersion`, `createdAt`, and the optional `photo`: a compressed JPEG stored as base64 text).
+
+1. Put your Firebase project's `app/google-services.json` in place (the build needs it; it is the Firebase config for package `com.ishay.summery`).
+2. In the Firebase console, create a Firestore database. Publish [`firebase/firestore.rules`](firebase/firestore.rules) either by pasting the file in Firestore Database → Rules and *Publish*, or from the project root with `npx firebase-tools deploy --only firestore:rules`. The rules allow only creating `feedback` documents with exactly those fields; nothing can be read, changed or deleted from the app.
+3. Read the feedback in the Firebase console: Firestore Database → Data → `feedback`.
 
 ## Troubleshooting
 

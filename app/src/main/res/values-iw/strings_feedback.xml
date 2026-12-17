@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fb_title">שליחת משוב</string>
+    <string name="fb_button_desc">שליחת משוב</string>
+    <string name="fb_disclosure">בשליחת משוב, הטקסט שהקלדתם, התמונה המצורפת (אם צירפתם), גרסת האפליקציה והשעה נשלחים למפתח דרך Google Firebase. הקלטות ותמלולים לעולם לא נשלחים.</string>
+    <string name="fb_type_suggestion">הצעה</string>
+    <string name="fb_type_bug">באג</string>
+    <string name="fb_type_other">אחר</string>
+    <string name="fb_text_label">המשוב שלכם</string>
+    <string name="fb_counter">%1$d/%2$d</string>
+    <string name="fb_attach">צירוף תמונה</string>
+    <string name="fb_photo_thumbnail">תמונה מצורפת</string>
+    <string name="fb_remove_photo">הסרת התמונה</string>
+    <string name="fb_send">שליחה</string>
+    <string name="fb_failed">לא ניתן לשלוח את המשוב: %1$s</string>
+</resources>
