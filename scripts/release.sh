@@ -11,6 +11,7 @@ REPO=ishay320/summery
 code=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -1)
 name=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
 [ -n "$code" ] && [ -n "$name" ] || { echo "cannot read versionCode/versionName" >&2; exit 1; }
+[[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "versionName must be num.num.num, got '$name'" >&2; exit 1; }
 tag="build-$code"
 api=https://api.github.com/repos/$REPO
 auth=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json")
