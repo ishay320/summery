@@ -1,7 +1,7 @@
 # Summery
 
-Personal Android app (sideload only) for Hebrew meetings and phone calls:
-record or import audio, transcribe it on the phone, identify speakers, and summarize with an LLM.
+Personal Android app (sideload only) for Hebrew meetings and phone calls. You record or import audio; the phone transcribes it and identifies the speakers; an LLM you configure summarizes the transcript.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized.
 
 - Transcription runs on the device: **Zipformer-2 66M Hebrew** (default, fast) or **Whisper large-v3-turbo (ivrit.ai)**, both downloaded from Settings.
@@ -9,39 +9,6 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized.
 - Only transcript text goes to the LLM you configure (Gemini, any OpenAI-compatible server, or Anthropic). Audio never leaves the phone.
 - Feedback (the **Feedback** button on the main screen) sends only what you write, the type you pick, an optional photo you attach, the app version and a timestamp to Google Firebase Firestore, and only when you press Send. No transcripts, recordings or device identifiers are included.
 - Updates: at app start the app silently checks GitHub Releases of the public repo `ishay320/summery`. If a newer build exists, an **Update** button appears on the main screen (see [Updates](#updates)).
-
-## Quick start on this PC (ishay320's machine)
-
-Everything is already installed here; these are the exact commands.
-
-| What | Where |
-|---|---|
-| Project | `/home/ishay320/Desktop/private/summery` |
-| JDK 17 (use this one; the system JDK is 27 and will not work) | `/home/ishay320/Desktop/private/fair_guard/jdk-17.0.20.1+1` |
-| Android SDK (`sdk.dir` is already set in `local.properties`) | `/home/ishay320/Android/Sdk` (platforms 34 and 35, NDK 27.2.12479018, CMake 3.22.1) |
-| `adb`, `g++`, `clang++` | `/usr/bin` |
-
-```sh
-cd /home/ishay320/Desktop/private/summery
-export JAVA_HOME=/home/ishay320/Desktop/private/fair_guard/jdk-17.0.20.1+1
-
-# build (first time: several minutes; later: seconds to a minute)
-./gradlew :app:assembleDebug
-
-# phone connected by USB with USB debugging on (Galaxy S22)
-adb devices
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-# optional: tests, and build+install in one step
-./gradlew :app:testDebugUnitTest
-./gradlew :app:installDebug
-```
-
-Notes for this setup:
-
-- The phone must show as `device` in `adb devices`. If it shows `unauthorized`, accept the "Allow USB debugging?" prompt on the phone; if nothing is listed, switch USB debugging off and on (Samsung: Auto Blocker must be off).
-- The sherpa-onnx library is already at `app/libs/sherpa-onnx-2.0.3.aar`; if it is deleted the build downloads it again.
-- Git: the work is on the `master` branch (there is no `main`) and there is no remote configured.
 
 ## Requirements
 
@@ -71,7 +38,7 @@ sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmak
    sdk.dir=/home/you/Android/Sdk
    ```
 
-2. Use JDK 17 for Gradle:
+2. Set `JAVA_HOME` to the JDK 17 from [Requirements](#requirements):
 
    ```sh
    export JAVA_HOME=/path/to/jdk-17
@@ -158,6 +125,10 @@ The in-app feedback writes one anonymous document per message to the Firestore c
 - **Native build says `whisper_vulkan skipped`:** a host C++ compiler or the NDK `glslc` is missing. The app still works on the CPU. See `whisper/README-vulkan.md`.
 - **Download of sherpa-onnx fails:** check the internet connection; delete `app/libs/*.aar` and rebuild.
 - **App closes on speaker identification or GPU use:** both run in separate processes and report a failure message instead; look at `adb logcat` for the tags `WhisperAccel`, `LiveAsr`, `Asr` and `DiarizeWorker`.
+
+## License
+
+Summery is licensed under the terms in [LICENSE](LICENSE). The third-party components listed below keep their own licenses.
 
 ## Licenses of what it uses
 

@@ -15,3 +15,4 @@ build/
 .kotlin/
 /.github-token
 /app/google-services.json
+/LOCAL_SETUP.md
