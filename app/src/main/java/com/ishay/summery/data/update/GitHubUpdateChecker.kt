@@ -10,7 +10,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
-import com.ishay.summery.BuildConfig
 import com.ishay.summery.R
 import com.ishay.summery.domain.AppUpdate
 import com.ishay.summery.domain.UpdateChecker
@@ -37,6 +36,7 @@ import okhttp3.Request
 private data class Release(
     @SerialName("tag_name") val tagName: String,
     val name: String? = null,
+    val body: String? = null,
     val assets: List<Asset> = emptyList(),
 )
 
@@ -72,15 +72,23 @@ class GitHubUpdateChecker @Inject constructor(
     /** The release found by the last [check]; null when that check found no update. */
     @Volatile private var found: Found? = null
 
+    /** Read at runtime: BuildConfig.VERSION_CODE is inlined at compile time and goes stale in incremental builds. */
+    private fun installedVersionCode(): Int =
+        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+
+    /** The release name without a trailing build number, e.g. "1.3 (4)" -> "1.3". */
+    private fun versionLabel(release: Release): String =
+        release.name.orEmpty().replace(TRAILING_BUILD_NUMBER, "").ifBlank { release.tagName }
+
     override suspend fun check(): AppUpdate? {
         found = null
         return try {
             val release = fetchLatestRelease() ?: return null
             val versionCode = release.tagName.removePrefix("build-").toIntOrNull() ?: return null
-            if (versionCode <= BuildConfig.VERSION_CODE) return null
+            if (versionCode <= installedVersionCode()) return null
             val asset = release.assets.firstOrNull { it.name.endsWith(".apk") } ?: return null
             found = Found(versionCode, asset)
-            AppUpdate("${release.name.orEmpty().ifBlank { release.tagName }} ($versionCode)", asset.size)
+            AppUpdate(versionLabel(release), asset.size, release.body.orEmpty().trim())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -248,6 +256,7 @@ class GitHubUpdateChecker @Inject constructor(
         const val TAG = "GitHubUpdate"
         const val LATEST_RELEASE_URL = "https://api.github.com/repos/ishay320/summery/releases/latest"
         const val APK_MIME = "application/vnd.android.package-archive"
+        val TRAILING_BUILD_NUMBER = Regex("""\s*\(\d+\)$""")
         const val APK_NAME = "update.apk"
         const val PART_NAME = "update.apk.part"
         const val BUFFER_SIZE = 64 * 1024

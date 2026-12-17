@@ -475,7 +475,7 @@ interface FeedbackRepository {
 
 // ------------------------------------------------------------------ app update
 
-data class AppUpdate(val version: String, val sizeBytes: Long = 0)
+data class AppUpdate(val version: String, val sizeBytes: Long = 0, val notes: String = "")
 
 /** Impl: data slice (GitHub Releases of the public repo; no sign-in). No call throws except on cancellation. */
 interface UpdateChecker {

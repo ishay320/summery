@@ -7,7 +7,6 @@ import android.net.Uri
 import android.util.Base64
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.ishay.summery.BuildConfig
 import com.ishay.summery.data.await
 import com.ishay.summery.domain.FeedbackRepository
 import com.ishay.summery.domain.FeedbackType
@@ -46,7 +45,7 @@ class FirestoreFeedbackRepository @Inject constructor(
         val doc = buildMap {
             put("type", type.name)
             put("text", body)
-            put("appVersion", BuildConfig.VERSION_NAME)
+            put("appVersion", context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty())
             put("createdAt", FieldValue.serverTimestamp())
             if (encodedPhoto != null) put("photo", encodedPhoto)
         }

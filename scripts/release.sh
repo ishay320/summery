@@ -22,7 +22,7 @@ fi
 ./gradlew :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
 
-body=$(jq -n --arg t "$tag" --arg n "$name ($code)" --arg b "${1:-}" \
+body=$(jq -n --arg t "$tag" --arg n "$name" --arg b "${1:-}" \
   '{tag_name:$t, name:$n, body:$b, target_commitish:"master"}')
 rel=$(curl -fsS -X POST "${auth[@]}" "$api/releases" -d "$body")
 upload=$(jq -r '.upload_url' <<<"$rel" | sed 's/{.*//')

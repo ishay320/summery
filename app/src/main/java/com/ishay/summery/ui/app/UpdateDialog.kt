@@ -3,6 +3,9 @@ package com.ishay.summery.ui.app
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +39,14 @@ fun UpdateDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (update.sizeBytes > 0) {
                     Text(stringResource(R.string.upd_size, megabytes(update.sizeBytes)))
+                }
+                if (update.notes.isNotBlank()) {
+                    Text(stringResource(R.string.upd_notes_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = update.notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                    )
                 }
                 when (state) {
                     is UpdateUiState.Downloading -> DownloadProgress(state)

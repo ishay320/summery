@@ -6,6 +6,7 @@
     <string name="upd_not_checked">בדוק/י קודם אם יש עדכון.</string>
     <string name="upd_allow_installs">אפשר/י התקנה מהאפליקציה הזאת, ואז לחץ/י על עדכון שוב.</string>
     <string name="upd_size">גודל ההורדה: %1$s MB</string>
+    <string name="upd_notes_title">מה חדש</string>
     <string name="upd_progress">%1$s מתוך %2$s MB</string>
     <string name="upd_progress_unknown">הורדו %1$s MB</string>
     <string name="upd_download_install">הורדה והתקנה</string>

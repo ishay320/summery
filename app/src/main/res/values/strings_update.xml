@@ -6,6 +6,7 @@
     <string name="upd_not_checked">Check for an update first.</string>
     <string name="upd_allow_installs">Allow installs from this app, then tap Update again.</string>
     <string name="upd_size">Download size: %1$s MB</string>
+    <string name="upd_notes_title">What\'s new</string>
     <string name="upd_progress">%1$s of %2$s MB</string>
     <string name="upd_progress_unknown">%1$s MB downloaded</string>
     <string name="upd_download_install">Download and install</string>
