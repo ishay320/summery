@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sn_title">הוספת מידע או הכוונת הסיכום</string>
+    <string name="sn_helper">לדוגמה: פספסת שהדדליין ביום שישי / התמקד בהחלטות / כתוב קצר יותר</string>
+    <string name="sn_voice_start">התחלת הכתבה</string>
+    <string name="sn_voice_stop">עצירת הכתבה</string>
+    <string name="sn_voice_listening">מקליט · %1$s</string>
+    <string name="sn_voice_transcribing">מתמלל…</string>
+    <string name="sn_add">הוספה</string>
+    <string name="sn_add_regenerate">הוספה ויצירה מחדש</string>
+    <string name="sn_notes_header">ההערות שלך</string>
+    <string name="sn_voice_note">נוספה בקול</string>
+    <string name="sn_delete_note">מחיקת הערה</string>
+    <string name="sn_history">היסטוריה</string>
+    <string name="sn_history_title">היסטוריית סיכומים</string>
+    <string name="sn_history_empty">אין עדיין כלום כאן.</string>
+    <string name="sn_note_entry">הוספת: %1$s</string>
+    <string name="sn_version_entry">סיכום נוצר · %1$s · נעשה שימוש ב-%2$d הערות</string>
+    <string name="sn_show_more">הצג עוד</string>
+    <string name="sn_show_less">הצג פחות</string>
+    <string name="sn_restore">השתמש בגרסה זו</string>
+    <string name="sn_restored">גרסת הסיכום שוחזרה</string>
+</resources>

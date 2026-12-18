@@ -74,8 +74,23 @@ interface SpeakerProgress {
 interface SummaryRepository {
     fun observe(recordingId: Long): Flow<Summary?>
     suspend fun get(recordingId: Long): Summary?
-    suspend fun save(summary: Summary)
+    /** Upserts the current summary and records a [SummaryVersion] with the same data. [notesCount] = notes it was generated with. */
+    suspend fun save(summary: Summary, notesCount: Int = 0)
+    /** Versions of the summary, newest first. Kept when the summary is cleared. */
+    fun observeVersions(recordingId: Long): Flow<List<SummaryVersion>>
+    /** Makes that version the current summary and reindexes search. Adds no version. */
+    suspend fun restoreVersion(versionId: Long)
     suspend fun clear(recordingId: Long)
+}
+
+/** Impl: data slice. */
+interface SummaryNoteRepository {
+    fun observe(recordingId: Long): Flow<List<SummaryNote>>
+    /** Oldest first. */
+    suspend fun list(recordingId: Long): List<SummaryNote>
+    /** Blank text is ignored (returns -1). Returns the new id. */
+    suspend fun add(recordingId: Long, text: String, viaVoice: Boolean): Long
+    suspend fun delete(id: Long)
 }
 
 /**

@@ -157,6 +157,33 @@ interface SummaryDao {
 }
 
 @Dao
+interface SummaryNoteDao {
+    @Query("SELECT * FROM summary_notes WHERE recordingId = :recordingId ORDER BY createdAt, id")
+    fun observe(recordingId: Long): Flow<List<SummaryNoteEntity>>
+
+    @Query("SELECT * FROM summary_notes WHERE recordingId = :recordingId ORDER BY createdAt, id")
+    suspend fun list(recordingId: Long): List<SummaryNoteEntity>
+
+    @Insert
+    suspend fun insert(entity: SummaryNoteEntity): Long
+
+    @Query("DELETE FROM summary_notes WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface SummaryVersionDao {
+    @Query("SELECT * FROM summary_versions WHERE recordingId = :recordingId ORDER BY createdAt DESC, id DESC")
+    fun observe(recordingId: Long): Flow<List<SummaryVersionEntity>>
+
+    @Query("SELECT * FROM summary_versions WHERE id = :id")
+    suspend fun get(id: Long): SummaryVersionEntity?
+
+    @Insert
+    suspend fun insert(entity: SummaryVersionEntity): Long
+}
+
+@Dao
 interface UsageDao {
     @Insert
     suspend fun insert(entity: UsageEntity): Long

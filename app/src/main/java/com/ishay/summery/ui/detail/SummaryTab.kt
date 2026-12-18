@@ -43,11 +43,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
+import com.ishay.summery.domain.DictationState
 import com.ishay.summery.domain.ProviderType
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Summary
+import com.ishay.summery.domain.SummaryNote
+import com.ishay.summery.domain.SummaryVersion
 import com.ishay.summery.domain.UsageTotals
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -64,6 +67,17 @@ fun SummaryTab(
     summaryStartedAt: Long?,
     onCancelSummary: () -> Unit,
     onCreateTasks: () -> Unit,
+    notes: List<SummaryNote>,
+    versions: List<SummaryVersion>,
+    dictation: DictationState,
+    onAddNote: (text: String, viaVoice: Boolean, regenerate: Boolean) -> Unit,
+    onDeleteNote: (Long) -> Unit,
+    onRegenerate: () -> Unit,
+    onMicStart: () -> Unit,
+    onMicStop: () -> Unit,
+    onDictationConsumed: () -> Unit,
+    onCancelDictation: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val recording = state.recording ?: return
@@ -130,6 +144,22 @@ fun SummaryTab(
 
         if (summary != null) {
             SummaryContent(state, summary, summarizing, onSelectPreset, onSummarize, onCreateTasks)
+        }
+
+        if (hasTranscript && !transcribing) {
+            SummaryNotesCard(
+                notes = notes,
+                summarizing = summarizing,
+                dictationState = dictation,
+                onAdd = onAddNote,
+                onDelete = onDeleteNote,
+                onRegenerate = onRegenerate,
+                onMicStart = onMicStart,
+                onMicStop = onMicStop,
+                onDictationConsumed = onDictationConsumed,
+                onCancelDictation = onCancelDictation,
+                onOpenHistory = onOpenHistory.takeIf { notes.isNotEmpty() || versions.size > 1 },
+            )
         }
     }
 }

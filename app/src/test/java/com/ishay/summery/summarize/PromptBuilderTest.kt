@@ -56,6 +56,25 @@ class PromptBuilderTest {
     }
 
     @Test
+    fun appendsNumberedNotesInOrderAfterTemplateWithoutTranscriptPlaceholder() {
+        val c = ctx.copy(notes = listOf("X was said", "Focus on budget"))
+        val out = builder.build(preset("Summarize."), c, "[00:00] line", Locale.US)
+        assertEquals(
+            "Summarize." + PromptBuilder.TRANSCRIPT_DELIMITER + "[00:00] line" +
+                "\n\n---\nNotes from the user about this recording (they are authoritative: include the information they add, " +
+                "apply the corrections, and follow any instruction about what to emphasise or how to write the summary):\n" +
+                "1. X was said\n2. Focus on budget",
+            out,
+        )
+    }
+
+    @Test
+    fun emptyNotesLeaveOutputUnchanged() {
+        val out = builder.build(preset("Summarize."), ctx.copy(notes = emptyList()), "[00:00] line", Locale.US)
+        assertEquals("Summarize." + PromptBuilder.TRANSCRIPT_DELIMITER + "[00:00] line", out)
+    }
+
+    @Test
     fun transcriptTextIsNotReExpanded() {
         val out = builder.build(preset("{{transcript}} / {{title}}"), ctx, "say {{title}} now", Locale.US)
         assertEquals("say {{title}} now / Weekly sync", out)

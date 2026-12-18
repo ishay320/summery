@@ -13,10 +13,12 @@
 
 <h2>Data stored on your phone</h2>
 <p>Recordings, transcripts, summaries, tasks and settings are stored only in the app's private storage on your phone. API keys you enter are stored encrypted on the device.</p>
+<p>Summary notes you type or dictate, and the summary version history, are stored on the phone the same way and deleted with the recording.</p>
 
 <h2>Data sent to third parties</h2>
 <ul>
 <li><strong>AI provider you choose</strong> (Gemini, an OpenAI-compatible server, or Anthropic): transcript text, and for task commands the spoken command text and your open task titles, are sent to the provider you configured, using your own API key. Audio is never sent.</li>
+<li><strong>Summary notes</strong>: the notes you add to a summary are sent to the AI provider you choose, together with the transcript, each time the summary is generated. Dictation uses the app's own on-device speech recognition and starts and stops when you tap the microphone. Dictated audio never leaves the phone and is not stored; only the resulting note text is sent.</li>
 <li><strong>Google Tasks</strong> (only if you connect it): the app uses the scope <code>https://www.googleapis.com/auth/tasks</code> to read, create, update and delete tasks in the task lists you select, so they match the copy on your phone. This data goes only between your phone and Google. It is not shared with anyone else and not used for advertising.</li>
 <li><strong>Feedback to the developer</strong> (only if you write one and press send in the Feedback dialog; nothing is sent otherwise): the text you type, the type you pick (suggestion, bug or other), an optional photo you choose to attach, the app version and a timestamp are stored in Google Firebase Firestore, operated by Google as the developer's processor. The photo is compressed to JPEG before it is sent. The message is anonymous: no transcripts, recordings, account, or device identifier are sent. Do not put personal information in it, and do not attach photos of sensitive content. It is used only to improve the app and is not shared or used for advertising.</li>
 <li><strong>GitHub</strong> (update check): at app start the app asks the GitHub API (<code>api.github.com</code>, no account or sign-in) for the latest release of the public repository <code>ishay320/summery</code>. If you tap Update, the app downloads that release's APK from GitHub. GitHub receives only what any HTTPS request reveals, such as your IP address. The app sends no other data and no identifier.</li>

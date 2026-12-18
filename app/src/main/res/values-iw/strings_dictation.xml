@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dict_err_no_permission">נדרשת הרשאת מיקרופון להכתבה.</string>
+    <string name="dict_err_recording">עצרו את הקלטת הפגישה לפני הכתבה.</string>
+    <string name="dict_err_nothing_heard">לא נשמע כלום. הקישו על המיקרופון ודברו.</string>
+    <string name="dict_err_capture">ההקלטה נכשלה. נסו שוב.</string>
+    <string name="dict_err_generic">ההכתבה נכשלה.</string>
+</resources>

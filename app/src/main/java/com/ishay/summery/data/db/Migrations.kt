@@ -90,3 +90,24 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         db.execSQL("ALTER TABLE `recordings` ADD COLUMN `sourceName` TEXT")
     }
 }
+
+/** v9 -> v10: summary notes (user remarks that steer the summary) and the summary version history. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `summary_notes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `recordingId` INTEGER NOT NULL, " +
+                "`text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `viaVoice` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_summary_notes_recordingId` ON `summary_notes` (`recordingId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `summary_versions` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `recordingId` INTEGER NOT NULL, " +
+                "`markdown` TEXT NOT NULL, `provider` TEXT NOT NULL, `model` TEXT NOT NULL, `presetId` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `notesCount` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_summary_versions_recordingId` ON `summary_versions` (`recordingId`)")
+    }
+}

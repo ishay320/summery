@@ -7,6 +7,7 @@ import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.Summary
+import com.ishay.summery.domain.SummaryNoteRepository
 import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.UsageRecord
@@ -22,6 +23,7 @@ class SummarizerImpl @Inject constructor(
     private val recordings: RecordingRepository,
     private val transcripts: TranscriptRepository,
     private val summaries: SummaryRepository,
+    private val noteRepository: SummaryNoteRepository,
     private val settings: SettingsRepository,
     private val usage: UsageRepository,
     private val secrets: SecretStore,
@@ -120,7 +122,10 @@ class SummarizerImpl @Inject constructor(
         val labelled = current.diarization.labelsInSummary && PromptBuilder.hasSpeakers(segments)
         val call = LlmCaller(recordingId, config, apiKey, provider, PromptBuilder.systemPrompt(SYSTEM_PROMPT, labelled))
         val lines = PromptBuilder.formatTranscript(segments, if (labelled) transcripts.getSpeakerNames(recordingId) else null)
-        val promptContext = PromptContext(recording.title, recording.createdAt, recording.durationMs, current.language, recording.sourceName)
+        val notes = noteRepository.list(recordingId).map { it.text }
+        val promptContext = PromptContext(
+            recording.title, recording.createdAt, recording.durationMs, current.language, recording.sourceName, notes,
+        )
 
         val transcriptText = lines.joinToString("\n")
         progress.log(
@@ -144,6 +149,7 @@ class SummarizerImpl @Inject constructor(
                 presetId = preset.id,
                 createdAt = System.currentTimeMillis(),
             ),
+            notesCount = notes.size,
         )
         return preset.id
     }

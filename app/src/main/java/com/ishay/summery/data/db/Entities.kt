@@ -105,6 +105,49 @@ data class SummaryEntity(
     val createdAt: Long,
 )
 
+@Entity(
+    tableName = "summary_notes",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecordingEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recordingId")],
+)
+data class SummaryNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val recordingId: Long,
+    val text: String,
+    val createdAt: Long,
+    val viaVoice: Boolean,
+)
+
+@Entity(
+    tableName = "summary_versions",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecordingEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recordingId")],
+)
+data class SummaryVersionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val recordingId: Long,
+    val markdown: String,
+    val provider: ProviderType,
+    val model: String,
+    val presetId: String,
+    val createdAt: Long,
+    val notesCount: Int,
+)
+
 /** No FK: spend history survives deleting the recording. */
 @Entity(tableName = "usage", indices = [Index("recordingId")])
 data class UsageEntity(

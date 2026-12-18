@@ -18,6 +18,8 @@ data class PromptContext(
     val languageCode: String,
     /** Original file name of an imported recording; null for live recordings. */
     val sourceName: String? = null,
+    /** User notes about this recording, oldest first; appended to the message when non-empty. */
+    val notes: List<String> = emptyList(),
 )
 
 @Singleton
@@ -52,13 +54,19 @@ class PromptBuilder @Inject constructor(
         val placeholders = PLACEHOLDER.findAll(template).map { it.groupValues[1].lowercase() }.toSet()
         val rendered = PLACEHOLDER.replace(template) { m -> values[m.groupValues[1].lowercase()] ?: m.value }
         val message = if ("transcript" in placeholders) rendered else rendered + TRANSCRIPT_DELIMITER + transcriptBody
-        val fileName = context.sourceName?.takeIf { it.isNotBlank() }
-        return if (fileName != null && "filename" !in placeholders) "Recording file name: $fileName\n\n$message" else message
+        val sourceName = context.sourceName?.takeIf { it.isNotBlank() }
+        val withFile = if (sourceName != null && "filename" !in placeholders) "Recording file name: $sourceName\n\n$message" else message
+        if (context.notes.isEmpty()) return withFile
+        val numbered = context.notes.mapIndexed { i, note -> "${i + 1}. $note" }.joinToString("\n")
+        return withFile + NOTES_HEADER + numbered
     }
 
     companion object {
         const val FALLBACK_PRESET_ID = "meeting"
         const val TRANSCRIPT_DELIMITER = "\n\n---\n"
+        const val NOTES_HEADER =
+            "\n\n---\nNotes from the user about this recording (they are authoritative: include the information they add, " +
+                "apply the corrections, and follow any instruction about what to emphasise or how to write the summary):\n"
         private val PLACEHOLDER = Regex("""\{\{\s*(\w+)\s*\}\}""")
 
         const val SPEAKER_HINT =

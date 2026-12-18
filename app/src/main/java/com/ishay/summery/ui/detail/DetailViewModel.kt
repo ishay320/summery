@@ -19,6 +19,11 @@ import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.domain.SummaryRepository
+import com.ishay.summery.domain.SummaryNote
+import com.ishay.summery.domain.SummaryNoteRepository
+import com.ishay.summery.domain.SummaryVersion
+import com.ishay.summery.domain.Dictation
+import com.ishay.summery.domain.DictationState
 import com.ishay.summery.domain.Transcript
 import com.ishay.summery.domain.TranscriptChat
 import com.ishay.summery.domain.TranscriptRepository
@@ -63,6 +68,8 @@ data class DetailUiState(
     val diarizationEnabled: Boolean = false,
     /** Custom speaker names by speaker index; missing = default "Speaker N". */
     val speakerNames: Map<Int, String> = emptyMap(),
+    /** App language code (e.g. "he"), used for voice input of summary notes. */
+    val language: String = "he",
 ) {
     val notFound: Boolean get() = loaded && recording == null
     val audioPath: String? get() = recording?.audioPath?.takeIf { audioAvailable }
@@ -100,6 +107,8 @@ class DetailViewModel @Inject constructor(
     private val recordings: RecordingRepository,
     private val transcripts: TranscriptRepository,
     private val summaries: SummaryRepository,
+    private val summaryNotes: SummaryNoteRepository,
+    private val dictationService: Dictation,
     private val presets: PromptPresetRepository,
     private val usage: UsageRepository,
     private val pipeline: Pipeline,
@@ -153,6 +162,20 @@ class DetailViewModel @Inject constructor(
         .flatMapLatest { summaryProgress.observe(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val notes: StateFlow<List<SummaryNote>> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { summaryNotes.observe(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val versions: StateFlow<List<SummaryVersion>> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { summaries.observeVersions(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val dictation: StateFlow<DictationState> = dictationService.state
+
     init {
         viewModelScope.launch {
             uiState
@@ -200,6 +223,7 @@ class DetailViewModel @Inject constructor(
                 selectedPresetId = selected,
                 diarizationEnabled = st.diarization.enabled,
                 speakerNames = names,
+                language = st.language,
             )
         }
     }
@@ -242,6 +266,32 @@ class DetailViewModel @Inject constructor(
             }
         }
     }
+
+    fun regenerate() = summarize(null)
+
+    /** Saves the note first so the regenerated summary includes it. Blank text is ignored. */
+    fun addNote(text: String, viaVoice: Boolean, regenerate: Boolean) {
+        withId { id ->
+            val added = summaryNotes.add(id, text.trim(), viaVoice) >= 0
+            if (added && regenerate) summarize(null)
+        }
+    }
+
+    fun deleteNote(id: Long) {
+        viewModelScope.launch { summaryNotes.delete(id) }
+    }
+
+    fun restoreVersion(id: Long) {
+        viewModelScope.launch { summaries.restoreVersion(id) }
+    }
+
+    fun startDictation() = dictationService.start()
+
+    fun stopDictation() = dictationService.stop()
+
+    fun cancelDictation() = dictationService.cancel()
+
+    fun consumeDictation() = dictationService.consume()
 
     fun transcribe() = startTranscription(summarize = true)
 

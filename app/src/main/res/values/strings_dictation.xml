@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dict_err_no_permission">Microphone permission is needed for dictation.</string>
+    <string name="dict_err_recording">Stop the meeting recording before dictating.</string>
+    <string name="dict_err_nothing_heard">Nothing heard. Tap the mic and speak.</string>
+    <string name="dict_err_capture">Recording failed. Try again.</string>
+    <string name="dict_err_generic">Dictation failed.</string>
+</resources>

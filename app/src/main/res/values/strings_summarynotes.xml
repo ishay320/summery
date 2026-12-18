@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sn_title">Add information or steer the summary</string>
+    <string name="sn_helper">e.g. You missed that the deadline is Friday / Focus on decisions / Write it shorter</string>
+    <string name="sn_voice_start">Start dictation</string>
+    <string name="sn_voice_stop">Stop dictation</string>
+    <string name="sn_voice_listening">Listening · %1$s</string>
+    <string name="sn_voice_transcribing">Transcribing…</string>
+    <string name="sn_add">Add</string>
+    <string name="sn_add_regenerate">Add and regenerate</string>
+    <string name="sn_notes_header">Your notes</string>
+    <string name="sn_voice_note">Added by voice</string>
+    <string name="sn_delete_note">Delete note</string>
+    <string name="sn_history">History</string>
+    <string name="sn_history_title">Summary history</string>
+    <string name="sn_history_empty">Nothing here yet.</string>
+    <string name="sn_note_entry">You added: %1$s</string>
+    <string name="sn_version_entry">Summary created · %1$s · %2$d notes used</string>
+    <string name="sn_show_more">Show more</string>
+    <string name="sn_show_less">Show less</string>
+    <string name="sn_restore">Use this version</string>
+    <string name="sn_restored">Summary version restored</string>
+</resources>

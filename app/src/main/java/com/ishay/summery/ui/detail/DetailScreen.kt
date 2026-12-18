@@ -82,6 +82,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val summaryStartedAt by viewModel.summaryStartedAt.collectAsStateWithLifecycle()
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val generatingSubtitle by viewModel.generatingSubtitle.collectAsStateWithLifecycle()
+    val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val versions by viewModel.versions.collectAsStateWithLifecycle()
+    val dictation by viewModel.dictation.collectAsStateWithLifecycle()
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -96,6 +99,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var showRetranscribe by remember { mutableStateOf(false) }
     var showSpeakerCount by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
 
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
@@ -117,6 +121,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val shareFailed = stringResource(R.string.detail_share_failed)
     val copied = stringResource(R.string.detail_copied)
     val transcriptUpdated = stringResource(R.string.detail_transcript_updated)
+    val summaryRestored = stringResource(R.string.sn_restored)
     val regenerateLabel = stringResource(R.string.detail_regenerate_summary)
     val clipLabel = stringResource(R.string.detail_clip_label)
 
@@ -354,6 +359,17 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                         summaryStartedAt = summaryStartedAt,
                         onCancelSummary = viewModel::cancelSummary,
                         onCreateTasks = { showTasks = true },
+                        notes = notes,
+                        versions = versions,
+                        dictation = dictation,
+                        onAddNote = viewModel::addNote,
+                        onDeleteNote = viewModel::deleteNote,
+                        onRegenerate = viewModel::regenerate,
+                        onMicStart = viewModel::startDictation,
+                        onMicStop = viewModel::stopDictation,
+                        onDictationConsumed = viewModel::consumeDictation,
+                        onCancelDictation = viewModel::cancelDictation,
+                        onOpenHistory = { showHistory = true },
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else if (tab == ASK_TAB) {
@@ -479,6 +495,19 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                 showTasks = false
                 launchSnackbar(scope, snackbar, context.resources.getQuantityString(R.plurals.s2t_added, count, count))
             },
+        )
+    }
+    if (showHistory && recording != null) {
+        SummaryHistorySheet(
+            notes = notes,
+            versions = versions,
+            currentMarkdown = state.summary?.markdown,
+            onRestore = { id ->
+                showHistory = false
+                viewModel.restoreVersion(id)
+                launchSnackbar(scope, snackbar, summaryRestored)
+            },
+            onDismiss = { showHistory = false },
         )
     }
 }

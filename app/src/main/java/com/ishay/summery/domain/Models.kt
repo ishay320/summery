@@ -62,6 +62,12 @@ data class Summary(
     val createdAt: Long,
 )
 
+/** A user remark that steers or corrects the summary. Applied in creation order. */
+data class SummaryNote(val id: Long = 0, val recordingId: Long, val text: String, val createdAt: Long, val viaVoice: Boolean = false)
+
+/** One generated summary, kept for history. [notesCount] = how many notes were included when it was generated. */
+data class SummaryVersion(val id: Long = 0, val recordingId: Long, val markdown: String, val provider: ProviderType, val model: String, val presetId: String, val createdAt: Long, val notesCount: Int)
+
 // ---------------------------------------------------------------- whisper models
 
 /** Which pipeline stage a downloadable model file belongs to. */
