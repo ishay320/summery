@@ -241,7 +241,7 @@ data class AppSettings(
     val transcriptionEngine: TranscriptionEngine = TranscriptionEngine.ZIPFORMER_HE,
     val zipformerModelId: String? = null,
     /** Transcribe live while recording (needs the Zipformer engine + its model). The transcript is ready when recording stops. */
-    val liveTranscribe: Boolean = false,
+    val liveTranscribe: Boolean = true,
     /** After a summary is created, ask the LLM for a short subtitle (shown under the title, searchable). */
     val autoSubtitle: Boolean = true,
     val tasks: TaskSettings = TaskSettings(),

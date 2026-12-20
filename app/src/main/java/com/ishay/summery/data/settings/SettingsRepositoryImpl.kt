@@ -84,7 +84,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 whisperThreads = this[Keys.whisperThreads] ?: d.whisperThreads,
                 whisperUseGpu = this[Keys.whisperUseGpu] ?: d.whisperUseGpu,
                 transcriptionEngine = TranscriptionEngine.entries.firstOrNull { it.name == this[Keys.transcriptionEngine] }
-                    ?: TranscriptionEngine.WHISPER,
+                    ?: d.transcriptionEngine,
                 zipformerModelId = this[Keys.zipformerModelId],
                 liveTranscribe = this[Keys.liveTranscribe] ?: d.liveTranscribe,
                 autoSubtitle = this[Keys.autoSubtitle] ?: d.autoSubtitle,

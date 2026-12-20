@@ -63,25 +63,25 @@ class SettingsJsonTest {
     @Test
     fun engineAndZipformerRoundTripAndFallback() = with(SettingsRepositoryImpl) {
         val defaults = mutablePreferencesOf().toSettings()
-        assertEquals(TranscriptionEngine.WHISPER, defaults.transcriptionEngine)
+        assertEquals(TranscriptionEngine.ZIPFORMER_HE, defaults.transcriptionEngine)
         assertEquals(null, defaults.zipformerModelId)
         val prefs = mutablePreferencesOf()
-        prefs.write(AppSettings(transcriptionEngine = TranscriptionEngine.entries.last(), zipformerModelId = "z1"))
+        prefs.write(AppSettings(transcriptionEngine = TranscriptionEngine.WHISPER, zipformerModelId = "z1"))
         val back = prefs.toSettings()
-        assertEquals(TranscriptionEngine.entries.last(), back.transcriptionEngine)
+        assertEquals(TranscriptionEngine.WHISPER, back.transcriptionEngine)
         assertEquals("z1", back.zipformerModelId)
         prefs.write(back.copy(zipformerModelId = null))
         assertEquals(null, prefs.toSettings().zipformerModelId)
         prefs[stringPreferencesKey("transcriptionEngine")] = "BOGUS"
-        assertEquals(TranscriptionEngine.WHISPER, prefs.toSettings().transcriptionEngine)
+        assertEquals(TranscriptionEngine.ZIPFORMER_HE, prefs.toSettings().transcriptionEngine)
     }
 
     @Test
-    fun liveTranscribeDefaultsToFalseAndRoundTrips() = with(SettingsRepositoryImpl) {
-        assertEquals(false, mutablePreferencesOf().toSettings().liveTranscribe)
+    fun liveTranscribeDefaultsToTrueAndRoundTrips() = with(SettingsRepositoryImpl) {
+        assertEquals(true, mutablePreferencesOf().toSettings().liveTranscribe)
         val prefs = mutablePreferencesOf()
-        prefs.write(AppSettings(liveTranscribe = true))
-        assertEquals(true, prefs.toSettings().liveTranscribe)
+        prefs.write(AppSettings(liveTranscribe = false))
+        assertEquals(false, prefs.toSettings().liveTranscribe)
     }
 
     @Test
