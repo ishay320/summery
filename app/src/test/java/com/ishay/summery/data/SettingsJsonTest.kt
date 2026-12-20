@@ -17,11 +17,7 @@ class SettingsJsonTest {
         val value = DiarizationSettings(
             enabled = true,
             autoRun = false,
-            segmentationModelId = "dia-seg-pyannote3",
-            embeddingModelId = "dia-emb-wespeaker-resnet34-lm",
-            clusterThreshold = 0.35f,
-            minDurationOnSec = 0.3f,
-            minDurationOffSec = 0.9f,
+            embeddingModelId = "dia-emb-wespeaker-resnet34-lm-v2",
             threads = 4,
             labelsInSummary = false,
         )
@@ -29,17 +25,20 @@ class SettingsJsonTest {
     }
 
     @Test
-    fun removedModelIdsFallBackToThePyannotePipelineDefaults() {
-        val old = decodeDiarization("""{"segmentationModelId":"dia-seg-pyannote3-int8","embeddingModelId":"dia-emb-campplus-zhen"}""")
-        assertEquals("dia-seg-pyannote3", old.segmentationModelId)
-        assertEquals("dia-emb-wespeaker-resnet34-lm", old.embeddingModelId)
+    fun removedKeysAndOldEmbeddingIdDecodeToTheCurrentModel() {
+        val old = decodeDiarization(
+            """{"enabled":true,"segmentationModelId":"dia-seg-pyannote3","embeddingModelId":"dia-emb-wespeaker-resnet34-lm",""" +
+                """"clusterThreshold":0.35,"minDurationOnSec":0.3,"minDurationOffSec":0.9,"threads":4,"labelsInSummary":false}""",
+        )
+        assertEquals(
+            DiarizationSettings(enabled = true, embeddingModelId = "dia-emb-wespeaker-resnet34-lm-v2", threads = 4, labelsInSummary = false),
+            old,
+        )
     }
 
     @Test
-    fun oldHighClusterThresholdsAreReplacedByTheNewDefault() {
-        assertEquals(0.3f, decodeDiarization("""{"clusterThreshold":0.7}""").clusterThreshold, 0f)
-        assertEquals(0.3f, decodeDiarization("""{"clusterThreshold":0.5}""").clusterThreshold, 0f)
-        assertEquals(0.4f, decodeDiarization("""{"clusterThreshold":0.4}""").clusterThreshold, 0f)
+    fun unknownEmbeddingIdFallsBackToTheDefault() {
+        assertEquals("dia-emb-wespeaker-resnet34-lm-v2", decodeDiarization("""{"embeddingModelId":"dia-emb-campplus-zhen"}""").embeddingModelId)
     }
 
     @Test

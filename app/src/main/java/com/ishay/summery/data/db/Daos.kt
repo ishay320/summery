@@ -96,10 +96,10 @@ interface TranscriptDao {
 
     /** Returns rows changed. A null [speaker] keeps the stored one. */
     @Query(
-        "UPDATE segments SET endMs = :endMs, text = :text, speaker = COALESCE(:speaker, speaker) " +
+        "UPDATE segments SET endMs = :endMs, text = :text, speaker = COALESCE(:speaker, speaker), wordStarts = :wordStarts " +
             "WHERE recordingId = :id AND startMs = :startMs",
     )
-    suspend fun updateSegment(id: Long, startMs: Long, endMs: Long, text: String, speaker: Int?): Int
+    suspend fun updateSegment(id: Long, startMs: Long, endMs: Long, text: String, speaker: Int?, wordStarts: String?): Int
 
     @Query("UPDATE segments SET speaker = :speaker WHERE recordingId = :id AND startMs = :startMs")
     suspend fun setSegmentSpeaker(id: Long, startMs: Long, speaker: Int)
@@ -125,10 +125,14 @@ interface TranscriptDao {
     @Query("DELETE FROM speaker_names WHERE recordingId = :id AND speaker = :speaker")
     suspend fun deleteSpeakerName(id: Long, speaker: Int)
 
+    @Query("DELETE FROM speaker_names WHERE recordingId = :id AND speaker = :speaker AND name = :name")
+    suspend fun deleteSpeakerNameIfNamed(id: Long, speaker: Int, name: String)
+
     @Query("DELETE FROM speaker_names WHERE recordingId = :id")
     suspend fun deleteSpeakerNames(id: Long)
 
-    @Query("UPDATE segments SET text = :text WHERE recordingId = :id AND startMs = :startMs")
+    /** Edited text no longer matches the word offsets, so they are dropped. */
+    @Query("UPDATE segments SET text = :text, wordStarts = NULL WHERE recordingId = :id AND startMs = :startMs")
     suspend fun updateSegmentText(id: Long, startMs: Long, text: String)
 
     @Query("DELETE FROM segments WHERE recordingId = :id")
@@ -136,6 +140,91 @@ interface TranscriptDao {
 
     @Query("DELETE FROM transcripts WHERE recordingId = :id")
     suspend fun deleteTranscript(id: Long)
+}
+
+/** Saved people with stats. [seconds] = gallery speech seconds (what built the profile); [voices] = gallery size; [recordings] = distinct linked recordings. */
+private const val PERSON_STATS =
+    "SELECT p.id AS id, p.name AS name, " +
+        "COALESCE((SELECT SUM(v.seconds) FROM speaker_voices v WHERE v.personId = p.id), 0.0) AS seconds, " +
+        "(SELECT COUNT(DISTINCT l.recordingId) FROM speaker_links l WHERE l.personId = p.id) AS recordings, " +
+        "(SELECT COUNT(*) FROM speaker_voices v WHERE v.personId = p.id) AS voices " +
+        "FROM speaker_people p"
+
+@Dao
+interface SpeakerDao {
+    @Insert
+    suspend fun insertPerson(entity: SpeakerPersonEntity): Long
+
+    @Insert
+    suspend fun insertVoice(entity: SpeakerVoiceEntity)
+
+    @Insert
+    suspend fun insertLink(entity: SpeakerLinkEntity)
+
+    @Query("SELECT * FROM speaker_people ORDER BY id")
+    suspend fun people(): List<SpeakerPersonEntity>
+
+    @Query("SELECT * FROM speaker_people WHERE id = :id")
+    suspend fun person(id: Long): SpeakerPersonEntity?
+
+    @Query("SELECT * FROM speaker_people WHERE name = :name COLLATE NOCASE ORDER BY id LIMIT 1")
+    suspend fun personNamed(name: String): SpeakerPersonEntity?
+
+    @Query("UPDATE speaker_people SET name = :name WHERE id = :personId")
+    suspend fun setPersonName(personId: Long, name: String)
+
+    @Query("DELETE FROM speaker_people WHERE id = :personId")
+    suspend fun deletePerson(personId: Long)
+
+    @Query("$PERSON_STATS ORDER BY LOWER(p.name), p.id")
+    fun observePeople(): Flow<List<SpeakerPersonRow>>
+
+    @Query("$PERSON_STATS WHERE p.name = :name COLLATE NOCASE ORDER BY p.id LIMIT 1")
+    suspend fun personRowNamed(name: String): SpeakerPersonRow?
+
+    @Query("$PERSON_STATS WHERE p.id IN (:personIds)")
+    suspend fun personRowsIn(personIds: List<Long>): List<SpeakerPersonRow>
+
+    @Query("SELECT * FROM speaker_voices WHERE personId IN (:personIds) ORDER BY id")
+    suspend fun voicesOfPeople(personIds: List<Long>): List<SpeakerVoiceEntity>
+
+    /** Per saved person and recording: summed speech seconds, newest recording first. */
+    @Query(
+        "SELECT l.personId AS personId, l.recordingId AS recordingId, r.title AS title, r.createdAt AS createdAt, " +
+            "SUM(l.seconds) AS seconds FROM speaker_links l INNER JOIN recordings r ON r.id = l.recordingId " +
+            "WHERE l.personId IN (:personIds) GROUP BY l.personId, l.recordingId ORDER BY r.createdAt DESC, l.recordingId DESC",
+    )
+    suspend fun appearancesOfPeople(personIds: List<Long>): List<SpeakerAppearanceRow>
+
+    @Query("SELECT * FROM speaker_voices ORDER BY id")
+    suspend fun allVoices(): List<SpeakerVoiceEntity>
+
+    @Query("SELECT * FROM speaker_voices WHERE personId = :personId ORDER BY id")
+    suspend fun voicesOf(personId: Long): List<SpeakerVoiceEntity>
+
+    @Query("DELETE FROM speaker_voices WHERE personId = :personId")
+    suspend fun deleteVoicesOf(personId: Long)
+
+    @Query("SELECT * FROM speaker_links WHERE recordingId = :recordingId")
+    suspend fun linksOf(recordingId: Long): List<SpeakerLinkEntity>
+
+    @Query("SELECT * FROM speaker_links WHERE recordingId = :recordingId AND speaker = :speaker")
+    suspend fun linkOf(recordingId: Long, speaker: Int): SpeakerLinkEntity?
+
+    @Query("SELECT * FROM speaker_links WHERE personId = :personId")
+    suspend fun linksOfPerson(personId: Long): List<SpeakerLinkEntity>
+
+    @Query("DELETE FROM speaker_links WHERE recordingId = :recordingId")
+    suspend fun deleteLinksOf(recordingId: Long)
+
+    @Query("DELETE FROM speaker_links WHERE recordingId = :recordingId AND speaker = :speaker")
+    suspend fun deleteLink(recordingId: Long, speaker: Int)
+
+    @Query("UPDATE speaker_links SET personId = :personId WHERE recordingId = :recordingId AND speaker = :speaker")
+    suspend fun setLinkPerson(recordingId: Long, speaker: Int, personId: Long?)
+
+    @Query("UPDATE speaker_links SET personId = :into WHERE personId = :from")
+    suspend fun moveLinks(from: Long, into: Long)
 }
 
 @Dao

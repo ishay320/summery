@@ -1,6 +1,7 @@
 package com.ishay.summery.ui.detail
 
 import android.content.Context
+import android.util.Log
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,6 +17,7 @@ import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.SpeakerProgressState
+import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.domain.SummaryRepository
@@ -85,6 +87,15 @@ data class ChatState(
 
 enum class ShareFormat { TEXT, MARKDOWN, DOCX }
 
+data class SavedVoiceMatch(val name: String, val similarity: Float?)
+
+/** The speaker other than [except] whose custom name equals [name] (trimmed, case-insensitive), or null. */
+fun speakerWithName(names: Map<Int, String>, name: String, except: Int): Int? {
+    val wanted = name.trim()
+    if (wanted.isEmpty()) return null
+    return names.entries.firstOrNull { (index, n) -> index != except && n.trim().equals(wanted, ignoreCase = true) }?.key
+}
+
 sealed interface DetailEvent {
     data class ShareText(val text: String, val subject: String) : DetailEvent
     data class ShareFile(val uri: Uri, val mimeType: String) : DetailEvent
@@ -96,6 +107,9 @@ sealed interface DetailEvent {
     data class SubtitleFailed(val message: String?) : DetailEvent
     data object ShareFailed : DetailEvent
     data object AudioSaveFailed : DetailEvent
+    data class SpeakerVoiceSaved(val name: String, val merged: Boolean) : DetailEvent
+    data object SpeakerVoiceFailed : DetailEvent
+    data object SpeakersMerged : DetailEvent
 }
 
 private data class RecordingSnapshot(val recording: Recording?, val audioAvailable: Boolean)
@@ -118,6 +132,7 @@ class DetailViewModel @Inject constructor(
     private val summarizer: Summarizer,
     private val speakerProgressSource: SpeakerProgress,
     private val transcriptChat: TranscriptChat,
+    private val registry: SpeakerRegistry,
 ) : ViewModel() {
 
     private val recordingId = MutableStateFlow<Long?>(null)
@@ -128,6 +143,10 @@ class DetailViewModel @Inject constructor(
     private val _shareFormat = MutableStateFlow(ShareFormat.TEXT)
     private val _exporting = MutableStateFlow(false)
     private val _generatingSubtitle = MutableStateFlow(false)
+    /** Saved people's names, for name suggestions in the rename dialog. */
+    val savedPersonNames: StateFlow<List<String>> = registry.observePeople()
+        .map { people -> people.map { it.name } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private var askJob: Job? = null
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
 
@@ -382,9 +401,56 @@ class DetailViewModel @Inject constructor(
         withId { recordings.setSpeakersStatus(it, StageStatus.NONE) }
     }
 
-    /** Blank [name] resets to the default "Speaker N". */
-    fun renameSpeaker(index: Int, name: String) {
-        withId { transcripts.renameSpeaker(it, index, name.trim()) }
+    /**
+     * Blank [name] resets to the default "Speaker N". With [saveVoice] the speaker's voice is also saved as a person under [name]:
+     * created, or merged into the saved person with that name.
+     */
+    fun renameSpeaker(index: Int, name: String, saveVoice: Boolean) {
+        val trimmed = name.trim()
+        if (!saveVoice) {
+            withId { transcripts.renameSpeaker(it, index, trimmed) }
+            return
+        }
+        withId { id ->
+            val event = try {
+                DetailEvent.SpeakerVoiceSaved(trimmed, registry.saveSpeaker(id, index, trimmed).merged)
+            } catch (e: IllegalArgumentException) {
+                DetailEvent.SpeakerVoiceFailed
+            }
+            _events.send(event)
+        }
+    }
+
+    /**
+     * Merges speaker [from] into speaker [into] of this recording; [name] is the name of [into] and wins. With [saveVoice]
+     * both voices are saved under [name] first; if the first save fails nothing is merged.
+     */
+    fun mergeSpeakersWithName(from: Int, into: Int, name: String, saveVoice: Boolean) {
+        val trimmed = name.trim()
+        withId { id ->
+            if (saveVoice) {
+                try {
+                    registry.saveSpeaker(id, from, trimmed)
+                } catch (e: IllegalArgumentException) {
+                    _events.send(DetailEvent.SpeakerVoiceFailed)
+                    return@withId
+                }
+                try {
+                    registry.saveSpeaker(id, into, trimmed)
+                } catch (e: IllegalArgumentException) {
+                    Log.w("DetailViewModel", "Saving voice of speaker $into failed", e)
+                }
+            }
+            transcripts.mergeSpeakers(id, from, into)
+            _events.send(DetailEvent.SpeakersMerged)
+        }
+    }
+
+    /** The saved person named [name] that this speaker's voice would be merged into, with the voice's similarity to them; null if none. */
+    suspend fun savedVoiceMatch(index: Int, name: String): SavedVoiceMatch? {
+        val id = recordingId.value ?: return null
+        val person = registry.findByName(name.trim()) ?: return null
+        return SavedVoiceMatch(person.name, registry.similarityTo(id, index, person.name))
     }
 
     fun playSample(startMs: Long, endMs: Long) = player.playRange(startMs, endMs)

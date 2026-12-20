@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ppl_err_model">The voice model is not installed. Install it in Models first.</string>
+    <string name="ppl_err_recording">Stop the meeting recording before registering a voice.</string>
+    <string name="ppl_err_mic">Microphone unavailable. Try again.</string>
+    <string name="ppl_err_no_speech">Not enough speech heard. Read aloud for at least 5 seconds.</string>
+    <string name="ppl_err_generic">Voice registration failed.</string>
+</resources>

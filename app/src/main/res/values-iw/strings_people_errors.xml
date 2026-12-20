@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ppl_err_model">מודל הקול לא מותקן. התקינו אותו קודם במודלים.</string>
+    <string name="ppl_err_recording">עצרו את הקלטת הפגישה לפני רישום קול.</string>
+    <string name="ppl_err_mic">המיקרופון אינו זמין. נסו שוב.</string>
+    <string name="ppl_err_no_speech">לא נשמע מספיק דיבור. קראו בקול לפחות 5 שניות.</string>
+    <string name="ppl_err_generic">רישום הקול נכשל.</string>
+</resources>

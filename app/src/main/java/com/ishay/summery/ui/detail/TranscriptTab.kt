@@ -61,7 +61,10 @@ fun TranscriptTab(
     onSeek: (Long) -> Unit,
     onSaveSegment: (startMs: Long, text: String) -> Unit,
     onCancelTranscribe: () -> Unit,
-    onRenameSpeaker: (Int, String) -> Unit,
+    onRenameSpeaker: (index: Int, name: String, saveVoice: Boolean) -> Unit,
+    onMergeWithName: (from: Int, into: Int, name: String, saveVoice: Boolean) -> Unit,
+    savedPersonNames: List<String>,
+    onSavedVoiceMatch: suspend (index: Int, name: String) -> SavedVoiceMatch?,
     onIdentifySpeakers: () -> Unit,
     onCancelSpeakers: () -> Unit,
     onDismissSpeakersError: () -> Unit,
@@ -80,6 +83,7 @@ fun TranscriptTab(
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Segment?>(null) }
     var renamingSpeaker by remember { mutableStateOf<Int?>(null) }
+    var pendingMerge by remember { mutableStateOf<PendingMerge?>(null) }
     var showPanel by remember { mutableStateOf(false) }
     var lineMenu by remember { mutableStateOf<Segment?>(null) }
     var changingSpeaker by remember { mutableStateOf<Segment?>(null) }
@@ -274,16 +278,47 @@ fun TranscriptTab(
     renamingSpeaker?.let { index ->
         RenameSpeakerDialog(
             initial = state.speakerNames[index].orEmpty(),
-            defaultName = stringResource(R.string.detail_speaker_default, index + 1),
+            suggestions = speakerNameSuggestions(
+                savedNames = savedPersonNames,
+                otherSpeakerNames = state.speakerNames.filterKeys { it != index }.values.toList(),
+            ),
             onDismiss = { renamingSpeaker = null },
             onOpenAll = {
                 renamingSpeaker = null
                 showPanel = true
             },
-            onSave = { name ->
+            onSave = { name, saveVoice ->
                 renamingSpeaker = null
-                onRenameSpeaker(index, name)
+                val other = speakerWithName(state.speakerNames, name, index)
+                if (other == null) {
+                    onRenameSpeaker(index, name, saveVoice)
+                } else {
+                    pendingMerge = PendingMerge(
+                        index = index,
+                        other = other,
+                        otherName = state.speakerNames.getValue(other),
+                        typedName = name,
+                        saveVoice = saveVoice,
+                    )
+                }
             },
+            onSavedVoiceMatch = { name -> onSavedVoiceMatch(index, name) },
+        )
+    }
+
+    pendingMerge?.let { merge ->
+        MergeSpeakersDialog(
+            name = merge.otherName,
+            otherIndex = merge.other,
+            onMerge = {
+                pendingMerge = null
+                onMergeWithName(merge.index, merge.other, merge.otherName, merge.saveVoice)
+            },
+            onKeepSeparate = {
+                pendingMerge = null
+                onRenameSpeaker(merge.index, merge.typedName, merge.saveVoice)
+            },
+            onDismiss = { pendingMerge = null },
         )
     }
 
@@ -292,7 +327,7 @@ fun TranscriptTab(
             stats = speakerStats,
             names = state.speakerNames,
             canPlay = state.audioAvailable,
-            onRename = onRenameSpeaker,
+            onRename = { index, name -> onRenameSpeaker(index, name, false) },
             onPlaySample = { onPlaySample(it.startMs, it.endMs) },
             onMerge = onMergeSpeakers,
             onDismiss = { showPanel = false },
@@ -349,3 +384,12 @@ private fun EditSegmentDialog(initial: String, onDismiss: () -> Unit, onSave: (S
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_cancel)) } },
     )
 }
+
+/** A rename that would give a speaker the name of another speaker of the talk; waits for the user's merge choice. */
+private data class PendingMerge(
+    val index: Int,
+    val other: Int,
+    val otherName: String,
+    val typedName: String,
+    val saveVoice: Boolean,
+)

@@ -45,6 +45,7 @@ private const val ROUTE_PRESET_NEW = "preset:new"
 private const val ROUTE_AUTOMATION = "automation"
 private const val ROUTE_USAGE = "usage"
 private const val ROUTE_TASKS = "tasks"
+private const val ROUTE_PEOPLE = "people"
 
 @HiltViewModel
 class SettingsMainViewModel @Inject constructor(
@@ -87,6 +88,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
         route == ROUTE_AUTOMATION -> AutomationSettingsScreen(onBack = toMain)
         route == ROUTE_TASKS -> TaskAccountsScreen(onBack = toMain)
+        route == ROUTE_PEOPLE -> PeopleSettingsScreen(onBack = toMain)
         route == ROUTE_USAGE -> UsageSettingsScreen(onBack = toMain)
         else -> Unit
     }
@@ -125,6 +127,11 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
                 stringResource(R.string.set_dia_title),
                 stringResource(if (s.diarization.enabled) R.string.set_summary_on else R.string.set_summary_off),
             ) { onNavigate(ROUTE_DIARIZATION) }
+
+            SectionHeader(stringResource(R.string.ppl_ui_section))
+            NavRow(stringResource(R.string.ppl_ui_nav_title), stringResource(R.string.ppl_ui_nav_summary)) {
+                onNavigate(ROUTE_PEOPLE)
+            }
 
             SectionHeader(stringResource(R.string.set_group_import))
             NavRow(

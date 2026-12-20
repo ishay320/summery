@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDirection
@@ -49,9 +50,16 @@ private data class LiveParagraph(val text: String, val partial: Boolean)
 @Composable
 fun LiveTranscriptPanel(live: LiveTranscriptState, finishing: Boolean, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val paragraphs = remember(live.lines, live.partial) {
+    val context = LocalContext.current
+    val paragraphs = remember(live.lines, live.partial, live.speakerNames) {
         buildList {
-            live.lines.takeLast(MAX_FINISHED_LINES).forEach { add(LiveParagraph("[${formatDuration(it.startMs)}] ${it.text.trim()}", false)) }
+            live.lines.takeLast(MAX_FINISHED_LINES).forEach { line ->
+                val speaker = line.speaker?.let { id ->
+                    live.speakerNames[id] ?: context.getString(R.string.detail_speaker_default, id + 1)
+                }
+                val prefix = if (speaker == null) "" else "$speaker: "
+                add(LiveParagraph("[${formatDuration(line.startMs)}] $prefix${line.text.trim()}", false))
+            }
             if (live.partial.isNotBlank()) add(LiveParagraph(live.partial.trim(), true))
         }
     }

@@ -123,6 +123,15 @@
     <string name="detail_change_speaker_title">החלפת דובר</string>
     <string name="detail_new_speaker">דובר חדש</string>
     <string name="detail_speaker_renamed">שמות הדוברים עודכנו</string>
+    <string name="detail_speaker_rename_action">שינוי שם</string>
+    <string name="detail_speaker_rename_and_save">שינוי שם ושמירת הקול</string>
+    <string name="detail_speaker_save_voice">שמירת הקול להקלטות הבאות</string>
+    <string name="detail_speaker_merge_notice">כבר קיים קול שמור בשם %1$s. הקול הזה ימוזג אליו.</string>
+    <string name="detail_speaker_merge_warning">הקול הזה לא ממש דומה לקול השמור של %1$s (דמיון %2$d%%). למזג בכל זאת?</string>
+    <string name="detail_speaker_merge_anyway">מיזוג בכל זאת</string>
+    <string name="detail_speaker_voice_saved">הקול נשמר בשם %1$s</string>
+    <string name="detail_speaker_voice_merged">הקול מוזג אל %1$s</string>
+    <string name="detail_speaker_voice_failed">לא ניתן לשמור את הקול הזה</string>
     <string name="detail_speakers_updated">הדוברים עודכנו</string>
     <string name="detail_done">סיום</string>
     <string name="detail_menu_generate_subtitle">יצירת כותרת משנה</string>

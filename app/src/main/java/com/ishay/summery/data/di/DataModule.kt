@@ -16,6 +16,10 @@ import com.ishay.summery.data.db.MIGRATION_6_7
 import com.ishay.summery.data.db.MIGRATION_7_8
 import com.ishay.summery.data.db.MIGRATION_8_9
 import com.ishay.summery.data.db.MIGRATION_9_10
+import com.ishay.summery.data.db.MIGRATION_10_11
+import com.ishay.summery.data.db.MIGRATION_11_12
+import com.ishay.summery.data.db.MIGRATION_12_13
+import com.ishay.summery.data.db.MIGRATION_13_14
 import com.ishay.summery.data.db.RecordingDao
 import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.SummaryNoteDao
@@ -26,6 +30,7 @@ import com.ishay.summery.data.db.TaskDao
 import com.ishay.summery.data.feedback.FirestoreFeedbackRepository
 import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
 import com.ishay.summery.data.repo.RecordingRepositoryImpl
+import com.ishay.summery.data.repo.SpeakerRegistryImpl
 import com.ishay.summery.data.repo.SummaryNoteRepositoryImpl
 import com.ishay.summery.data.repo.SummaryRepositoryImpl
 import com.ishay.summery.data.repo.TranscriptRepositoryImpl
@@ -38,6 +43,7 @@ import com.ishay.summery.domain.FeedbackRepository
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.SummaryNoteRepository
 import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.TranscriptRepository
@@ -67,6 +73,7 @@ annotation class PresetsStore
 abstract class DataModule {
     @Binds abstract fun recordings(impl: RecordingRepositoryImpl): RecordingRepository
     @Binds abstract fun transcripts(impl: TranscriptRepositoryImpl): TranscriptRepository
+    @Binds abstract fun speakerRegistry(impl: SpeakerRegistryImpl): SpeakerRegistry
     @Binds abstract fun summaries(impl: SummaryRepositoryImpl): SummaryRepository
     @Binds abstract fun summaryNotes(impl: SummaryNoteRepositoryImpl): SummaryNoteRepository
     @Binds abstract fun presets(impl: PromptPresetRepositoryImpl): PromptPresetRepository
@@ -81,7 +88,7 @@ abstract class DataModule {
         @Provides @Singleton
         fun database(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "summery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                 .build()
 
         @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()

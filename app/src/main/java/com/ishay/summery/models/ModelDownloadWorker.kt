@@ -210,8 +210,6 @@ class ModelDownloadWorker @AssistedInject constructor(
         settings.update { s ->
             when (spec.kind) {
                 ModelKind.WHISPER -> if (s.activeModelId == null) s.copy(activeModelId = id) else s
-                ModelKind.SPEAKER_SEGMENTATION ->
-                    if (s.diarization.segmentationModelId == null) s.copy(diarization = s.diarization.copy(segmentationModelId = id)) else s
                 ModelKind.SPEAKER_EMBEDDING ->
                     if (s.diarization.embeddingModelId == null) s.copy(diarization = s.diarization.copy(embeddingModelId = id)) else s
                 ModelKind.ASR_ZIPFORMER -> if (s.zipformerModelId == null) s.copy(zipformerModelId = id) else s

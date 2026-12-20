@@ -87,4 +87,49 @@ class TokenSegmenterTest {
         assertEquals(5000L, a.single().endMs)
         assertTrue(TokenSegmenter.split(emptyList(), floatArrayOf(), "  ", 0, 10).isEmpty())
     }
+
+    @Test
+    fun spaceMarkedPiecesFromSherpaSplitWords() {
+        // sherpa-onnx hands over '▁' as ' ': " ב" "ו" " ל" "ום"
+        val segs = split(listOf(" ב", "ו", " ל", "ום"), floatArrayOf(0.2f, 0.4f, 0.6f, 0.8f))
+        assertEquals(1, segs.size)
+        assertEquals("בו לום", segs[0].text)
+        assertEquals(listOf(200L, 600L), segs[0].wordStartsMs)
+    }
+
+    @Test
+    fun spaceMarkedWordsSplitAtGapOverSevenTenths() {
+        // realistic Hebrew window: pause of 3.16 s between " שלום" and " עולם"
+        val tokens = listOf(" של", "ום", " ג", "ם", " עולם", " יפה")
+        val ts = floatArrayOf(2.40f, 2.60f, 2.80f, 3.00f, 6.16f, 6.40f)
+        val segs = split(tokens, ts, start = 10_000, end = 30_000)
+        assertEquals(listOf("שלום גם", "עולם יפה"), segs.map { it.text })
+        assertEquals(listOf(12_400L, 12_800L, 16_160L, 16_400L), segs.flatMap { it.wordStartsMs!! })
+        assertEquals(16_160L, segs[1].startMs)
+    }
+
+    @Test
+    fun spaceMarkedWordsSplitAtTwelveSeconds() {
+        val n = 30
+        val tokens = List(n) { " מילה" }
+        val segs = split(tokens, FloatArray(n) { it * 0.6f })
+        assertTrue(segs.size >= 2)
+        for (s in segs) assertTrue("segment ${s.endMs - s.startMs}", s.endMs - s.startMs <= 12_300L)
+        assertEquals(n, segs.sumOf { it.wordStartsMs!!.size })
+    }
+
+    @Test
+    fun wordStartsAlignWithTextWordsAndNoWordContainsSpace() {
+        val tokens = listOf(" א", "ב", " ג", " ", "<0x20>", "ד", " ה ו")
+        val ts = floatArrayOf(0.0f, 0.1f, 0.2f, 0.25f, 0.3f, 0.35f, 0.4f)
+        val segs = split(tokens, ts, start = 5_000, end = 60_000)
+        for (s in segs) {
+            val words = s.text.split(' ')
+            assertEquals(words.size, s.wordStartsMs!!.size)
+            assertTrue(words.all { it.isNotEmpty() && !it.contains(' ') })
+        }
+        assertEquals(5_000L, segs.single().wordStartsMs!!.first())
+        assertEquals("אב ג ד ה ו", segs.single().text)
+        assertEquals(listOf(5_000L, 5_200L, 5_250L, 5_400L, 5_400L), segs.single().wordStartsMs)
+    }
 }

@@ -5,7 +5,7 @@ Personal Android app (sideload only) for Hebrew meetings and phone calls. You re
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the code is organized.
 
 - Transcription runs on the device: **Zipformer-2 66M Hebrew** (default, fast) or **Whisper large-v3-turbo (ivrit.ai)**, both downloaded from Settings.
-- Speaker identification uses sherpa-onnx (pyannote segmentation 3.0 + wespeaker ResNet34-LM).
+- Speaker identification uses sherpa-onnx (wespeaker ResNet34-LM embeddings, clustered on the phone).
 - Only transcript text goes to the LLM you configure (Gemini, any OpenAI-compatible server, or Anthropic). Audio never leaves the phone.
 - Summary notes: on a recording's Summary tab you can add notes (extra information, corrections such as "you missed that X was said", or instructions on what to emphasise), by typing or by dictating. Every note is kept. The summary is regenerated from the transcript plus all notes. A history keeps the notes and every generated summary version per recording; you can browse it and restore an older version. Notes and history are deleted with the recording.
 - Notes are sent to the configured LLM together with the transcript. Dictation uses the app's own on-device speech recognition (the same engine as transcription), started and stopped by tapping the microphone, up to 120 seconds per note. Dictated audio never leaves the phone and is not stored; only the resulting note text is sent to the LLM.
@@ -95,7 +95,7 @@ You can also copy the APK to the phone and open it there (allow *Install unknown
 1. Grant the microphone and notification permissions when asked. Allow background recording (battery optimization exemption) so recording survives when you minimize the app.
 2. **Settings → Transcription:** pick the engine and download its model over Wi-Fi (Zipformer ≈ 72 MB, default; Whisper turbo q5_0 ≈ 574 MB).
 3. **Settings → Summarization provider:** choose a provider, paste your API key, tap *Fetch models* and pick one. Keys are stored in the Android Keystore.
-4. Optional: **Settings → Speaker identification** → turn it on and download the two small models (6 MB + 26 MB).
+4. Optional: **Settings → Speaker identification** → turn it on and download the speaker model (26 MB).
 5. Optional: to send a suggestion or bug report, use the **Feedback** button at the top of the main screen (see [Feedback backend](#feedback-backend-firebase)). Nothing is sent unless you press Send.
 6. Record, or import audio (file picker, "Share" from another app, or a watched folder such as your dialer's call-recording folder).
 
@@ -134,4 +134,4 @@ Summery is licensed under the terms in [LICENSE](LICENSE). The third-party compo
 
 ## Licenses of what it uses
 
-Whisper.cpp (MIT), sherpa-onnx (Apache-2.0), ivrit.ai Zipformer model (CC-BY-4.0, by Yakov Kolani / ivrit.ai), ivrit.ai Whisper models (Apache-2.0), pyannote segmentation 3.0 (MIT), wespeaker ResNet34-LM.
+Whisper.cpp (MIT), sherpa-onnx (Apache-2.0), ivrit.ai Zipformer model (CC-BY-4.0, by Yakov Kolani / ivrit.ai), ivrit.ai Whisper models (Apache-2.0), wespeaker ResNet34-LM.

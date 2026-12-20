@@ -85,6 +85,8 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val dictation by viewModel.dictation.collectAsStateWithLifecycle()
+    val savedNames by viewModel.savedPersonNames.collectAsStateWithLifecycle()
+    val speakersMerged = stringResource(R.string.ns_speakers_merged)
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -133,6 +135,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val subtitleFailedFmt = stringResource(R.string.detail_subtitle_failed)
     val unknownError = stringResource(R.string.detail_unknown_error)
     val audioSaveFailed = stringResource(R.string.detail_audio_save_failed)
+    val voiceSavedFmt = stringResource(R.string.detail_speaker_voice_saved)
+    val voiceMergedFmt = stringResource(R.string.detail_speaker_voice_merged)
+    val voiceFailed = stringResource(R.string.detail_speaker_voice_failed)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -140,6 +145,13 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             when (event) {
                 is DetailEvent.PickAudioDestination -> saveAudioLauncher.launch(event.fileName)
                 DetailEvent.AudioSaved -> launchSnackbar(scope, snackbar, audioSaved)
+                is DetailEvent.SpeakerVoiceSaved -> launchSnackbar(
+                    scope,
+                    snackbar,
+                    (if (event.merged) voiceMergedFmt else voiceSavedFmt).format(event.name),
+                )
+                DetailEvent.SpeakerVoiceFailed -> launchSnackbar(scope, snackbar, voiceFailed)
+                DetailEvent.SpeakersMerged -> launchSnackbar(scope, snackbar, speakersMerged)
                 DetailEvent.SubtitleGenerated -> launchSnackbar(scope, snackbar, subtitleDone)
                 is DetailEvent.SubtitleFailed -> launchSnackbar(
                     scope,
@@ -393,10 +405,15 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                             offerRegenerate(transcriptUpdated)
                         },
                         onCancelTranscribe = viewModel::cancelTranscription,
-                        onRenameSpeaker = { index, name ->
-                            viewModel.renameSpeaker(index, name)
+                        onRenameSpeaker = { index, name, saveVoice ->
+                            viewModel.renameSpeaker(index, name, saveVoice)
                             offerRegenerate(speakerRenamed)
                         },
+                        onMergeWithName = { from, into, name, saveVoice ->
+                            viewModel.mergeSpeakersWithName(from, into, name, saveVoice)
+                        },
+                        savedPersonNames = savedNames,
+                        onSavedVoiceMatch = viewModel::savedVoiceMatch,
                         onIdentifySpeakers = { viewModel.identifySpeakers() },
                         onCancelSpeakers = viewModel::cancelTranscription,
                         onDismissSpeakersError = viewModel::dismissSpeakersError,

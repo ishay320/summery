@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="ppl_ui_section">זיהוי דוברים</string>
+    <string name="ppl_ui_nav_title">אנשים</string>
+    <string name="ppl_ui_nav_summary">שמות לקולות שמזוהים בהקלטות</string>
+
+    <!-- People screen -->
+    <string name="ppl_ui_title">אנשים</string>
+    <string name="ppl_ui_empty">עדיין אין אנשים. רשמו קול והאפליקציה תזהה אותו בהקלטות הבאות.</string>
+    <string name="ppl_ui_register">רישום קול</string>
+    <string name="ppl_ui_need_model">כדי לרשום קולות, הורידו קודם את מודל זיהוי הדוברים בהגדרות זיהוי דוברים.</string>
+    <string name="ppl_ui_mic_needed">נדרשת הרשאת מיקרופון כדי לרשום קול.</string>
+    <string name="ppl_ui_stats">%1$s · %2$s · %3$s דקות דיבור · %4$s</string>
+    <string name="ppl_ui_embeddings">~%1$s הטמעות</string>
+    <plurals name="ppl_ui_recordings">
+        <item quantity="one">הקלטה אחת</item>
+        <item quantity="two">שתי הקלטות</item>
+        <item quantity="other">%d הקלטות</item>
+    </plurals>
+    <plurals name="ppl_ui_voices">
+        <item quantity="one">קול אחד</item>
+        <item quantity="two">שני קולות</item>
+        <item quantity="other">%d קולות</item>
+    </plurals>
+    <string name="ppl_ui_more">פעולות נוספות</string>
+
+    <!-- Selection -->
+    <plurals name="ppl_ui_selected">
+        <item quantity="one">נבחר אחד</item>
+        <item quantity="two">נבחרו שניים</item>
+        <item quantity="other">נבחרו %d</item>
+    </plurals>
+    <string name="ppl_ui_select_all">בחירת הכול</string>
+    <string name="ppl_ui_compare">השוואה</string>
+    <string name="ppl_ui_compare_all">השוואת כולם</string>
+    <string name="ppl_ui_merge_action">מיזוג</string>
+    <string name="ppl_ui_merge_selected_title">איזה שם יישאר?</string>
+    <string name="ppl_ui_merge_selected_body">שאר האנשים שנבחרו ימוזגו לאדם שתבחרו. הקולות וההקלטות שלהם יאוחדו.</string>
+    <string name="ppl_ui_merge_confirm_title">למזג אל %1$s?</string>
+    <string name="ppl_ui_merge_confirm_body">שאר האנשים שנבחרו יוסרו מהרשימה. לא ניתן לבטל את הפעולה.</string>
+    <string name="ppl_ui_delete_selected_title">למחוק את האנשים שנבחרו?</string>
+    <string name="ppl_ui_delete_selected_body">האנשים שנבחרו והקולות השמורים שלהם יימחקו.</string>
+
+    <!-- Person details -->
+    <string name="ppl_ui_detail_voices">קולות שמורים</string>
+    <string name="ppl_ui_detail_voice_row">קול %1$d: %2$s דק׳ · ~%3$s הטמעות</string>
+    <string name="ppl_ui_detail_total">הפרופיל נבנה מ-~%1$s הטמעות = %2$s דקות דיבור אמיתי (החלונות חופפים: חלונות של 2 שנ׳ כל 0.5 שנ׳, לכן הטמעה אחת ~ 0.5 שנ׳ של דיבור חדש)</string>
+    <string name="ppl_ui_profile_info">פרופיל הוא הממוצע של ההטמעות האלה, ממוצע אחד לכל קול שמור.</string>
+    <string name="ppl_ui_detail_recordings">הקלטות</string>
+    <string name="ppl_ui_detail_no_recordings">עדיין לא זוהה באף הקלטה.</string>
+    <string name="ppl_ui_detail_minutes">%1$s דק׳ דיבור בשימוש</string>
+    <string name="ppl_ui_consistency">עקביות הקול</string>
+    <string name="ppl_ui_consistency_hint">עד כמה הקולות השמורים של האדם דומים זה לזה. ערך נמוך פירושו שהקול משתנה הרבה בין הקלטות.</string>
+    <string name="ppl_ui_consistency_none">נדרשים לפחות שני קולות שמורים.</string>
+    <string name="ppl_ui_closest">האדם הדומה לו ביותר</string>
+    <string name="ppl_ui_very_similar">דומה מאוד: ייתכן שזה אותו אדם. למזג?</string>
+
+    <!-- Compare -->
+    <string name="ppl_ui_compare_title">השוואת אנשים</string>
+    <string name="ppl_ui_capped">מוצגים רק %1$d האנשים עם הכי הרבה דיבור.</string>
+    <string name="ppl_ui_heat_title">עד כמה הקולות שלהם דומים</string>
+    <string name="ppl_ui_heat_note">כל תא הוא ההתאמה הקרובה ביותר בין הקולות השמורים של שני האנשים.</string>
+    <string name="ppl_ui_legend_low">מתחת ל-40%</string>
+    <string name="ppl_ui_legend_medium">40–60%</string>
+    <string name="ppl_ui_legend_high">60% ומעלה</string>
+    <string name="ppl_ui_risk_low">שונים</string>
+    <string name="ppl_ui_risk_medium">דומים במקצת</string>
+    <string name="ppl_ui_risk_high">עלולים להתבלבל</string>
+    <string name="ppl_ui_map_title">מפת קולות</string>
+    <string name="ppl_ui_map_note">כל נקודה היא קול שמור אחד; נקודה גדולה יותר פירושה יותר דיבור. נקודות קרובות זו לזו נשמעות דומות יותר. לצירים אין משמעות.</string>
+    <string name="ppl_ui_pairs_title">הזוגות הדומים ביותר</string>
+
+    <!-- Actions -->
+    <string name="ppl_ui_rename">שינוי שם</string>
+    <string name="ppl_ui_delete">מחיקה</string>
+    <string name="ppl_ui_delete_title">למחוק את האדם הזה?</string>
+    <string name="ppl_ui_delete_body">הקול שלו יימחק והשם יוסר מההקלטות. ההקלטות עצמן יישארו.</string>
+    <string name="ppl_ui_merge">מיזוג אל…</string>
+    <string name="ppl_ui_merge_title">מיזוג אל</string>
+    <string name="ppl_ui_merge_body">בחרו את האדם שיישאר. %1$s ימוזג אליו ויוסר מהרשימה.</string>
+    <string name="ppl_ui_merge_none">אין אדם אחר למיזוג אליו.</string>
+    <string name="ppl_ui_save">שמירה</string>
+    <string name="ppl_ui_cancel">ביטול</string>
+    <string name="ppl_ui_close">סגירה</string>
+
+    <!-- Registration -->
+    <string name="ppl_ui_name_title">שם לקול</string>
+    <string name="ppl_ui_name_label">שם</string>
+    <string name="ppl_ui_continue">המשך</string>
+    <string name="ppl_ui_record_title">רישום של %1$s</string>
+    <string name="ppl_ui_read_prompt">אנא קראו בקול את הטקסט הבא בקצב רגיל: מזג האוויר היום נעים, עם רוח קלה מדי פעם. אני מקליט את הקול שלי כדי שהאפליקציה תזהה אותי בשיחות ובהקלטות הבאות. דברו בטבעיות, בבהירות ובלי למהר, והמשיכו עד שפס ההתקדמות יתמלא. תודה על העזרה.</string>
+    <string name="ppl_ui_record_progress">%1$d מתוך %2$d שניות דיבור</string>
+    <string name="ppl_ui_processing">שומר את הקול…</string>
+    <string name="ppl_ui_done">הקול נרשם</string>
+    <string name="ppl_ui_failed">הרישום נכשל</string>
+    <string name="ppl_ui_retry">ניסיון נוסף</string>
+    <string name="ppl_ui_done_merged">הקול מוזג אל %1$s</string>
+    <string name="ppl_ui_rename_merge_title">למזג עם אדם שמור?</string>
+    <string name="ppl_ui_rename_merge_body">כבר קיים אדם שמור בשם %1$s. %2$s ימוזג אליו: הקולות וההקלטות שלו יאוחדו.</string>
+    <string name="ppl_ui_rename_merge_confirm">מיזוג</string>
+</resources>

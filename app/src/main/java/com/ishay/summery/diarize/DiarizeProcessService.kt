@@ -13,12 +13,12 @@ import com.ishay.summery.domain.SpeakerStage
 import java.util.concurrent.CancellationException
 
 /**
- * Runs in its own process (":diarize"): sherpa-onnx diarization cannot be interrupted from Kotlin, so cancelling means
- * killing this process (done on unbind). Deliberately plain code (no Hilt).
+ * Runs in its own process (":diarize"): the speaker embedding engine cannot be interrupted from Kotlin, so cancelling
+ * means killing this process (done on unbind). Deliberately plain code (no Hilt).
  *
  * Protocol (Messenger): client sends [MSG_RUN] (data = [DiarizeRequest] bundle, replyTo) and optionally [MSG_CANCEL].
  * Service replies [MSG_PROGRESS] (arg1 = [SpeakerStage] ordinal, data [KEY_FRACTION] = fraction within the stage) and finally
- * [MSG_RESULT] (arg1 = 1 ok: [KEY_STARTS]/[KEY_ENDS]/[KEY_SPEAKERS]; arg1 = 0: [KEY_ERROR_KIND] ordinal of
+ * [MSG_RESULT] (arg1 = 1 ok: the embedding cache file is written; arg1 = 0: [KEY_ERROR_KIND] ordinal of
  * [DiarizeErrorKind] + [KEY_ERROR_TEXT]).
  */
 class DiarizeProcessService : Service() {
@@ -73,14 +73,8 @@ class DiarizeProcessService : Service() {
         }
         val reply = Message.obtain(null, MSG_RESULT)
         try {
-            val turns = DiarizeEngine.run(request, { cancelled }, progress)
-            val arrays = TurnCodec.encode(turns)
+            DiarizeEngine.run(request, { cancelled }, progress)
             reply.arg1 = 1
-            reply.data = Bundle().apply {
-                putLongArray(KEY_STARTS, arrays.startsMs)
-                putLongArray(KEY_ENDS, arrays.endsMs)
-                putIntArray(KEY_SPEAKERS, arrays.speakers)
-            }
         } catch (e: CancellationException) {
             return
         } catch (e: Throwable) {
@@ -112,9 +106,6 @@ class DiarizeProcessService : Service() {
         const val MSG_PROGRESS = 3
         const val MSG_RESULT = 4
         const val KEY_FRACTION = "fraction"
-        const val KEY_STARTS = "starts"
-        const val KEY_ENDS = "ends"
-        const val KEY_SPEAKERS = "speakers"
         const val KEY_ERROR_KIND = "errorKind"
         const val KEY_ERROR_TEXT = "errorText"
         private const val PROGRESS_INTERVAL_NS = 250_000_000L

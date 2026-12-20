@@ -2,12 +2,17 @@ package com.ishay.summery.transcribe
 
 import android.os.SystemClock
 import android.util.Log
+import com.ishay.summery.diarize.LiveSpeakerEvent
+import com.ishay.summery.diarize.LiveSpeakerSession
+import com.ishay.summery.diarize.LiveSpeakerTracker
+import com.ishay.summery.domain.DiarizationSettings
 import com.ishay.summery.domain.LiveTranscriber
 import com.ishay.summery.domain.LiveTranscriptState
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.Segment
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.TranscriptionEngine
@@ -20,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
@@ -27,6 +33,7 @@ import kotlinx.coroutines.withContext
  * Streaming Zipformer transcription driven by the recorder. [feed] only copies samples into a bounded [LiveQueue];
  * a single worker thread owns the recognizer (created on that thread, so [start] returns quickly), decodes, and cuts
  * utterances on sherpa endpoints, on [pause] and on dropped-audio gaps. Segments are persisted once, in [finish].
+ * Speaker labels come from [LiveSpeakerSession] on its own worker and never block the recognizer.
  */
 @Singleton
 class LiveTranscriberImpl @Inject constructor(
@@ -34,6 +41,7 @@ class LiveTranscriberImpl @Inject constructor(
     private val models: ModelManager,
     private val transcripts: TranscriptRepository,
     private val recordings: RecordingRepository,
+    private val registry: SpeakerRegistry,
 ) : LiveTranscriber {
 
     private val _state = MutableStateFlow(LiveTranscriptState())
@@ -66,6 +74,7 @@ class LiveTranscriberImpl @Inject constructor(
             return false
         }
         val created = Session(dir, modelId)
+        created.speakers = startSpeakers(s.diarization) { events -> created.onSpeakerEvents(events) }
         session = created
         _state.value = LiveTranscriptState(active = true)
         created.thread.start()
@@ -76,6 +85,7 @@ class LiveTranscriberImpl @Inject constructor(
     override fun feed(pcm: FloatArray, length: Int) {
         val s = session ?: return
         if (length <= 0 || s.failure != null) return
+        s.speakers?.feed(pcm, length)
         val dropped = s.queue.offerData(pcm, length)
         if (dropped > 0) Log.w(TAG, "Recognizer is >30 s behind: dropped ${dropped / 16} ms of audio (timeline kept)")
     }
@@ -108,14 +118,21 @@ class LiveTranscriberImpl @Inject constructor(
             if (!joined) {
                 Log.e(TAG, "Recognizer thread did not finish within ${JOIN_TIMEOUT_MS}ms; falling back to offline")
                 s.queue.abort()
+                s.speakers?.abort()
                 return false
             }
             s.failure?.let {
                 Log.e(TAG, "Live session had failed: ${it.message}", it)
+                s.speakers?.abort()
                 return false
             }
-            val segments = s.segments.toList()
+            val speakerFinal = s.speakers?.let { sp -> withContext(Dispatchers.IO) { sp.finish() } }
+            val byStart = speakerFinal?.speakerBySegmentStart
+            val segments = synchronized(s.segments) { s.segments.toList() }.map { seg ->
+                if (byStart == null) seg else seg.copy(speaker = byStart[seg.startMs])
+            }
             transcripts.appendSegments(recordingId, s.modelId, LANGUAGE, segments)
+            if (speakerFinal != null) assignSpeakers(recordingId, speakerFinal)
             recordings.setTranscriptStatus(recordingId, StageStatus.DONE, 1f, null)
             val audioSec = s.timeline.fedSamples / 16_000.0
             Log.i(
@@ -132,11 +149,38 @@ class LiveTranscriberImpl @Inject constructor(
         }
     }
 
+    /** Live speaker labels need diarization on and the embedding model installed; otherwise the transcript stays unlabelled. */
+    private fun startSpeakers(
+        d: DiarizationSettings,
+        onUpdate: (List<LiveSpeakerEvent>) -> Unit,
+    ): LiveSpeakerSession? {
+        if (!d.enabled) return null
+        val modelId = d.embeddingModelId ?: return null
+        val modelPath = runBlocking { models.pathOf(modelId) }?.takeIf { File(it).isFile } ?: return null
+        val profiles = try {
+            runBlocking { registry.namedProfiles() }
+        } catch (e: Exception) {
+            Log.e(TAG, "Loading enrolled voices failed; live speaker labels are off", e)
+            return null
+        }
+        return LiveSpeakerSession(modelPath, profiles = profiles, onUpdate = onUpdate)
+    }
+
+    /** Links the recording's live clusters to enrolled people. A failure here must not lose the transcript. */
+    private suspend fun assignSpeakers(recordingId: Long, live: LiveSpeakerTracker.Final) {
+        try {
+            registry.assign(recordingId, live.centroids, live.seconds)
+        } catch (e: Exception) {
+            Log.e(TAG, "Linking live speakers to enrolled voices failed", e)
+        }
+    }
+
     private inner class Session(private val dir: File, val modelId: String) {
         val queue = LiveQueue(MAX_BACKLOG_SAMPLES)
         val timeline = LiveTimeline()
         val segments = ArrayList<Segment>()
         val thread = Thread(null, { run() }, "summery-live-asr")
+        var speakers: LiveSpeakerSession? = null
 
         @Volatile var failure: Throwable? = null
         @Volatile var decodeNanos = 0L
@@ -148,7 +192,10 @@ class LiveTranscriberImpl @Inject constructor(
         private var lastPartialAt = 0L
         private var lastPartial = ""
 
-        fun abort() = queue.abort()
+        fun abort() {
+            queue.abort()
+            speakers?.abort()
+        }
 
         private fun run() {
             try {
@@ -229,14 +276,33 @@ class LiveTranscriberImpl @Inject constructor(
             val out = TokenSegmenter.split(r.tokens.asList(), r.timestamps, r.text, timeline.streamStartMs, timeline.fedMs)
             val accepted = out.mapNotNull { seg -> if (filter.accept(seg.text)) seg.copy(text = seg.text.trim()) else null }
             if (accepted.isEmpty()) return
-            segments.addAll(accepted)
-            if (session === this@Session) _state.value = _state.value.copy(lines = _state.value.lines + accepted)
+            synchronized(segments) { segments.addAll(accepted) }
+            if (session === this@Session) _state.update { it.copy(lines = it.lines + accepted) }
+            speakers?.let { sp -> accepted.forEach { sp.onSegment(it) } }
         }
 
         private fun publishPartial(text: String) {
             if (text == lastPartial) return
             lastPartial = text
-            if (session === this@Session) _state.value = _state.value.copy(partial = text)
+            if (session === this@Session) _state.update { it.copy(partial = text) }
+        }
+
+        /** Speaker worker callback: labels and cuts update the persisted segments and, while this session is current, the UI. */
+        fun onSpeakerEvents(events: List<LiveSpeakerEvent>) {
+            val names = events.filterIsInstance<LiveSpeakerEvent.Labels>().lastOrNull()?.names
+            synchronized(segments) {
+                val updated = segments.withSpeakerEvents(events)
+                segments.clear()
+                segments.addAll(updated)
+            }
+            if (session === this@Session) {
+                _state.update { st ->
+                    st.copy(
+                        lines = st.lines.withSpeakerEvents(events),
+                        speakerNames = names ?: st.speakerNames,
+                    )
+                }
+            }
         }
     }
 
@@ -248,4 +314,26 @@ class LiveTranscriberImpl @Inject constructor(
         const val PARTIAL_INTERVAL_MS = 250L
         const val MAX_BACKLOG_SAMPLES = 30 * 16_000
     }
+}
+
+/** Applies live speaker events in order: label revisions by segment start, and a split replaces its segment by the pieces. */
+private fun List<Segment>.withSpeakerEvents(events: List<LiveSpeakerEvent>): List<Segment> {
+    var out = this
+    for (e in events) {
+        out = when (e) {
+            is LiveSpeakerEvent.Labels -> {
+                val bySegment = e.updates.associate { it.segmentStartMs to it.speaker }
+                if (bySegment.isEmpty()) {
+                    out
+                } else {
+                    out.map { seg -> bySegment[seg.startMs]?.let { seg.copy(speaker = it) } ?: seg }
+                }
+            }
+            is LiveSpeakerEvent.Split -> {
+                val at = out.indexOfFirst { it.startMs == e.segmentStartMs }
+                if (at < 0) out else out.subList(0, at) + e.pieces + out.subList(at + 1, out.size)
+            }
+        }
+    }
+    return out
 }

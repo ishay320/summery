@@ -3,10 +3,12 @@ package com.ishay.summery.data.repo
 import androidx.room.withTransaction
 import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.SearchIndexer
+import com.ishay.summery.data.db.SegmentSpeakerRow
 import com.ishay.summery.data.db.SpeakerNameEntity
 import com.ishay.summery.data.db.TranscriptEntity
 import com.ishay.summery.data.db.toDomain
 import com.ishay.summery.data.db.toEntity
+import com.ishay.summery.data.db.wordStartsColumn
 import com.ishay.summery.domain.Segment
 import com.ishay.summery.domain.Transcript
 import com.ishay.summery.domain.TranscriptRepository
@@ -23,6 +25,7 @@ class TranscriptRepositoryImpl @Inject constructor(
 ) : TranscriptRepository {
     private val dao = db.transcriptDao()
     private val recordings = db.recordingDao()
+    private val speakers = db.speakerDao()
 
     override fun observe(recordingId: Long): Flow<Transcript?> =
         combine(dao.observeTranscript(recordingId), dao.observeSegments(recordingId)) { t, segs ->
@@ -46,7 +49,7 @@ class TranscriptRepositoryImpl @Inject constructor(
         dao.upsertTranscript(TranscriptEntity(recordingId, modelId, language))
         // Update-then-insert (not REPLACE) so an existing speaker survives re-checkpointing.
         for (s in segments) {
-            if (dao.updateSegment(recordingId, s.startMs, s.endMs, s.text, s.speaker) == 0) {
+            if (dao.updateSegment(recordingId, s.startMs, s.endMs, s.text, s.speaker, s.wordStartsColumn()) == 0) {
                 dao.insertSegment(s.toEntity(recordingId))
             }
         }
@@ -56,6 +59,8 @@ class TranscriptRepositoryImpl @Inject constructor(
         dao.deleteSegments(recordingId)
         dao.deleteSpeakerNames(recordingId)
         dao.deleteTranscript(recordingId)
+        // The links describe the speakers that were just deleted.
+        speakers.deleteLinksOf(recordingId)
         indexer.reindex(recordingId)
     }
 
@@ -73,8 +78,18 @@ class TranscriptRepositoryImpl @Inject constructor(
         dao.setSegmentSpeaker(recordingId, startMs, speaker)
     }
 
+    override suspend fun replaceSegments(recordingId: Long, segments: List<Segment>) = db.withTransaction {
+        // Recording may have been deleted while the cut was running.
+        if (!recordings.exists(recordingId)) return@withTransaction
+        dao.deleteSegments(recordingId)
+        for (s in segments) dao.insertSegment(s.toEntity(recordingId))
+        indexer.reindex(recordingId)
+    }
+
     override suspend fun mergeSpeakers(recordingId: Long, from: Int, into: Int) = db.withTransaction {
         val result = SpeakerCompaction.merge(speakerPairs(recordingId), namesOf(recordingId), from, into)
+        // The merged speaker's link would describe a voice that now belongs to [into]; [into] keeps its own.
+        if (from != into) speakers.deleteLink(recordingId, from)
         apply(recordingId, result)
     }
 
@@ -89,17 +104,34 @@ class TranscriptRepositoryImpl @Inject constructor(
         dao.getSpeakerNames(recordingId).associate { it.speaker to it.name }
 
     private suspend fun apply(recordingId: Long, result: SpeakerCompaction.Result) {
-        for (row in dao.segmentSpeakers(recordingId)) {
+        val rows: List<SegmentSpeakerRow> = dao.segmentSpeakers(recordingId)
+        for (row in rows) {
             if (row.speaker == null) continue
             val target = result.speakerByStartMs[row.startMs] ?: continue
             if (target != row.speaker) dao.setSegmentSpeaker(recordingId, row.startMs, target)
         }
         dao.deleteSpeakerNames(recordingId)
         for ((speaker, name) in result.names) dao.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, name))
+        relinkSpeakers(recordingId, rows, result)
         indexer.reindex(recordingId)
     }
 
-    /** Also drops custom names: they are keyed by speaker index, which a new run reassigns. */
+    /** Links follow their speakers to the new indices; links of speakers left without segments are dropped. */
+    private suspend fun relinkSpeakers(recordingId: Long, rows: List<SegmentSpeakerRow>, result: SpeakerCompaction.Result) {
+        val newIndex = HashMap<Int, Int>()
+        for (row in rows) {
+            val speaker = row.speaker ?: continue
+            result.speakerByStartMs[row.startMs]?.let { newIndex[speaker] = it }
+        }
+        val links = speakers.linksOf(recordingId)
+        speakers.deleteLinksOf(recordingId)
+        for (link in links) {
+            val speaker = newIndex[link.speaker] ?: continue
+            speakers.insertLink(link.copy(speaker = speaker))
+        }
+    }
+
+    /** Drops custom names only: the speaker links stay, because the diarizer re-links them right after. */
     override suspend fun clearSpeakers(recordingId: Long) = db.withTransaction {
         dao.clearSegmentSpeakers(recordingId)
         dao.deleteSpeakerNames(recordingId)
@@ -114,12 +146,15 @@ class TranscriptRepositoryImpl @Inject constructor(
 
     override suspend fun renameSpeaker(recordingId: Long, speaker: Int, name: String) = db.withTransaction {
         if (!recordings.exists(recordingId)) return@withTransaction
-        val trimmed = name.trim()
+        setSpeakerName(recordingId, speaker, name.trim())
+        indexer.reindex(recordingId)
+    }
+
+    private suspend fun setSpeakerName(recordingId: Long, speaker: Int, trimmed: String) {
         if (trimmed.isEmpty()) {
             dao.deleteSpeakerName(recordingId, speaker)
         } else {
             dao.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, trimmed))
         }
-        indexer.reindex(recordingId)
     }
 }

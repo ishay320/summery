@@ -22,6 +22,12 @@ private data class CustomEntry(val id: String, val label: String, val url: Strin
 @Singleton
 class ModelStore @Inject constructor(@ApplicationContext context: Context) {
     val dir: File = File(context.filesDir, "models").apply { mkdirs() }
+
+    init {
+        // Retired models: their files are orphaned once the ids leave the catalog.
+        ModelCatalog.retiredIds.forEach { deleteFiles(it) }
+    }
+
     private val customFile = File(context.filesDir, "custom_models.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()

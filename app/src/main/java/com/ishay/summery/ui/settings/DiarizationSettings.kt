@@ -12,17 +12,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.R
 import com.ishay.summery.domain.DiarizationSettings
-import com.ishay.summery.domain.DownloadStatus
 import com.ishay.summery.domain.ModelKind
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.ModelSpec
@@ -42,22 +36,16 @@ import com.ishay.summery.domain.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private const val SLIDER_DEBOUNCE_MS = 300L
-
 data class DiarizationModelsUi(
-    val segmentation: List<ModelRow>,
     val embedding: List<ModelRow>,
     val wifiOnly: Boolean,
     val onMeteredNetwork: Boolean,
-    val segmentationReady: Boolean,
     val embeddingReady: Boolean,
 )
 
@@ -75,18 +63,16 @@ class DiarizationViewModel @Inject constructor(
         unmeteredFlow(context),
     ) { installed, downloads, settings, unmetered ->
         val installedById = installed.associateBy { it.id }
-        fun rows(kind: ModelKind, activeId: String?) = models.catalog
-            .filter { it.kind == kind }
+        fun rows(activeId: String?) = models.catalog
+            .filter { it.kind == ModelKind.SPEAKER_EMBEDDING }
             .distinctBy { it.id }
             .map { ModelRow(it, installedById[it.id], downloads[it.id], it.id == activeId) }
 
         val dia = settings.diarization
         DiarizationModelsUi(
-            segmentation = rows(ModelKind.SPEAKER_SEGMENTATION, dia.segmentationModelId),
-            embedding = rows(ModelKind.SPEAKER_EMBEDDING, dia.embeddingModelId),
+            embedding = rows(dia.embeddingModelId),
             wifiOnly = settings.wifiOnlyDownloads,
             onMeteredNetwork = !unmetered,
-            segmentationReady = dia.segmentationModelId?.let { it in installedById } == true,
             embeddingReady = dia.embeddingModelId?.let { it in installedById } == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -99,18 +85,9 @@ class DiarizationViewModel @Inject constructor(
         viewModelScope.launch { models.delete(id) }
     }
 
-    fun use(kind: ModelKind, id: String) {
+    fun use(id: String) {
         settingsWriteScope.launch {
-            settingsRepository.update {
-                val dia = it.diarization
-                it.copy(
-                    diarization = if (kind == ModelKind.SPEAKER_SEGMENTATION) {
-                        dia.copy(segmentationModelId = id)
-                    } else {
-                        dia.copy(embeddingModelId = id)
-                    },
-                )
-            }
+            settingsRepository.update { it.copy(diarization = it.diarization.copy(embeddingModelId = id)) }
         }
     }
 }
@@ -149,7 +126,7 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
                 onCheckedChange = { value -> updateDia { it.copy(autoRun = value) } },
             )
 
-            if (dia.enabled && (!ui.segmentationReady || !ui.embeddingReady)) {
+            if (dia.enabled && !ui.embeddingReady) {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -162,40 +139,8 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            SectionHeader(stringResource(R.string.set_dia_segmentation))
-            ModelGroup(ui.segmentation, ui, modelsVm, ModelKind.SPEAKER_SEGMENTATION) { deleteTarget = it }
             SectionHeader(stringResource(R.string.set_dia_embedding))
-            ModelGroup(ui.embedding, ui, modelsVm, ModelKind.SPEAKER_EMBEDDING) { deleteTarget = it }
-
-            SectionHeader(stringResource(R.string.set_dia_sensitivity))
-            DebouncedSlider(
-                value = dia.clusterThreshold,
-                onCommit = { value -> updateDia { it.copy(clusterThreshold = value) } },
-                range = 0.1f..0.6f,
-                steps = 11,
-                valueText = { String.format("%.2f", it) },
-            )
-            HelperText(stringResource(R.string.set_dia_sensitivity_help))
-
-            SectionHeader(stringResource(R.string.set_dia_min_turn))
-            DebouncedSlider(
-                value = dia.minDurationOnSec,
-                onCommit = { value -> updateDia { it.copy(minDurationOnSec = value) } },
-                range = 0f..1f,
-                steps = 19,
-                valueText = { String.format("%.2f s", it) },
-            )
-            HelperText(stringResource(R.string.set_dia_min_turn_help))
-
-            SectionHeader(stringResource(R.string.set_dia_merge))
-            DebouncedSlider(
-                value = dia.minDurationOffSec,
-                onCommit = { value -> updateDia { it.copy(minDurationOffSec = value) } },
-                range = 0f..2f,
-                steps = 19,
-                valueText = { String.format("%.1f s", it) },
-            )
-            HelperText(stringResource(R.string.set_dia_merge_help))
+            ModelGroup(ui.embedding, ui, modelsVm) { deleteTarget = it }
 
             SectionHeader(stringResource(R.string.set_dia_threads))
             Row(
@@ -227,11 +172,7 @@ fun DiarizationSettingsScreen(onBack: () -> Unit) {
             OutlinedButton(
                 onClick = {
                     updateDia {
-                        DiarizationSettings().copy(
-                            enabled = it.enabled,
-                            segmentationModelId = it.segmentationModelId,
-                            embeddingModelId = it.embeddingModelId,
-                        )
+                        DiarizationSettings().copy(enabled = it.enabled, embeddingModelId = it.embeddingModelId)
                     }
                 },
                 modifier = Modifier.padding(16.dp),
@@ -263,7 +204,6 @@ private fun ModelGroup(
     rows: List<ModelRow>,
     ui: DiarizationModelsUi,
     vm: DiarizationViewModel,
-    kind: ModelKind,
     onDelete: (ModelSpec) -> Unit,
 ) {
     if (rows.isEmpty()) {
@@ -278,66 +218,10 @@ private fun ModelGroup(
                 deviceRamMb = Long.MAX_VALUE,
                 onDownload = { vm.download(row.spec.id) },
                 onCancel = { vm.cancel(row.spec.id) },
-                onUse = { vm.use(kind, row.spec.id) },
+                onUse = { vm.use(row.spec.id) },
                 onDelete = { onDelete(row.spec) },
             )
             HorizontalDivider()
         }
-    }
-}
-
-/** Slider with local state that commits [SLIDER_DEBOUNCE_MS] after the last move; external changes replace it. */
-@Composable
-private fun DebouncedSlider(
-    value: Float,
-    onCommit: (Float) -> Unit,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    valueText: (Float) -> String,
-    enabled: Boolean = true,
-) {
-    var local by remember { mutableFloatStateOf(value) }
-    var committed by remember { mutableFloatStateOf(value) }
-    val latestLocal by rememberUpdatedState(local)
-    val latestCommit by rememberUpdatedState(onCommit)
-
-    fun quantized(v: Float) = (v * 100f).roundToInt() / 100f
-
-    LaunchedEffect(value) {
-        if (quantized(value) != quantized(committed)) {
-            local = value
-            committed = value
-        }
-    }
-    LaunchedEffect(local) {
-        if (quantized(local) != quantized(committed)) {
-            delay(SLIDER_DEBOUNCE_MS)
-            committed = local
-            latestCommit(quantized(local))
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            if (quantized(latestLocal) != quantized(committed)) latestCommit(quantized(latestLocal))
-        }
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) {
-        Slider(
-            value = local,
-            onValueChange = { local = it },
-            valueRange = range,
-            steps = steps,
-            enabled = enabled,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            valueText(local),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 16.dp),
-        )
     }
 }

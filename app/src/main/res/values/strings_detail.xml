@@ -123,6 +123,15 @@
     <string name="detail_change_speaker_title">Change speaker</string>
     <string name="detail_new_speaker">New speaker</string>
     <string name="detail_speaker_renamed">Speaker names updated</string>
+    <string name="detail_speaker_rename_action">Rename</string>
+    <string name="detail_speaker_rename_and_save">Rename and save voice</string>
+    <string name="detail_speaker_save_voice">Save this voice for future recordings</string>
+    <string name="detail_speaker_merge_notice">A saved voice named %1$s already exists. This voice will be merged into it.</string>
+    <string name="detail_speaker_merge_warning">This voice does not look much like the saved %1$s (similarity %2$d%%). Merge anyway?</string>
+    <string name="detail_speaker_merge_anyway">Merge anyway</string>
+    <string name="detail_speaker_voice_saved">Voice saved as %1$s</string>
+    <string name="detail_speaker_voice_merged">Voice merged into %1$s</string>
+    <string name="detail_speaker_voice_failed">Could not save this voice</string>
     <string name="detail_speakers_updated">Speakers updated</string>
     <string name="detail_done">Done</string>
     <string name="detail_menu_generate_subtitle">Generate subtitle</string>

@@ -65,6 +65,8 @@ data class SegmentEntity(
     val endMs: Long,
     val text: String,
     val speaker: Int?,
+    /** Comma-joined word start offsets (ms) relative to [startMs]; null when unknown or the text was edited. */
+    val wordStarts: String? = null,
 )
 
 @Entity(
@@ -83,6 +85,61 @@ data class SpeakerNameEntity(
     val recordingId: Long,
     val speaker: Int,
     val name: String,
+)
+
+/** A saved person. Only voices the user saves become people; their voices live in [SpeakerVoiceEntity]. */
+@Entity(tableName = "speaker_people")
+data class SpeakerPersonEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val name: String,
+)
+
+/** One exemplar of a saved person's voice gallery. [centroid] is a unit vector stored as little-endian float32; [seconds] is the speech it summarises. */
+@Entity(
+    tableName = "speaker_voices",
+    foreignKeys = [
+        ForeignKey(
+            entity = SpeakerPersonEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["personId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("personId")],
+)
+data class SpeakerVoiceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val personId: Long,
+    val centroid: ByteArray,
+    val seconds: Double,
+)
+
+/** A speaker voice of one recording. [personId] is null while the voice is not matched to a saved person. [centroid] is a unit vector stored as little-endian float32. */
+@Entity(
+    tableName = "speaker_links",
+    primaryKeys = ["recordingId", "speaker"],
+    foreignKeys = [
+        ForeignKey(
+            entity = RecordingEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = SpeakerPersonEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["personId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("recordingId"), Index("personId")],
+)
+data class SpeakerLinkEntity(
+    val recordingId: Long,
+    val speaker: Int,
+    val personId: Long?,
+    val centroid: ByteArray,
+    val seconds: Double,
 )
 
 @Entity(
@@ -174,6 +231,23 @@ data class RecordingFtsEntity(
 data class SegmentSpeakerRow(
     val startMs: Long,
     val speaker: Int?,
+)
+
+data class SpeakerPersonRow(
+    val id: Long,
+    val name: String,
+    val seconds: Double,
+    val recordings: Int,
+    val voices: Int,
+)
+
+/** One recording a saved person is linked to: [seconds] = that person's summed speech in it. */
+data class SpeakerAppearanceRow(
+    val personId: Long,
+    val recordingId: Long,
+    val title: String,
+    val createdAt: Long,
+    val seconds: Double,
 )
 
 data class UsageTotalsRow(

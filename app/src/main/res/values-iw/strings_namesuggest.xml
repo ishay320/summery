@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ns_source_saved_voice">קול שמור</string>
+    <string name="ns_source_in_this_talk">בהקלטה הזו</string>
+    <string name="ns_speaker_merge_ask">\u00AB%1$s\u00BB כבר מופיע כדובר %2$d בהקלטה הזו. למזג את שני הדוברים לאחד?</string>
+    <string name="ns_speaker_merge_keep">להשאיר נפרדים</string>
+    <string name="ns_speakers_merged">הדוברים מוזגו</string>
+</resources>

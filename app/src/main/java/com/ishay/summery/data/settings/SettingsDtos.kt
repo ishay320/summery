@@ -46,30 +46,20 @@ fun ModelPriceDto.toDomain(): ModelPrice? {
 data class DiarizationDto(
     val enabled: Boolean = false,
     val autoRun: Boolean = true,
-    val segmentationModelId: String? = DiarizationSettings().segmentationModelId,
     val embeddingModelId: String? = DiarizationSettings().embeddingModelId,
-    val clusterThreshold: Float = DiarizationSettings().clusterThreshold,
-    val minDurationOnSec: Float = DiarizationSettings().minDurationOnSec,
-    val minDurationOffSec: Float = DiarizationSettings().minDurationOffSec,
     val threads: Int = 0,
     val labelsInSummary: Boolean = true,
 )
 
 fun DiarizationSettings.toDto() = DiarizationDto(
-    enabled, autoRun, segmentationModelId, embeddingModelId,
-    clusterThreshold, minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
+    enabled, autoRun, embeddingModelId, threads, labelsInSummary,
 )
 
-/** Models that were removed from the catalog (only the ivrit.ai pipeline remains) fall back to the defaults. */
-private fun String?.orDefaultSegmentation() = if (this == "dia-seg-pyannote3") this else DiarizationSettings().segmentationModelId
-private fun String?.orDefaultEmbedding() = if (this == "dia-emb-wespeaker-resnet34-lm") this else DiarizationSettings().embeddingModelId
-
-/** Earlier defaults (0.5 and 0.7) merged every voice into one speaker on real recordings; values above 0.45 are replaced. */
-private fun Float.orDefaultThreshold() = if (this > 0.45f) DiarizationSettings().clusterThreshold else this
+/** Only the v2 embedding is in the catalog: older ids (the v1 file without the global-mean metadata, removed models) fall back to the default. */
+private fun String?.orDefaultEmbedding() = if (this == "dia-emb-wespeaker-resnet34-lm-v2") this else DiarizationSettings().embeddingModelId
 
 fun DiarizationDto.toDomain() = DiarizationSettings(
-    enabled, autoRun, segmentationModelId.orDefaultSegmentation(), embeddingModelId.orDefaultEmbedding(),
-    clusterThreshold.orDefaultThreshold(), minDurationOnSec, minDurationOffSec, threads, labelsInSummary,
+    enabled, autoRun, embeddingModelId.orDefaultEmbedding(), threads, labelsInSummary,
 )
 
 internal val settingsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }

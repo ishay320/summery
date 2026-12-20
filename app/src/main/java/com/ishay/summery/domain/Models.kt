@@ -41,6 +41,11 @@ data class Segment(
     val text: String,
     /** 0-based speaker index from diarization, null = not identified. */
     val speaker: Int? = null,
+    /**
+     * Start of every word of [text] (text split on single spaces), in ms on the recording timeline, when the ASR gave token times
+     * (Zipformer); null otherwise or after the text was edited. Lets a segment be cut at a speaker change at word precision.
+     */
+    val wordStartsMs: List<Long>? = null,
 )
 
 data class Transcript(
@@ -71,7 +76,7 @@ data class SummaryVersion(val id: Long = 0, val recordingId: Long, val markdown:
 // ---------------------------------------------------------------- whisper models
 
 /** Which pipeline stage a downloadable model file belongs to. */
-enum class ModelKind { WHISPER, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING, ASR_ZIPFORMER }
+enum class ModelKind { WHISPER, SPEAKER_EMBEDDING, ASR_ZIPFORMER }
 
 /** Speech-to-text engine used for transcription. */
 enum class TranscriptionEngine { WHISPER, ZIPFORMER_HE }
@@ -169,20 +174,16 @@ data class PromptPreset(
 
 // ---------------------------------------------------------------- settings
 
-/** Speaker identification (diarization) with sherpa-onnx: pyannote segmentation + speaker embedding + clustering. */
+/**
+ * Speaker identification: transcript speech regions -> 2 s window embeddings (wespeaker ResNet34-LM, sherpa-onnx) ->
+ * automatic speaker count (silhouette over k-means) -> Viterbi smoothing -> per-person registry across recordings.
+ */
 data class DiarizationSettings(
     val enabled: Boolean = false,
-    /** Run automatically after transcription (when enabled and both models are installed). */
+    /** Run automatically after transcription (when enabled and the embedding model is installed). */
     val autoRun: Boolean = true,
-    /** Only the ivrit.ai pyannote 3.1 pipeline models are offered: pyannote segmentation 3.0 + wespeaker ResNet34-LM. */
-    val segmentationModelId: String? = "dia-seg-pyannote3",
-    val embeddingModelId: String? = "dia-emb-wespeaker-resnet34-lm",
-    /** Clustering distance threshold (auto mode). Higher = fewer speakers (more merging). */
-    val clusterThreshold: Float = 0.3f,
-    /** Ignore speech turns shorter than this (seconds). */
-    val minDurationOnSec: Float = 0.2f,
-    /** Merge gaps between turns of the same speaker shorter than this (seconds). */
-    val minDurationOffSec: Float = 0.0f,
+    /** The speaker embedding model: wespeaker ResNet34-LM with the global-mean metadata (the older file without it cannot tell voices apart). */
+    val embeddingModelId: String? = "dia-emb-wespeaker-resnet34-lm-v2",
     /** 0 = auto. */
     val threads: Int = 0,
     /** Prefix transcript lines with speaker names when summarizing / chatting. */
@@ -286,11 +287,16 @@ fun AppSettings.newTaskTarget(): TaskTarget {
     return if (id != TaskSources.LOCAL && config != null && config.isReady()) TaskTarget(id, config.defaultListId) else TaskTarget(TaskSources.LOCAL, null)
 }
 
-/** Live transcript shown while recording. [lines] are finished segments (recording timeline), [partial] the current unfinished text. */
+/**
+ * Live transcript shown while recording. [lines] are finished segments (recording timeline; [Segment.speaker] = provisional live
+ * speaker index or null), [partial] the current unfinished text, [speakerNames] registered names of live speakers matched to a
+ * known person (index -> name; missing = default "Speaker N").
+ */
 data class LiveTranscriptState(
     val active: Boolean = false,
     val lines: List<Segment> = emptyList(),
     val partial: String = "",
+    val speakerNames: Map<Int, String> = emptyMap(),
 )
 
 data class AccelerationStatus(
@@ -313,6 +319,41 @@ enum class SpeakerStage { DECODING, ANALYZING, GROUPING, SAVING }
 
 /** Live progress of speaker identification for one recording. [fraction] 0f..1f over the whole job. */
 data class SpeakerProgressState(val stage: SpeakerStage, val fraction: Float, val startedAtMs: Long = 0L)
+
+/** A SAVED person (the user named and saved its voice): [voices] exemplars in the gallery, [recordings] = recordings where it was detected. */
+data class SpeakerPerson(
+    val id: Long,
+    val name: String,
+    val seconds: Double,
+    val recordings: Int,
+    val voices: Int,
+)
+
+/** Gallery of a saved person for matching: unit voice exemplars (at most [SpeakerRegistry.MAX_VOICES]). */
+class SpeakerProfile(val personId: Long, val name: String, val voices: List<FloatArray>)
+
+/** Result of saving a voice. [merged] = a saved person with that name already existed and the voice was merged into it; [similarity] = cosine of the new voice to that person's gallery before merging (max over exemplars), null for a new person. */
+data class SaveVoiceResult(val personId: Long, val merged: Boolean, val similarity: Float?)
+
+/** One recording a saved person was detected in. [seconds] = that speaker's speech in it. */
+class PersonRecording(val recordingId: Long, val title: String, val createdAt: Long, val seconds: Double)
+
+/** Everything stored about a saved person: gallery exemplars (unit vectors with their speech seconds) and the recordings it appears in (newest first). */
+class SpeakerPersonDetail(
+    val person: SpeakerPerson,
+    val voices: List<FloatArray>,
+    val voiceSeconds: List<Double>,
+    val recordings: List<PersonRecording>,
+)
+
+/** Progress of registering a voice by reading aloud. [speechSeconds] counts only detected speech. */
+sealed interface EnrollState {
+    data object Idle : EnrollState
+    data class Recording(val speechSeconds: Float, val targetSeconds: Int) : EnrollState
+    data object Processing : EnrollState
+    data class Done(val personId: Long) : EnrollState
+    data class Failed(val message: String) : EnrollState
+}
 
 sealed interface RecorderState {
     data object Idle : RecorderState

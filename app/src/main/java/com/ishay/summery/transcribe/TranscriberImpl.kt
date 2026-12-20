@@ -107,7 +107,7 @@ class TranscriberImpl @Inject constructor(
                             withContext(dispatcher) { session.decode(window, isCancelled, segments) }
                             job.ensureActive()
                             val checkpoint = segments.mapNotNull { w ->
-                                if (w.endMs <= resumeMs || !filter.accept(w.text)) null else Segment(w.startMs, w.endMs, w.text.trim())
+                                if (w.endMs <= resumeMs || !filter.accept(w.text)) null else w.copy(text = w.text.trim())
                             }
                             if (checkpoint.isNotEmpty()) {
                                 transcripts.appendSegments(id, modelId, language, checkpoint)

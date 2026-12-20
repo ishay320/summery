@@ -22,16 +22,17 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 internal class DiarizeProcessClient(private val context: Context) {
 
     private sealed interface Outcome {
-        class Success(val turns: List<SpeakerTurn>) : Outcome
+        data object Success : Outcome
         class Failure(val error: DiarizeException) : Outcome
         class Died(val heardFromChild: Boolean) : Outcome
     }
 
-    suspend fun run(request: DiarizeRequest, onProgress: (SpeakerStage, Float) -> Unit): List<SpeakerTurn> {
+    /** Returns once the child has written the embedding cache; the cache file is the result. */
+    suspend fun run(request: DiarizeRequest, onProgress: (SpeakerStage, Float) -> Unit) {
         var attempt = 0
         while (true) {
             when (val outcome = runOnce(request, onProgress)) {
-                is Outcome.Success -> return outcome.turns
+                Outcome.Success -> return
                 is Outcome.Failure -> throw outcome.error
                 is Outcome.Died -> {
                     if (outcome.heardFromChild || ++attempt >= MAX_ATTEMPTS) throw processDied()
@@ -105,22 +106,8 @@ internal class DiarizeProcessClient(private val context: Context) {
         }
 
     private fun decodeResult(msg: Message): Outcome {
+        if (msg.arg1 == 1) return Outcome.Success
         val data = msg.data
-        if (msg.arg1 == 1) {
-            return try {
-                Outcome.Success(
-                    TurnCodec.decode(
-                        TurnArrays(
-                            data.getLongArray(DiarizeProcessService.KEY_STARTS) ?: LongArray(0),
-                            data.getLongArray(DiarizeProcessService.KEY_ENDS) ?: LongArray(0),
-                            data.getIntArray(DiarizeProcessService.KEY_SPEAKERS) ?: IntArray(0),
-                        ),
-                    ),
-                )
-            } catch (e: IllegalArgumentException) {
-                Outcome.Failure(engineFailed(e))
-            }
-        }
         val text = data.getString(DiarizeProcessService.KEY_ERROR_TEXT).orEmpty()
         val kind = DiarizeErrorKind.entries.getOrNull(data.getInt(DiarizeProcessService.KEY_ERROR_KIND)) ?: DiarizeErrorKind.ENGINE
         val error = when (kind) {

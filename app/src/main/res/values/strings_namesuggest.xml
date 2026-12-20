@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ns_source_saved_voice">Saved voice</string>
+    <string name="ns_source_in_this_talk">In this talk</string>
+    <string name="ns_speaker_merge_ask">\u00AB%1$s\u00BB is already speaker %2$d in this talk. Merge these two speakers into one?</string>
+    <string name="ns_speaker_merge_keep">Keep separate</string>
+    <string name="ns_speakers_merged">Speakers merged</string>
+</resources>

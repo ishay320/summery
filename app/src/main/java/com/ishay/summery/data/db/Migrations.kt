@@ -2,6 +2,7 @@ package com.ishay.summery.data.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.ishay.summery.diarize.Gallery
 
 /** v1 -> v2: speaker identification (diarization). */
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -110,4 +111,104 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_summary_versions_recordingId` ON `summary_versions` (`recordingId`)")
     }
+}
+
+/** v10 -> v11: people across recordings and the link of each recording's speaker to its person. */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `speaker_people` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `speaker_links` (" +
+                "`recordingId` INTEGER NOT NULL, `speaker` INTEGER NOT NULL, `personId` INTEGER NOT NULL, " +
+                "`centroid` BLOB NOT NULL, `seconds` REAL NOT NULL, " +
+                "PRIMARY KEY(`recordingId`, `speaker`), " +
+                "FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`personId`) REFERENCES `speaker_people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_links_recordingId` ON `speaker_links` (`recordingId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_links_personId` ON `speaker_links` (`personId`)")
+    }
+}
+
+/** v11 -> v12: enrolled voice sample of a person (centroid and total seconds registered by the user). */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `speaker_people` ADD COLUMN `enrolledCentroid` BLOB")
+        db.execSQL("ALTER TABLE `speaker_people` ADD COLUMN `enrolledSeconds` REAL NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * v12 -> v13: only voices the user saved are people. Each named person gets a voice gallery (enrolled sample, then every
+ * linked voice, folded to [com.ishay.summery.domain.SpeakerRegistry.MAX_VOICES]). Unnamed people are dropped; their voices
+ * stay as unmatched links. Child tables are rebuilt before their parent so no cascade can wipe copied rows.
+ */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val galleries = galleriesOf(db)
+        db.execSQL("ALTER TABLE `speaker_links` RENAME TO `speaker_links_old`")
+        db.execSQL("ALTER TABLE `speaker_people` RENAME TO `speaker_people_old`")
+        db.execSQL("CREATE TABLE `speaker_people` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL)")
+        db.execSQL("INSERT INTO `speaker_people` (`id`, `name`) SELECT `id`, `name` FROM `speaker_people_old` WHERE `name` IS NOT NULL")
+        db.execSQL(
+            "CREATE TABLE `speaker_links` (`recordingId` INTEGER NOT NULL, `speaker` INTEGER NOT NULL, `personId` INTEGER, " +
+                "`centroid` BLOB NOT NULL, `seconds` REAL NOT NULL, " +
+                "PRIMARY KEY(`recordingId`, `speaker`), " +
+                "FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`personId`) REFERENCES `speaker_people`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)",
+        )
+        db.execSQL(
+            "INSERT INTO `speaker_links` (`recordingId`, `speaker`, `personId`, `centroid`, `seconds`) " +
+                "SELECT l.`recordingId`, l.`speaker`, p.`id`, l.`centroid`, l.`seconds` " +
+                "FROM `speaker_links_old` l LEFT JOIN `speaker_people` p ON p.`id` = l.`personId`",
+        )
+        db.execSQL("DROP TABLE `speaker_links_old`")
+        db.execSQL("DROP TABLE `speaker_people_old`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_links_recordingId` ON `speaker_links` (`recordingId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_links_personId` ON `speaker_links` (`personId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `speaker_voices` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`personId` INTEGER NOT NULL, `centroid` BLOB NOT NULL, `seconds` REAL NOT NULL, " +
+                "FOREIGN KEY(`personId`) REFERENCES `speaker_people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_speaker_voices_personId` ON `speaker_voices` (`personId`)")
+        for ((personId, voices) in galleries) {
+            for (voice in voices) {
+                db.execSQL(
+                    "INSERT INTO `speaker_voices` (`personId`, `centroid`, `seconds`) VALUES (?, ?, ?)",
+                    arrayOf(personId, voice.centroid.toBlob(), voice.seconds),
+                )
+            }
+        }
+    }
+}
+
+/** v13 -> v14: word start offsets of Zipformer segments, so a segment can be cut at a speaker change. */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `segments` ADD COLUMN `wordStarts` TEXT")
+    }
+}
+
+/** Gallery per named person (v12 data): enrolled sample first, then each linked voice, folded by [Gallery.add]. */
+private fun galleriesOf(db: SupportSQLiteDatabase): Map<Long, List<Gallery.Voice>> {
+    val galleries = LinkedHashMap<Long, List<Gallery.Voice>>()
+    db.query("SELECT `id`, `enrolledCentroid`, `enrolledSeconds` FROM `speaker_people` WHERE `name` IS NOT NULL ORDER BY `id`").use { c ->
+        while (c.moveToNext()) {
+            val seconds = c.getDouble(2)
+            val enrolled = !c.isNull(1) && seconds > 0.0
+            galleries[c.getLong(0)] = if (enrolled) Gallery.add(emptyList(), c.getBlob(1).toFloatArray(), seconds) else emptyList()
+        }
+    }
+    db.query("SELECT `personId`, `centroid`, `seconds` FROM `speaker_links` WHERE `personId` IS NOT NULL ORDER BY `recordingId`, `speaker`").use { c ->
+        while (c.moveToNext()) {
+            val personId = c.getLong(0)
+            val gallery = galleries[personId] ?: continue
+            galleries[personId] = Gallery.add(gallery, c.getBlob(1).toFloatArray(), c.getDouble(2))
+        }
+    }
+    return galleries
 }

@@ -77,9 +77,6 @@ class ModelManagerImpl @Inject constructor(
             fun next(kind: ModelKind) = others.firstOrNull { store.find(it.id)?.kind == kind }?.id
             var r = s
             if (r.activeModelId == modelId) r = r.copy(activeModelId = next(ModelKind.WHISPER))
-            if (r.diarization.segmentationModelId == modelId) {
-                r = r.copy(diarization = r.diarization.copy(segmentationModelId = next(ModelKind.SPEAKER_SEGMENTATION)))
-            }
             if (r.diarization.embeddingModelId == modelId) {
                 r = r.copy(diarization = r.diarization.copy(embeddingModelId = next(ModelKind.SPEAKER_EMBEDDING)))
             }

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entry -->
+    <string name="ppl_ui_section">Speaker identification</string>
+    <string name="ppl_ui_nav_title">People</string>
+    <string name="ppl_ui_nav_summary">Names for voices recognized in recordings</string>
+
+    <!-- People screen -->
+    <string name="ppl_ui_title">People</string>
+    <string name="ppl_ui_empty">No people yet. Register a voice and the app will recognize it in later recordings.</string>
+    <string name="ppl_ui_register">Register a voice</string>
+    <string name="ppl_ui_need_model">Download the speaker embedding model in speaker identification settings to register voices.</string>
+    <string name="ppl_ui_mic_needed">Microphone permission is needed to register a voice.</string>
+    <string name="ppl_ui_stats">%1$s · %2$s · %3$s min of speech · %4$s</string>
+    <string name="ppl_ui_embeddings">~%1$s embeddings</string>
+    <plurals name="ppl_ui_recordings">
+        <item quantity="one">%d recording</item>
+        <item quantity="other">%d recordings</item>
+    </plurals>
+    <plurals name="ppl_ui_voices">
+        <item quantity="one">%d voice</item>
+        <item quantity="other">%d voices</item>
+    </plurals>
+    <string name="ppl_ui_more">More actions</string>
+
+    <!-- Selection -->
+    <plurals name="ppl_ui_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="ppl_ui_select_all">Select all</string>
+    <string name="ppl_ui_compare">Compare</string>
+    <string name="ppl_ui_compare_all">Compare all</string>
+    <string name="ppl_ui_merge_action">Merge</string>
+    <string name="ppl_ui_merge_selected_title">Which name stays?</string>
+    <string name="ppl_ui_merge_selected_body">The other selected people are merged into the one you choose. Their voices and recordings are combined.</string>
+    <string name="ppl_ui_merge_confirm_title">Merge into %1$s?</string>
+    <string name="ppl_ui_merge_confirm_body">The other selected people are removed from the list. This can\'t be undone.</string>
+    <string name="ppl_ui_delete_selected_title">Delete the selected people?</string>
+    <string name="ppl_ui_delete_selected_body">The selected people and their saved voices are removed.</string>
+
+    <!-- Person details -->
+    <string name="ppl_ui_detail_voices">Saved voices</string>
+    <string name="ppl_ui_detail_voice_row">Voice %1$d: %2$s min · ~%3$s embeddings</string>
+    <string name="ppl_ui_detail_total">Profile built from ~%1$s embeddings = %2$s min of real speech (windows overlap: 2 s windows every 0.5 s, so 1 embedding ~ 0.5 s of new speech)</string>
+    <string name="ppl_ui_profile_info">A profile is the average of these embeddings, one average per saved voice.</string>
+    <string name="ppl_ui_detail_recordings">Recordings</string>
+    <string name="ppl_ui_detail_no_recordings">Not found in any recording yet.</string>
+    <string name="ppl_ui_detail_minutes">%1$s min of speech used</string>
+    <string name="ppl_ui_consistency">Voice consistency</string>
+    <string name="ppl_ui_consistency_hint">How alike this person\'s own saved voices are. Low means the voice varies a lot between recordings.</string>
+    <string name="ppl_ui_consistency_none">Needs at least two saved voices.</string>
+    <string name="ppl_ui_closest">Most similar other person</string>
+    <string name="ppl_ui_very_similar">Very similar: this may be the same person. Merge?</string>
+
+    <!-- Compare -->
+    <string name="ppl_ui_compare_title">Compare people</string>
+    <string name="ppl_ui_capped">Only the %1$d people with the most speech are shown.</string>
+    <string name="ppl_ui_heat_title">How similar their voices are</string>
+    <string name="ppl_ui_heat_note">Each cell is the closest match between two people\'s saved voices.</string>
+    <string name="ppl_ui_legend_low">Under 40%</string>
+    <string name="ppl_ui_legend_medium">40–60%</string>
+    <string name="ppl_ui_legend_high">60% and up</string>
+    <string name="ppl_ui_risk_low">Distinct</string>
+    <string name="ppl_ui_risk_medium">Some similarity</string>
+    <string name="ppl_ui_risk_high">May be confused</string>
+    <string name="ppl_ui_map_title">Voice map</string>
+    <string name="ppl_ui_map_note">Each dot is one saved voice; bigger means more speech. Dots that are closer together sound more alike. The axes have no meaning.</string>
+    <string name="ppl_ui_pairs_title">Most similar pairs</string>
+
+    <!-- Actions -->
+    <string name="ppl_ui_rename">Rename</string>
+    <string name="ppl_ui_delete">Delete</string>
+    <string name="ppl_ui_delete_title">Delete this person?</string>
+    <string name="ppl_ui_delete_body">Their voice is removed and their name is cleared from the recordings. The recordings stay.</string>
+    <string name="ppl_ui_merge">Merge into…</string>
+    <string name="ppl_ui_merge_title">Merge into</string>
+    <string name="ppl_ui_merge_body">Choose the person to keep. %1$s will be merged into them and removed from the list.</string>
+    <string name="ppl_ui_merge_none">There is no other person to merge into.</string>
+    <string name="ppl_ui_save">Save</string>
+    <string name="ppl_ui_cancel">Cancel</string>
+    <string name="ppl_ui_close">Close</string>
+
+    <!-- Registration -->
+    <string name="ppl_ui_name_title">Name this voice</string>
+    <string name="ppl_ui_name_label">Name</string>
+    <string name="ppl_ui_continue">Continue</string>
+    <string name="ppl_ui_record_title">Registering %1$s</string>
+    <string name="ppl_ui_read_prompt">Please read this aloud at your normal pace. The weather today is mild, with a light breeze. I am recording my voice so the app can recognize me in later recordings. Speak naturally and clearly, without rushing, and keep going until the progress bar is full. Thank you.</string>
+    <string name="ppl_ui_record_progress">%1$d of %2$d seconds of speech</string>
+    <string name="ppl_ui_processing">Saving voice…</string>
+    <string name="ppl_ui_done">Voice registered</string>
+    <string name="ppl_ui_failed">Registration failed</string>
+    <string name="ppl_ui_retry">Try again</string>
+    <string name="ppl_ui_done_merged">Voice merged into %1$s</string>
+    <string name="ppl_ui_rename_merge_title">Merge with a saved person?</string>
+    <string name="ppl_ui_rename_merge_body">A saved person named %1$s already exists. %2$s will be merged into them: their voices and recordings are combined.</string>
+    <string name="ppl_ui_rename_merge_confirm">Merge</string>
+</resources>

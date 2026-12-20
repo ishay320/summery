@@ -50,8 +50,13 @@ interface TranscriptRepository {
     /** User-chosen display names, key = speaker index. Missing key = default "Speaker N" (N = index + 1). */
     fun observeSpeakerNames(recordingId: Long): Flow<Map<Int, String>>
     suspend fun getSpeakerNames(recordingId: Long): Map<Int, String>
-    /** Blank name removes the custom name. */
+    /** Blank name removes the custom name. Changes only this recording's label; it never touches saved people (see [SpeakerRegistry.saveSpeaker]). */
     suspend fun renameSpeaker(recordingId: Long, speaker: Int, name: String)
+    /**
+     * Replaces ALL segments of the recording with [segments] (speaker per segment from [Segment.speaker]), e.g. after the
+     * transcript was cut at speaker changes. Keeps the transcript row (model/language) and the speaker names; reindexes search.
+     */
+    suspend fun replaceSegments(recordingId: Long, segments: List<Segment>)
     /** Gives one segment (key = startMs) to [speaker]. Use `newSpeakerIndex` semantics: pass speakers.max()+1 for a new speaker. */
     suspend fun setSegmentSpeaker(recordingId: Long, startMs: Long, speaker: Int)
     /**
@@ -175,12 +180,80 @@ interface Transcriber {
 }
 
 /**
- * Impl: diarize slice. Decodes audio, runs sherpa-onnx speaker diarization, assigns a speaker to each transcript segment
- * (TranscriptRepository.setSpeakers) and updates Recording.speakersStatus. Requires a transcript and both diarization models
- * (settings.diarization.segmentationModelId / embeddingModelId). Throws on failure.
+ * Impl: diarize slice. Decodes audio, embeds the speech regions given by the transcript segments, detects the number of
+ * speakers (or uses Recording.numSpeakers when > 0), assigns a speaker to each transcript segment
+ * (TranscriptRepository.setSpeakers), links the speakers to people known from other recordings ([SpeakerRegistry]) and
+ * updates Recording.speakersStatus. Requires a transcript and the embedding model (settings.diarization.embeddingModelId).
+ * Throws on failure.
  */
 interface Diarizer {
     suspend fun diarize(recordingId: Long)
+}
+
+/**
+ * Impl: data slice (Room). Voices the USER saved. Detected speakers are never turned into people automatically: every detected
+ * speaker of a recording keeps only its unit voice centroid and speech seconds in that recording (table speaker_links, personId null
+ * until it matches or is saved). A saved person = a name + a gallery of up to [MAX_VOICES] unit exemplar centroids; the person's score
+ * for a query voice is the MAX cosine over its exemplars. Saving the same name again (case-insensitive) merges the new voice into the
+ * gallery (when over [MAX_VOICES] the two closest exemplars merge, weighted by seconds). Several speakers of one recording may match
+ * the same saved person.
+ */
+interface SpeakerRegistry {
+    /**
+     * Replaces this recording's stored speaker voices with [centroids]/[seconds] (index = speaker index; zero-second speakers are
+     * skipped). Each speaker is matched, many-to-one, to the saved person with the highest score when that score is >= [threshold]
+     * (and clearly above the runner-up person); matched speakers get the person's name in this recording's speaker names.
+     * Creates NO people. Returns speaker index -> person id for the matched speakers only.
+     */
+    suspend fun assign(recordingId: Long, centroids: List<FloatArray>, seconds: List<Double>, threshold: Float = MATCH_THRESHOLD): Map<Int, Long>
+    /** Drops the stored speaker voices of [recordingId]. */
+    suspend fun clear(recordingId: Long)
+
+    /** Saved people, by name (case-insensitive). */
+    fun observePeople(): Flow<List<SpeakerPerson>>
+    /** Galleries of all saved people (for live matching). */
+    suspend fun namedProfiles(): List<SpeakerProfile>
+    /** The saved person with this name (trimmed, case-insensitive) or null (for the 'will merge' notice). */
+    suspend fun findByName(name: String): SpeakerPerson?
+    /**
+     * Saves the voice of [speaker] of [recordingId] under [name]: creates the person or merges the voice into the existing person
+     * with that name; links the speaker to the person and sets its name in that recording's speaker names. Blank name or a speaker
+     * without a stored voice -> IllegalArgumentException.
+     */
+    suspend fun saveSpeaker(recordingId: Long, speaker: Int, name: String): SaveVoiceResult
+    /** Saves a voice sample read aloud ([centroid] unit vector, [seconds] of speech) the same way (creates or merges). */
+    suspend fun enroll(name: String, centroid: FloatArray, seconds: Double): SaveVoiceResult
+    /** Cosine (max over the gallery) of [speaker]'s stored voice in [recordingId] to the saved person called [name]; null if either is missing. For the low-similarity warning. */
+    suspend fun similarityTo(recordingId: Long, speaker: Int, name: String): Float?
+    /** Renames the saved person (blank -> IllegalArgumentException); the name is propagated to the speaker names of every recording the person is linked to. A name that belongs to another saved person merges the two people. */
+    suspend fun renamePerson(personId: Long, name: String)
+    /** Deletes the person and its gallery; links go back to unsaved; the person's name is removed from linked recordings' speaker names. */
+    suspend fun deletePerson(personId: Long)
+    /** Merges the gallery and links of [from] into [into] (names in recordings follow [into]); [from] is deleted. */
+    suspend fun mergePeople(from: Long, into: Long)
+    /** Gallery exemplars and per-recording appearances of the given saved people, in the order of [personIds] (unknown ids skipped). */
+    suspend fun details(personIds: List<Long>): List<SpeakerPersonDetail>
+
+    companion object {
+        /** Max cosine of a speaker's centroid to a saved exemplar at or above which the speaker is that person (lab: shared person 0.77-0.85, others <= 0.38). */
+        const val MATCH_THRESHOLD = 0.60f
+        const val MAX_VOICES = 6
+    }
+}
+
+/**
+ * Impl: diarize slice. Registers a person by voice: records the microphone (16 kHz) until [EnrollState.Recording.targetSeconds]
+ * of speech were detected, embeds 4 s chunks with the speaker embedding model (settings.diarization.embeddingModelId, must be
+ * installed), drops nothing, takes the unit mean and calls [SpeakerRegistry.enroll]. The UI must hold RECORD_AUDIO.
+ * Refuses (Failed) while a recording is in progress or the model is missing.
+ */
+interface VoiceEnroller {
+    val state: StateFlow<EnrollState>
+    fun start(name: String)
+    /** Stops and discards. */
+    fun cancel()
+    /** Back to Idle after Done/Failed was shown. */
+    fun reset()
 }
 
 /**

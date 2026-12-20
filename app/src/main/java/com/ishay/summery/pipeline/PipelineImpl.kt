@@ -132,7 +132,7 @@ class PipelineImpl @Inject constructor(
     }
 
     private fun diarizationConfigured(s: AppSettings): Boolean =
-        s.diarization.enabled && s.diarization.segmentationModelId != null && s.diarization.embeddingModelId != null
+        s.diarization.enabled && s.diarization.embeddingModelId != null
 
     private fun heavyConstraints(s: AppSettings): Constraints =
         Constraints.Builder().setRequiresCharging(s.transcribeOnlyWhileCharging).build()

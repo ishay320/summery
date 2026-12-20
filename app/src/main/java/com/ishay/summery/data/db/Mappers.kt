@@ -2,6 +2,8 @@ package com.ishay.summery.data.db
 
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.Segment
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import com.ishay.summery.domain.Subtask
 import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.SummaryNote
@@ -12,6 +14,7 @@ import com.ishay.summery.domain.SyncTask
 import com.ishay.summery.domain.Task
 import com.ishay.summery.domain.TaskSources
 import com.ishay.summery.domain.TaskSyncState
+import com.ishay.summery.domain.SpeakerPerson
 
 fun RecordingEntity.toDomain() = Recording(
     id = id,
@@ -49,10 +52,26 @@ fun Recording.toEntity() = RecordingEntity(
     sourceName = sourceName,
 )
 
-fun SegmentEntity.toDomain() = Segment(startMs = startMs, endMs = endMs, text = text, speaker = speaker)
+fun SegmentEntity.toDomain() = Segment(
+    startMs = startMs,
+    endMs = endMs,
+    text = text,
+    speaker = speaker,
+    wordStartsMs = wordStarts?.split(',')?.map { startMs + it.toLong() },
+)
 
-fun Segment.toEntity(recordingId: Long) =
-    SegmentEntity(recordingId = recordingId, startMs = startMs, endMs = endMs, text = text, speaker = speaker)
+/** Word offsets as stored: ms relative to the segment start, comma-joined; null when there are none. */
+fun Segment.wordStartsColumn(): String? =
+    wordStartsMs?.takeIf { it.isNotEmpty() }?.joinToString(",") { (it - startMs).toString() }
+
+fun Segment.toEntity(recordingId: Long) = SegmentEntity(
+    recordingId = recordingId,
+    startMs = startMs,
+    endMs = endMs,
+    text = text,
+    speaker = speaker,
+    wordStarts = wordStartsColumn(),
+)
 
 fun SummaryEntity.toDomain() = Summary(
     recordingId = recordingId,
@@ -192,4 +211,25 @@ fun Subtask.toEntity(taskId: Long, position: Int, storedId: Long, externalId: St
     done = done,
     position = position,
     externalId = externalId,
+)
+
+/** Little-endian float32 layout of [SpeakerLinkEntity.centroid]. */
+fun FloatArray.toBlob(): ByteArray {
+    val buffer = ByteBuffer.allocate(size * Float.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+    buffer.asFloatBuffer().put(this)
+    return buffer.array()
+}
+
+fun ByteArray.toFloatArray(): FloatArray {
+    val out = FloatArray(size / Float.SIZE_BYTES)
+    ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out)
+    return out
+}
+
+fun SpeakerPersonRow.toDomain() = SpeakerPerson(
+    id = id,
+    name = name,
+    seconds = seconds,
+    recordings = recordings,
+    voices = voices,
 )

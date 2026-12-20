@@ -9,6 +9,9 @@ object ModelCatalog {
 
     const val DEFAULT_ID = "ivrit-turbo-q5_0"
 
+    /** Ids removed from the catalog; ModelStore deletes their leftover files at startup. */
+    val retiredIds = listOf("dia-seg-pyannote3", "dia-emb-wespeaker-resnet34-lm")
+
     val builtIn: List<ModelSpec> = listOf(
         ModelSpec(
             id = "ivrit-turbo-q5_0",
@@ -50,38 +53,20 @@ object ModelCatalog {
             sha256 = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
             minRamMb = 1200,
         ),
-        diaSeg(
-            id = "dia-seg-pyannote3",
-            label = "Speaker segmentation: pyannote 3.0 (ivrit.ai pyannote 3.1 pipeline)",
-            file = "model.onnx",
-            sizeBytes = 5_992_913L,
-            sha256 = "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
-            precision = "full precision (6 MB)",
-        ),
         diaEmb(
-            id = "dia-emb-wespeaker-resnet34-lm",
-            label = "Speaker embedding: wespeaker ResNet34-LM (ivrit.ai pyannote 3.1 pipeline)",
+            id = "dia-emb-wespeaker-resnet34-lm-v2",
+            label = "Speaker embedding: wespeaker ResNet34-LM",
             file = "wespeaker_en_voxceleb_resnet34_LM.onnx",
-            sizeBytes = 26_530_550L,
-            sha256 = "e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
-            note = "The embedding used by the pyannote 3.1 pipeline, trained on English VoxCeleb (26 MB).",
+            sizeBytes = 26_530_589L,
+            sha256 = "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+            note = "Trained on English VoxCeleb (26 MB). This file carries the global-mean metadata sherpa needs; " +
+                "older copies of the same file name lack it and cannot tell voices apart.",
         ),
         zipformerHe(),
     )
 
-    private const val DIA_NOTE = " None of the diarization models were trained specifically on Hebrew. " +
-        "They are largely language-independent in practice, but this is unverified: try more than one and compare. Needs about 600 MB RAM."
-
-    private fun diaSeg(id: String, label: String, file: String, sizeBytes: Long, sha256: String, precision: String) = ModelSpec(
-        id = id,
-        label = label,
-        description = "pyannote segmentation 3.0 ONNX export, $precision. Finds who speaks when." + DIA_NOTE,
-        url = "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/$file",
-        sizeBytes = sizeBytes,
-        sha256 = sha256,
-        minRamMb = 600,
-        kind = ModelKind.SPEAKER_SEGMENTATION,
-    )
+    private const val DIA_NOTE = " The model was not trained specifically on Hebrew. " +
+        "It is largely language-independent in practice, but this is unverified: check the results on your own recordings. Needs about 600 MB RAM."
 
     private fun zipformerHe(): ModelSpec {
         val base = "https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he/resolve/main/sherpa-onnx"
