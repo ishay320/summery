@@ -20,6 +20,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.ishay.summery.BuildConfig
 import com.ishay.summery.R
 import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.ModelManager
@@ -169,6 +170,13 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             NavRow(stringResource(R.string.set_usage_title), stringResource(R.string.set_usage_summary)) {
                 onNavigate(ROUTE_USAGE)
             }
+
+            SectionHeader(stringResource(R.string.set_group_about))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.set_about_version)) },
+                supportingContent = { Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") },
+            )
+            HorizontalDivider()
         }
     }
 }

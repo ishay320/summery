@@ -222,4 +222,6 @@
 
     <string name="set_subtitle_title">הוספת כותרת משנה מהבינה המלאכותית אחרי הסיכום</string>
     <string name="set_subtitle_desc">אחרי כל סיכום הבינה המלאכותית כותבת תיאור קצר שמוצג מתחת לכותרת ההקלטה ומשמש לחיפוש. עולה בקשה קטנה אחת נוספת לכל סיכום. הכותרת עצמה אינה משתנה לעולם.</string>
+    <string name="set_group_about">אודות</string>
+    <string name="set_about_version">גרסה</string>
 </resources>

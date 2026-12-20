@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.R
 import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.DEFAULT_GEMINI_MODEL
 import com.ishay.summery.domain.ProviderModelLister
 import com.ishay.summery.domain.ProviderType
 import com.ishay.summery.domain.SecretStore
@@ -107,7 +108,12 @@ class ProviderViewModel @Inject constructor(
         settingsWriteScope.launch {
             // A model id from another provider is meaningless here.
             settingsRepository.update {
-                if (it.provider.type == type) it else it.copy(provider = it.provider.copy(type = type, model = ""))
+                if (it.provider.type == type) it else it.copy(
+                    provider = it.provider.copy(
+                        type = type,
+                        model = if (type == ProviderType.GEMINI) DEFAULT_GEMINI_MODEL else "",
+                    ),
+                )
             }
         }
     }

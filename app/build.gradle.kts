@@ -1,5 +1,6 @@
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,6 +10,19 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services)
 }
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+// XOR-masked and hex-encoded so `strings` on the APK does not show the key. Not security: SecretStoreImpl holds the same mask.
+val geminiDefaultKeyRaw = (localProps.getProperty("geminiDefaultKey")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("GEMINI_DEFAULT_KEY")
+    ?: "").trim()
+val geminiKeyMask = "s7mm3ry-k3y-m4sk".toByteArray()
+val geminiDefaultKey = geminiDefaultKeyRaw.toByteArray()
+    .mapIndexed { i, b -> "%02x".format((b.toInt() xor geminiKeyMask[i % geminiKeyMask.size].toInt()) and 0xff) }
+    .joinToString("")
 
 android {
     namespace = "com.ishay.summery"
@@ -23,6 +37,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en", "iw") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GEMINI_DEFAULT_KEY_MASKED", "\"$geminiDefaultKey\"")
     }
 
     buildTypes {
