@@ -1,5 +1,6 @@
 package com.ishay.summery.data.settings
 
+import com.ishay.summery.domain.DEFAULT_GEMINI_MODEL
 import com.ishay.summery.domain.DiarizationSettings
 import com.ishay.summery.domain.ModelPrice
 import com.ishay.summery.domain.ProviderConfig
@@ -15,7 +16,7 @@ import kotlinx.serialization.json.Json
 data class ProviderConfigDto(
     val type: String = ProviderType.GEMINI.name,
     val baseUrl: String = "",
-    val model: String = "",
+    val model: String = DEFAULT_GEMINI_MODEL,
 )
 
 @Serializable
@@ -28,11 +29,14 @@ data class ModelPriceDto(
 
 fun ProviderConfig.toDto() = ProviderConfigDto(type.name, baseUrl, model)
 
-fun ProviderConfigDto.toDomain() = ProviderConfig(
-    type = ProviderType.entries.firstOrNull { it.name == type } ?: ProviderType.GEMINI,
-    baseUrl = baseUrl,
-    model = model,
-)
+fun ProviderConfigDto.toDomain(): ProviderConfig {
+    val resolvedType = ProviderType.entries.firstOrNull { it.name == type } ?: ProviderType.GEMINI
+    return ProviderConfig(
+        type = resolvedType,
+        baseUrl = baseUrl,
+        model = if (resolvedType == ProviderType.GEMINI && model.isBlank()) DEFAULT_GEMINI_MODEL else model,
+    )
+}
 
 fun ModelPrice.toDto() = ModelPriceDto(provider.name, model, inputUsdPerMillion, outputUsdPerMillion)
 

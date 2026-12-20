@@ -122,12 +122,15 @@ data class DownloadState(
 
 enum class ProviderType { GEMINI, OPENAI_COMPATIBLE, ANTHROPIC }
 
+/** Gemini model used when none is chosen (the built-in proxy serves this one by default). */
+const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 data class ProviderConfig(
     val type: ProviderType = ProviderType.GEMINI,
     /** Only used by OPENAI_COMPATIBLE (OpenAI, OpenRouter, Ollama/LM Studio on LAN...). Empty = provider default. */
     val baseUrl: String = "",
     /** Model id as the provider names it. Empty = not chosen yet. */
-    val model: String = "",
+    val model: String = DEFAULT_GEMINI_MODEL,
 )
 
 /** User-editable price list; provider prices churn, so nothing is hardcoded as truth. */
