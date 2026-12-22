@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -46,6 +47,9 @@ class FirestoreFeedbackRepository @Inject constructor(
             put("type", type.name)
             put("text", body)
             put("appVersion", context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty())
+            put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(100))
+            put("androidVersion", Build.VERSION.RELEASE.orEmpty().take(32))
+            put("sdkInt", Build.VERSION.SDK_INT)
             put("createdAt", FieldValue.serverTimestamp())
             if (encodedPhoto != null) put("photo", encodedPhoto)
         }

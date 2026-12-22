@@ -150,7 +150,7 @@ Contracts.kt (TaskRepository sync semantics, TaskSyncStore, TaskSource, TaskSync
 
 ## Feedback to the developer
 Sent only when the user presses Send in the Feedback dialog, opened from the Feedback button in the LibraryScreen top bar. No opt-in setting. Contract: `FeedbackType`, `FeedbackRepository.send(type, text, photo: Uri?)` (domain/Contracts.kt).
-The data impl writes one anonymous Firestore document to collection `feedback`: `type` (enum name), `text` (trimmed, 1..2000 chars), `appVersion`, `createdAt` (server timestamp), and optional `photo` (base64 NO_WRAP of a compressed JPEG, at most 900_000 chars).
+The data impl writes one anonymous Firestore document to collection `feedback`: `type` (enum name), `text` (trimmed, 1..2000 chars), `appVersion`, `deviceModel` (manufacturer and model, e.g. "samsung SM-S928B"), `androidVersion`, `sdkInt`, `createdAt` (server timestamp), and optional `photo` (base64 NO_WRAP of a compressed JPEG, at most 900_000 chars).
 No transcripts, recordings or device ids are sent. Backend rules (create-only, exactly those keys): `firebase/firestore.rules`; setup in README ("Feedback backend").
 
 | Slice | Paths | Work |
