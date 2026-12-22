@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batchtag_summarize">סיכום מחדש (ללא תמלול מחדש)</string>
+    <string name="batchtag_retag">תיוג מחדש (וכותרת משנה)</string>
+    <string name="batchtag_done">תויגו מחדש: %1$d</string>
+    <string name="batchtag_failed">תיוג נכשל: %1$d</string>
+    <string name="batchtag_skipped">דולגו (בעיבוד או אין מה לתייג): %1$d</string>
+    <string name="batchtag_nothing">אין מה לתייג מחדש</string>
+</resources>

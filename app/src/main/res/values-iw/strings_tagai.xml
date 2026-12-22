@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <string name="tagai_auto">תיוג אוטומטי</string>
+    <string name="tagai_suggest">הצע תגיות</string>
+    <string name="tagai_need_summary">יש לתמלל או לסכם את ההקלטה תחילה</string>
+    <string name="tagai_suggestions_title">תגיות מוצעות (לחץ לבחירה)</string>
+    <string name="tagai_add_selected">הוסף את הנבחרות</string>
+</resources>

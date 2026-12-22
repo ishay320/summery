@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagset_title">תגיות</string>
+    <string name="tagset_menu_title">תגיות</string>
+    <plurals name="tagset_count">
+        <item quantity="one">תגית אחת</item>
+        <item quantity="two">שתי תגיות</item>
+        <item quantity="many">%d תגיות</item>
+        <item quantity="other">%d תגיות</item>
+    </plurals>
+    <string name="tagset_add">הוספת תגית</string>
+    <string name="tagset_edit">עריכת תגית</string>
+    <string name="tagset_delete">מחיקת תגית</string>
+    <string name="tagset_delete_confirm">למחוק את התגית “%1$s”? היא תוסר מכל ההקלטות.</string>
+    <string name="tagset_name_label">שם</string>
+    <string name="tagset_description_label">תיאור</string>
+    <string name="tagset_description_hint">עוזר ל־AI להחליט מתי התגית מתאימה, למשל “שיחות עם לקוח על הזמנה”.</string>
+    <string name="tagset_color_label">צבע</string>
+    <string name="tagset_save">שמירה</string>
+    <string name="tagset_cancel">ביטול</string>
+    <string name="tagset_empty">אין תגיות עדיין. הוסיפו תגית כדי לסמן הקלטות ידנית, או לתת ל־AI לבחור תגיות אחרי הסיכום.</string>
+    <string name="tagset_no_tag">בלי תגית</string>
+    <string name="tagset_folder_tag_label">תגית</string>
+    <string name="tagset_folder_tag_explain">הקלטות שמיובאות מתיקייה במעקב מקבלות אוטומטית את התגית שלה.</string>
+</resources>

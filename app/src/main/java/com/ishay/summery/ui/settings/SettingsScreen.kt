@@ -47,6 +47,7 @@ private const val ROUTE_AUTOMATION = "automation"
 private const val ROUTE_USAGE = "usage"
 private const val ROUTE_TASKS = "tasks"
 private const val ROUTE_PEOPLE = "people"
+private const val ROUTE_TAGS = "tags"
 
 @HiltViewModel
 class SettingsMainViewModel @Inject constructor(
@@ -78,6 +79,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         route == ROUTE_OPTIONS -> TranscriptionOptionsScreen(onBack = toMain)
         route == ROUTE_DIARIZATION -> DiarizationSettingsScreen(onBack = toMain)
         route == ROUTE_IMPORT -> ImportSettingsScreen(onBack = toMain)
+        route == ROUTE_TAGS -> TagsSettingsScreen(onBack = toMain)
         route == ROUTE_PROVIDER -> ProviderSettingsScreen(onBack = toMain)
         route == ROUTE_PRESETS -> PresetsSettingsScreen(
             onBack = toMain,
@@ -100,6 +102,8 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
     val vm: SettingsMainViewModel = hiltViewModel()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val presets by vm.presets.collectAsStateWithLifecycle()
+    val tagsVm: TagsViewModel = hiltViewModel()
+    val tags by tagsVm.tags.collectAsStateWithLifecycle()
 
     SettingsScaffold(title = stringResource(R.string.set_title), onBack = onBack) {
         val s = settings
@@ -149,6 +153,10 @@ private fun SettingsMain(onBack: () -> Unit, onNavigate: (String) -> Unit) {
                 stringResource(R.string.set_presets_title),
                 presets.firstOrNull { it.id == s.defaultPresetId }?.name?.let { stringResource(R.string.set_summary_default_preset, it) } ?: none,
             ) { onNavigate(ROUTE_PRESETS) }
+            NavRow(
+                stringResource(R.string.tagset_menu_title),
+                if (tags.isEmpty()) none else LocalContext.current.resources.getQuantityString(R.plurals.tagset_count, tags.size, tags.size),
+            ) { onNavigate(ROUTE_TAGS) }
 
             SectionHeader(stringResource(R.string.set_group_pipeline))
             NavRow(

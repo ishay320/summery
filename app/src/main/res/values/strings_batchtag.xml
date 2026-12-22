@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batchtag_summarize">Summarize again (keep transcript)</string>
+    <string name="batchtag_retag">Re-tag (and subtitle)</string>
+    <string name="batchtag_done">Re-tagged: %1$d</string>
+    <string name="batchtag_failed">Re-tag failed: %1$d</string>
+    <string name="batchtag_skipped">Skipped (busy or nothing to tag from): %1$d</string>
+    <string name="batchtag_nothing">Nothing to re-tag</string>
+</resources>

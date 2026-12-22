@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <string name="tagdet_add">+ תגית</string>
+    <string name="tagdet_picker_title">תגיות</string>
+    <string name="tagdet_new_tag">תגית חדשה</string>
+    <string name="tagdet_create">הוסף</string>
+    <string name="tagdet_no_tags_hint">אין עדיין תגיות. צור תגית חדשה למטה.</string>
+</resources>

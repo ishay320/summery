@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -73,6 +74,7 @@ import com.ishay.summery.ui.app.Permissions
 import com.ishay.summery.ui.app.UpdateDialog
 import com.ishay.summery.ui.app.UpdateUiState
 import com.ishay.summery.ui.app.UpdateViewModel
+import com.ishay.summery.ui.common.TagChip
 import com.ishay.summery.ui.feedback.FeedbackDialog
 import com.ishay.summery.ui.library.components.InfoBanner
 import com.ishay.summery.ui.library.components.LibraryIcons
@@ -101,9 +103,15 @@ fun LibraryScreen(
     val speakersEnabled by viewModel.speakersEnabled.collectAsStateWithLifecycle()
     val speakerProgress by viewModel.speakerProgress.collectAsStateWithLifecycle()
     val needsLlm by viewModel.needsLlm.collectAsStateWithLifecycle()
+    val presets by viewModel.presets.collectAsStateWithLifecycle()
+    val defaultPresetId by viewModel.defaultPresetId.collectAsStateWithLifecycle()
+    val selectedPresetId by viewModel.selectedPresetId.collectAsStateWithLifecycle()
     val updateViewModel: UpdateViewModel = hiltViewModel()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val updateSaved by updateViewModel.saved.collectAsStateWithLifecycle()
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val tagAssignments by viewModel.tagAssignments.collectAsStateWithLifecycle()
+    val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val selecting = selection.isNotEmpty()
@@ -140,6 +148,15 @@ fun LibraryScreen(
                 )
                 is LibraryEvent.BatchCancelled -> context.getString(R.string.lib_batch_cancelled, event.count)
                 is LibraryEvent.BatchDeleted -> context.getString(R.string.lib_batch_deleted, event.count)
+                is LibraryEvent.BatchRetag -> {
+                    val parts = listOf(
+                        event.done.takeIf { it > 0 }?.let { context.getString(R.string.batchtag_done, it) },
+                        event.failed.takeIf { it > 0 }?.let { context.getString(R.string.batchtag_failed, it) },
+                        event.skipped.takeIf { it > 0 }?.let { context.getString(R.string.batchtag_skipped, it) },
+                    )
+                    if (parts.all { it == null }) context.getString(R.string.batchtag_nothing)
+                    else joinParts(*parts.toTypedArray())
+                }
                 is LibraryEvent.ShareNothing -> context.getString(R.string.lib_batch_share_nothing)
                 is LibraryEvent.ShareFailed -> context.getString(R.string.lib_batch_share_failed, event.message ?: unknown)
                 is LibraryEvent.ShareReady -> {
@@ -233,6 +250,7 @@ fun LibraryScreen(
                     onClose = viewModel::clearSelection,
                     onSelectAll = { viewModel.selectAll(recordings.orEmpty().map { it.id }) },
                     onSummarize = viewModel::summarizeSelected,
+                    onRetag = viewModel::retagSelected,
                     onShare = viewModel::shareSelected,
                     onTranscribe = { batchConfirm = BatchConfirm.TRANSCRIBE },
                     onCancel = viewModel::cancelSelected,
@@ -264,6 +282,10 @@ fun LibraryScreen(
                 onResume = viewModel::resumeRecording,
                 onStop = viewModel::stopRecording,
                 onImport = { importLauncher.launch(arrayOf("audio/*")) },
+                presets = presets,
+                selectedPresetId = selectedPresetId,
+                defaultPresetId = defaultPresetId,
+                onSelectPreset = viewModel::selectPreset,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -272,10 +294,35 @@ fun LibraryScreen(
             if (importing) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
+            if (tags.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 16.dp,
+                        vertical = 4.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (tagFilter.isNotEmpty()) {
+                        item(key = "clear_filter") {
+                            TextButton(onClick = viewModel::clearTagFilter) {
+                                Text(stringResource(R.string.taglib_clear_filter))
+                            }
+                        }
+                    }
+                    items(tags, key = { it.id }) { tag ->
+                        TagChip(
+                            tag = tag,
+                            selected = tag.id in tagFilter,
+                            onClick = { viewModel.toggleTagFilter(tag.id) },
+                        )
+                    }
+                }
+            }
             val list = recordings
             if (list != null) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         horizontal = 16.dp,
                         vertical = 8.dp,
@@ -303,7 +350,13 @@ fun LibraryScreen(
                         }
                     }
                     if (list.isEmpty()) {
-                        item(key = "empty") { EmptyState(query = query.trim()) }
+                        item(key = "empty") {
+                            EmptyState(
+                                query = query.trim(),
+                                filtered = tagFilter.isNotEmpty(),
+                                onClearFilter = viewModel::clearTagFilter,
+                            )
+                        }
                     } else {
                         items(list, key = { it.id }) { recording ->
                             RecordingListItem(
@@ -313,6 +366,8 @@ fun LibraryScreen(
                                 selected = recording.id in selection,
                                 speakersEnabled = speakersEnabled,
                                 speakerProgress = speakerProgress[recording.id]?.fraction,
+                                tags = tagAssignments[recording.id].orEmpty(),
+                                onTagClick = { viewModel.toggleTagFilter(it.id) },
                             )
                         }
                     }
@@ -526,7 +581,7 @@ private fun UpdateProgressButton(state: UpdateUiState.Downloading, onClick: () -
 }
 
 @Composable
-private fun EmptyState(query: String) {
+private fun EmptyState(query: String, filtered: Boolean, onClearFilter: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -534,31 +589,41 @@ private fun EmptyState(query: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (query.isEmpty()) {
-            Icon(
-                LibraryIcons.Mic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(56.dp),
-            )
-            Text(
-                stringResource(R.string.lib_empty_title),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                stringResource(R.string.lib_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            Text(
+        when {
+            query.isNotEmpty() -> Text(
                 stringResource(R.string.lib_empty_search, query),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            filtered -> {
+                Text(
+                    stringResource(R.string.taglib_empty_filter),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = onClearFilter) { Text(stringResource(R.string.taglib_clear_filter)) }
+            }
+            else -> {
+                Icon(
+                    LibraryIcons.Mic,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(56.dp),
+                )
+                Text(
+                    stringResource(R.string.lib_empty_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    stringResource(R.string.lib_empty_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -574,6 +639,7 @@ private fun SelectionTopBar(
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
     onSummarize: () -> Unit,
+    onRetag: () -> Unit,
     onShare: () -> Unit,
     onTranscribe: () -> Unit,
     onCancel: () -> Unit,
@@ -592,9 +658,6 @@ private fun SelectionTopBar(
             IconButton(onClick = onSelectAll) {
                 Icon(LibraryIcons.SelectAll, contentDescription = stringResource(R.string.lib_batch_select_all))
             }
-            IconButton(onClick = onSummarize) {
-                Icon(LibraryIcons.Notes, contentDescription = stringResource(R.string.lib_menu_summarize))
-            }
             IconButton(onClick = onShare) {
                 Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.lib_batch_share))
             }
@@ -603,6 +666,20 @@ private fun SelectionTopBar(
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.lib_menu_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.batchtag_summarize)) },
+                        onClick = {
+                            menuOpen = false
+                            onSummarize()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.batchtag_retag)) },
+                        onClick = {
+                            menuOpen = false
+                            onRetag()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.lib_menu_retranscribe)) },
                         onClick = {

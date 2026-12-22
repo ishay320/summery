@@ -56,6 +56,8 @@ import com.ishay.summery.R
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.Tag
+import com.ishay.summery.ui.common.TagChip
 
 class RecordingActions(
     val onOpen: (Recording) -> Unit,
@@ -80,6 +82,8 @@ fun RecordingListItem(
     speakersEnabled: Boolean = false,
     speakerProgress: Float? = null,
     modifier: Modifier = Modifier,
+    tags: List<Tag> = emptyList(),
+    onTagClick: (Tag) -> Unit = {},
 ) {
     val requestDelete by rememberUpdatedState { actions.onDelete(recording) }
     val dismissState = rememberSwipeToDismissBoxState(
@@ -117,7 +121,9 @@ fun RecordingListItem(
                 }
             }
         },
-        content = { RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress) },
+        content = {
+            RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress, tags, onTagClick)
+        },
     )
 }
 
@@ -130,6 +136,8 @@ private fun RecordingCard(
     selected: Boolean,
     speakersEnabled: Boolean,
     speakerProgress: Float?,
+    tags: List<Tag>,
+    onTagClick: (Tag) -> Unit,
 ) {
     val context = LocalContext.current
     val checkboxDescription = stringResource(
@@ -228,6 +236,23 @@ private fun RecordingCard(
                         (speakersEnabled && recording.transcriptStatus == StageStatus.DONE)
                     ) {
                         SpeakersChip(recording.speakersStatus, speakerProgress)
+                    }
+                }
+                if (tags.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        tags.take(3).forEach { tag ->
+                            TagChip(tag, onClick = { onTagClick(tag) })
+                        }
+                        if (tags.size > 3) {
+                            Text(
+                                text = stringResource(R.string.taglib_more, tags.size - 3),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 if (recording.transcriptStatus == StageStatus.RUNNING) {

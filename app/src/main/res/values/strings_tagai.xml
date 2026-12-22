@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <string name="tagai_auto">AI tags</string>
+    <string name="tagai_suggest">Suggest tags</string>
+    <string name="tagai_need_summary">Summarize or transcribe the recording first</string>
+    <string name="tagai_suggestions_title">Suggested tags (tap to select)</string>
+    <string name="tagai_add_selected">Add selected</string>
+</resources>

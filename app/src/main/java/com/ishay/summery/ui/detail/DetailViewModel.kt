@@ -24,6 +24,8 @@ import com.ishay.summery.domain.SummaryRepository
 import com.ishay.summery.domain.SummaryNote
 import com.ishay.summery.domain.SummaryNoteRepository
 import com.ishay.summery.domain.SummaryVersion
+import com.ishay.summery.domain.Tag
+import com.ishay.summery.domain.TagRepository
 import com.ishay.summery.domain.Dictation
 import com.ishay.summery.domain.DictationState
 import com.ishay.summery.domain.Transcript
@@ -31,6 +33,7 @@ import com.ishay.summery.domain.TranscriptChat
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.UsageRepository
 import com.ishay.summery.domain.UsageTotals
+import com.ishay.summery.ui.common.TAG_PALETTE
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -38,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +118,9 @@ sealed interface DetailEvent {
 
 private data class RecordingSnapshot(val recording: Recording?, val audioAvailable: Boolean)
 
+/** State of the AI tag buttons in the tag picker. [suggestions] are new tag names proposed by the LLM. */
+data class TagAiState(val busy: Boolean = false, val suggestions: List<String> = emptyList(), val error: String? = null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DetailViewModel @Inject constructor(
@@ -133,6 +140,7 @@ class DetailViewModel @Inject constructor(
     private val speakerProgressSource: SpeakerProgress,
     private val transcriptChat: TranscriptChat,
     private val registry: SpeakerRegistry,
+    private val tagRepository: TagRepository,
 ) : ViewModel() {
 
     private val recordingId = MutableStateFlow<Long?>(null)
@@ -143,6 +151,7 @@ class DetailViewModel @Inject constructor(
     private val _shareFormat = MutableStateFlow(ShareFormat.TEXT)
     private val _exporting = MutableStateFlow(false)
     private val _generatingSubtitle = MutableStateFlow(false)
+    private val _tagAi = MutableStateFlow(TagAiState())
     /** Saved people's names, for name suggestions in the rename dialog. */
     val savedPersonNames: StateFlow<List<String>> = registry.observePeople()
         .map { people -> people.map { it.name } }
@@ -154,6 +163,7 @@ class DetailViewModel @Inject constructor(
     val shareFormat: StateFlow<ShareFormat> = _shareFormat.asStateFlow()
     val exporting: StateFlow<Boolean> = _exporting.asStateFlow()
     val generatingSubtitle: StateFlow<Boolean> = _generatingSubtitle.asStateFlow()
+    val tagAi: StateFlow<TagAiState> = _tagAi.asStateFlow()
     val playerState: StateFlow<PlayerUiState> = player.state
     val events: Flow<DetailEvent> = _events.receiveAsFlow()
 
@@ -191,6 +201,18 @@ class DetailViewModel @Inject constructor(
         .filterNotNull()
         .distinctUntilChanged()
         .flatMapLatest { summaries.observeVersions(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Every tag the user has created, for the tag picker. */
+    val allTags: StateFlow<List<Tag>> = tagRepository.observeTags()
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val recordingTags: StateFlow<List<Tag>> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { tagRepository.observeForRecording(it) }
+        .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val dictation: StateFlow<DictationState> = dictationService.state
@@ -488,6 +510,86 @@ class DetailViewModel @Inject constructor(
         withId { recordings.setSubtitle(it, text.trim().ifEmpty { null }) }
     }
 
+    fun addTag(tagId: Long) {
+        withId { id -> logTagFailure { tagRepository.addUserTag(id, tagId) } }
+    }
+
+    fun removeTag(tagId: Long) {
+        withId { id -> logTagFailure { tagRepository.removeTag(id, tagId) } }
+    }
+
+    /** Blank names are ignored. The new tag is applied to the recording right away. */
+    fun createAndAddTag(name: String, color: Int) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        withId { id ->
+            logTagFailure {
+                val tagId = tagRepository.create(clean, color)
+                tagRepository.addUserTag(id, tagId)
+            }
+        }
+    }
+
+    /** Asks the LLM which of the existing tags apply to this recording. The subtitle is untouched. */
+    fun autoTag() {
+        if (_tagAi.value.busy) return
+        val id = recordingId.value ?: return
+        _tagAi.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                summarizer.generateTags(id)
+                _tagAi.update { it.copy(busy = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
+                _tagAi.update { it.copy(busy = false, error = message) }
+            }
+        }
+    }
+
+    /** Asks the LLM for up to 6 new tag names that fit the summary. Nothing is stored until [addSuggestions]. */
+    fun suggestTags() {
+        if (_tagAi.value.busy) return
+        val id = recordingId.value ?: return
+        _tagAi.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val names = summarizer.suggestTags(id)
+                _tagAi.update { it.copy(busy = false, suggestions = names) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
+                _tagAi.update { it.copy(busy = false, error = message) }
+            }
+        }
+    }
+
+    /** Creates each suggested name as a tag (colors cycle through the palette), adds them to the recording, and drops them from the suggestions. */
+    fun addSuggestions(names: List<String>) {
+        val id = recordingId.value ?: return
+        viewModelScope.launch {
+            val cleanNames = names.map { it.trim() }.filter { it.isNotEmpty() }
+            val existingCount = tagRepository.listTags().size
+            cleanNames.forEachIndexed { index, name ->
+                try {
+                    val tagId = tagRepository.create(name, TAG_PALETTE[(existingCount + index) % TAG_PALETTE.size])
+                    tagRepository.addUserTag(id, tagId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    // The repository rejected this name: skip it and keep the others.
+                }
+            }
+            _tagAi.update { it.copy(suggestions = it.suggestions - cleanNames.toSet()) }
+        }
+    }
+
+    fun clearTagAi() {
+        _tagAi.value = TagAiState()
+    }
+
     fun cancelSummary() {
         withId { pipeline.cancel(it) }
     }
@@ -569,6 +671,19 @@ class DetailViewModel @Inject constructor(
     private fun withId(block: suspend (Long) -> Unit) {
         val id = recordingId.value ?: return
         viewModelScope.launch { block(id) }
+    }
+
+    /** Tag edits are best-effort: a failed write is logged and never crashes the screen. */
+    private suspend fun logTagFailure(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            // The repository rejected the name (blank or clashing): nothing was changed.
+        } catch (e: Exception) {
+            Log.w("DetailViewModel", "Tag change failed", e)
+        }
     }
 
     override fun onCleared() {

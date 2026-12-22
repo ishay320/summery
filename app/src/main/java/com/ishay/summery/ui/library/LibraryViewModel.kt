@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.domain.TranscriptionEngine
+import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.Exporter
 import com.ishay.summery.domain.LiveTranscriber
 import com.ishay.summery.domain.LiveTranscriptState
@@ -19,10 +20,14 @@ import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.RecordingImporter
+import com.ishay.summery.domain.PromptPreset
+import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SecretStore
 import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.Tag
+import com.ishay.summery.domain.TagRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -58,6 +63,7 @@ sealed interface LibraryEvent {
     data class ImportFailed(val message: String?) : LibraryEvent
     data class StartFailed(val message: String?) : LibraryEvent
     data class BatchSummarize(val started: Int, val skippedNoTranscript: Int, val skippedBusy: Int) : LibraryEvent
+    data class BatchRetag(val done: Int, val failed: Int, val skipped: Int) : LibraryEvent
     data class BatchTranscribe(val started: Int, val skippedBusy: Int) : LibraryEvent
     data class BatchCancelled(val count: Int) : LibraryEvent
     data class BatchDeleted(val count: Int) : LibraryEvent
@@ -80,13 +86,15 @@ class LibraryViewModel @Inject constructor(
     modelManager: ModelManager,
     settingsRepository: SettingsRepository,
     private val secretStore: SecretStore,
+    private val tagRepository: TagRepository,
+    private val presetRepository: PromptPresetRepository,
+    private val summarizer: Summarizer,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    /** Null until the first emission. */
-    val recordingList: StateFlow<List<Recording>?> = _query
+    private val searchResults: Flow<List<Recording>> = _query
         .map { it.trim() }
         .distinctUntilChanged()
         .debounce { if (it.isEmpty()) 0L else 250L }
@@ -94,6 +102,33 @@ class LibraryViewModel @Inject constructor(
             val source: Flow<List<Recording>> = if (q.isEmpty()) recordings.observeAll() else recordings.search(q)
             source.catch { emit(emptyList()) }
         }
+
+    val tags: StateFlow<List<Tag>> = tagRepository.observeTags()
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val tagAssignments: StateFlow<Map<Long, List<Tag>>> = tagRepository.observeAssignments()
+        .catch { emit(emptyMap()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val _tagFilter = MutableStateFlow<Set<Long>>(emptySet())
+    val tagFilter: StateFlow<Set<Long>> = _tagFilter.asStateFlow()
+
+    /** Null until the first emission. Only the first real assignments emission may release the list. */
+    val recordingList: StateFlow<List<Recording>?> = combine(
+        searchResults,
+        tagRepository.observeAssignments().catch { emit(emptyMap()) },
+        _tagFilter,
+    ) { list, assignments, filter ->
+        if (filter.isEmpty()) {
+            list
+        } else {
+            list.filter { r ->
+                val ids = assignments[r.id].orEmpty().mapTo(HashSet()) { it.id }
+                filter.all { it in ids }
+            }
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val recorderState: StateFlow<RecorderState> = recorder.state
@@ -112,6 +147,22 @@ class LibraryViewModel @Inject constructor(
         .map { it.diarization.enabled }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val presets: StateFlow<List<PromptPreset>> = presetRepository.observeAll()
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val defaultPresetId: StateFlow<String> = settingsRepository.settings
+        .map { it.defaultPresetId }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "meeting")
+
+    private val _selectedPresetId = MutableStateFlow<String?>(null)
+    val selectedPresetId: StateFlow<String?> = _selectedPresetId.asStateFlow()
+
+    fun selectPreset(presetId: String?) {
+        _selectedPresetId.value = presetId
+    }
 
     val needsModel: StateFlow<Boolean> =
         combine(modelManager.observeInstalled(), settingsRepository.settings) { installed, settings ->
@@ -150,6 +201,12 @@ class LibraryViewModel @Inject constructor(
                 _selected.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
             }
         }
+        viewModelScope.launch {
+            tagRepository.observeTags().catch { emit(emptyList()) }.collect { list ->
+                val ids = list.mapTo(HashSet()) { it.id }
+                _tagFilter.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
+            }
+        }
     }
 
     private fun hasCredentials(config: ProviderConfig): Boolean {
@@ -166,10 +223,19 @@ class LibraryViewModel @Inject constructor(
         _query.value = query
     }
 
+    fun toggleTagFilter(tagId: Long) {
+        _tagFilter.update { if (tagId in it) it - tagId else it + tagId }
+    }
+
+    fun clearTagFilter() {
+        _tagFilter.value = emptySet()
+    }
+
     /** Caller must already hold RECORD_AUDIO. */
     fun startRecording() {
         try {
-            recorder.start()
+            recorder.start(_selectedPresetId.value)
+            _selectedPresetId.value = null
         } catch (e: Exception) {
             _events.trySend(LibraryEvent.StartFailed(e.message))
         }
@@ -265,6 +331,33 @@ class LibraryViewModel @Inject constructor(
             }
         }
         _events.trySend(LibraryEvent.BatchSummarize(started, noTranscript, busy))
+    }
+
+    fun retagSelected() {
+        val targets = takeSelected()
+        val skipped = targets.count { r ->
+            r.summaryBusy() || r.transcriptBusy() ||
+                (r.summaryStatus != StageStatus.DONE && r.transcriptStatus != StageStatus.DONE)
+        }
+        val runnable = targets.filterNot { r ->
+            r.summaryBusy() || r.transcriptBusy() ||
+                (r.summaryStatus != StageStatus.DONE && r.transcriptStatus != StageStatus.DONE)
+        }
+        viewModelScope.launch {
+            var done = 0
+            var failed = 0
+            for (r in runnable) {
+                try {
+                    summarizer.generateSubtitle(r.id)
+                    done++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed++
+                }
+            }
+            _events.trySend(LibraryEvent.BatchRetag(done, failed, skipped))
+        }
     }
 
     fun transcribeSelected() {

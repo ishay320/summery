@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagset_title">Tags</string>
+    <string name="tagset_menu_title">Tags</string>
+    <plurals name="tagset_count">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
+    </plurals>
+    <string name="tagset_add">Add tag</string>
+    <string name="tagset_edit">Edit tag</string>
+    <string name="tagset_delete">Delete tag</string>
+    <string name="tagset_delete_confirm">Delete the tag “%1$s”? It is removed from all recordings.</string>
+    <string name="tagset_name_label">Name</string>
+    <string name="tagset_description_label">Description</string>
+    <string name="tagset_description_hint">Helps the AI decide when this tag applies, for example “calls with a client about an order”.</string>
+    <string name="tagset_color_label">Color</string>
+    <string name="tagset_save">Save</string>
+    <string name="tagset_cancel">Cancel</string>
+    <string name="tagset_empty">No tags yet. Add one to label recordings by hand, or let the AI pick tags after summarizing.</string>
+    <string name="tagset_no_tag">No tag</string>
+    <string name="tagset_folder_tag_label">Tag</string>
+    <string name="tagset_folder_tag_explain">Recordings imported from a watched folder get its tag automatically.</string>
+</resources>

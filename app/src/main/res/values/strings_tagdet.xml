@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><resources>
+    <string name="tagdet_add">+ Tag</string>
+    <string name="tagdet_picker_title">Tags</string>
+    <string name="tagdet_new_tag">New tag</string>
+    <string name="tagdet_create">Add</string>
+    <string name="tagdet_no_tags_hint">No tags yet. Create one below.</string>
+</resources>

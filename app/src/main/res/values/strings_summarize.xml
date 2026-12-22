@@ -16,4 +16,5 @@
     <string name="sum_err_blocked">The provider blocked this content: %1$s</string>
     <string name="sum_err_unknown">Summarizing failed: %1$s</string>
     <string name="sum_err_empty_subtitle">The provider returned no usable subtitle.</string>
+    <string name="sum_err_no_tags">The provider did not return tags.</string>
 </resources>

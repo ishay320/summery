@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -28,15 +30,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
 import com.ishay.summery.domain.LiveTranscriptState
+import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.RecorderState
 
 @Composable
@@ -50,6 +61,10 @@ fun RecorderBar(
     onResume: () -> Unit,
     onStop: () -> Unit,
     onImport: () -> Unit,
+    presets: List<PromptPreset>,
+    selectedPresetId: String?,
+    defaultPresetId: String,
+    onSelectPreset: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 6.dp) {
@@ -67,7 +82,16 @@ fun RecorderBar(
                         RecordingControls(state, onPause, onResume, onStop)
                         if (live.active) LiveTranscriptPanel(live, finishing = false)
                     }
-                    else -> IdleControls(importing, showImport, onRecord, onImport)
+                    else -> IdleControls(
+                        importing = importing,
+                        showImport = showImport,
+                        presets = presets,
+                        selectedPresetId = selectedPresetId,
+                        defaultPresetId = defaultPresetId,
+                        onRecord = onRecord,
+                        onImport = onImport,
+                        onSelectPreset = onSelectPreset,
+                    )
                 }
             }
         }
@@ -75,7 +99,16 @@ fun RecorderBar(
 }
 
 @Composable
-private fun IdleControls(importing: Boolean, showImport: Boolean, onRecord: () -> Unit, onImport: () -> Unit) {
+private fun IdleControls(
+    importing: Boolean,
+    showImport: Boolean,
+    presets: List<PromptPreset>,
+    selectedPresetId: String?,
+    defaultPresetId: String,
+    onRecord: () -> Unit,
+    onImport: () -> Unit,
+    onSelectPreset: (String?) -> Unit,
+) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (showImport) {
@@ -100,7 +133,68 @@ private fun IdleControls(importing: Boolean, showImport: Boolean, onRecord: () -
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            if (presets.isNotEmpty()) {
+                TemplatePicker(presets, selectedPresetId, defaultPresetId, onSelectPreset)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplatePicker(
+    presets: List<PromptPreset>,
+    selectedPresetId: String?,
+    defaultPresetId: String,
+    onSelectPreset: (String?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val effectiveId = selectedPresetId ?: defaultPresetId
+    val effectiveName = presets.firstOrNull { it.id == effectiveId }?.name ?: stringResource(R.string.rectpl_default)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            Spacer(Modifier.width(2.dp))
+            Text(
+                effectiveName,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(R.string.rectpl_default),
+                        fontWeight = if (selectedPresetId == null) FontWeight.Bold else null,
+                    )
+                },
+                leadingIcon = if (selectedPresetId == null) {
+                    { Icon(Icons.Filled.Check, contentDescription = null) }
+                } else null,
+                onClick = {
+                    onSelectPreset(null)
+                    open = false
+                },
+            )
+            presets.forEach { preset ->
+                val selected = preset.id == selectedPresetId
+                DropdownMenuItem(
+                    text = {
+                        Text(preset.name, fontWeight = if (selected) FontWeight.Bold else null)
+                    },
+                    leadingIcon = if (selected) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        onSelectPreset(preset.id)
+                        open = false
+                    },
+                )
+            }
+        }
     }
 }
 

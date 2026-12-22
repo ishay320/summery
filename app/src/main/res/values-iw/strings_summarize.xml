@@ -16,4 +16,5 @@
     <string name="sum_err_blocked">הספק חסם את התוכן: %1$s</string>
     <string name="sum_err_unknown">הסיכום נכשל: %1$s</string>
     <string name="sum_err_empty_subtitle">הספק לא החזיר כותרת משנה שמישה.</string>
+    <string name="sum_err_no_tags">הספק לא החזיר תגיות.</string>
 </resources>

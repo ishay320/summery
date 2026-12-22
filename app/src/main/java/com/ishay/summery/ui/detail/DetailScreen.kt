@@ -6,8 +6,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
@@ -53,6 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -66,12 +73,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.ui.common.TagChip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private const val ASK_TAB = 2
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val viewModel: DetailViewModel = hiltViewModel()
@@ -86,6 +94,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val dictation by viewModel.dictation.collectAsStateWithLifecycle()
     val savedNames by viewModel.savedPersonNames.collectAsStateWithLifecycle()
+    val allTags by viewModel.allTags.collectAsStateWithLifecycle()
+    val recordingTags by viewModel.recordingTags.collectAsStateWithLifecycle()
+    val tagAi by viewModel.tagAi.collectAsStateWithLifecycle()
     val speakersMerged = stringResource(R.string.ns_speakers_merged)
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val context = LocalContext.current
@@ -102,6 +113,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var showSpeakerCount by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showTagSheet by rememberSaveable { mutableStateOf(false) }
 
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
@@ -342,6 +354,18 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             }
         } else {
             Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    recordingTags.forEach { tag ->
+                        TagChip(tag, onClick = { showTagSheet = true })
+                    }
+                    AddTagChip(onClick = { showTagSheet = true })
+                }
                 TabRow(selectedTabIndex = tab) {
                     Tab(
                         selected = tab == 0,
@@ -527,10 +551,43 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             onDismiss = { showHistory = false },
         )
     }
+
+    if (showTagSheet && recording != null) {
+        TagPickerSheet(
+            allTags = allTags,
+            selected = recordingTags,
+            onToggle = { tag, on -> if (on) viewModel.addTag(tag.id) else viewModel.removeTag(tag.id) },
+            onCreate = { n, c -> viewModel.createAndAddTag(n, c) },
+            onDismiss = { showTagSheet = false; viewModel.clearTagAi() },
+            ai = tagAi,
+            canUseAi = recording.summaryStatus == StageStatus.DONE || recording.transcriptStatus == StageStatus.DONE,
+            onAutoTag = viewModel::autoTag,
+            onSuggest = viewModel::suggestTags,
+            onAddSuggestions = viewModel::addSuggestions,
+        )
+    }
 }
 
 private fun launchSnackbar(scope: CoroutineScope, host: SnackbarHostState, message: String) {
     scope.launch { host.showSnackbar(message) }
+}
+
+@Composable
+private fun AddTagChip(onClick: () -> Unit) {
+    val shape = CircleShape
+    Surface(
+        modifier = Modifier.clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Text(
+            text = stringResource(R.string.tagdet_add),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
 }
 
 @Composable
