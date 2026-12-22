@@ -31,6 +31,8 @@ class ErrorMessages @Inject constructor(
 
     fun emptySubtitle(): String = context.getString(R.string.sum_err_empty_subtitle)
 
+    fun noTags(): String = context.getString(R.string.sum_err_no_tags)
+
     fun describe(t: Throwable): String {
         val detail = t.message.orEmpty()
         return when (t) {

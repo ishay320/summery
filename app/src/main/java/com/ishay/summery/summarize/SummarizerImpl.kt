@@ -9,6 +9,7 @@ import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.SummaryNoteRepository
 import com.ishay.summery.domain.SummaryRepository
+import com.ishay.summery.domain.TagRepository
 import com.ishay.summery.domain.TranscriptRepository
 import com.ishay.summery.domain.UsageRecord
 import com.ishay.summery.domain.UsageRepository
@@ -31,6 +32,7 @@ class SummarizerImpl @Inject constructor(
     private val promptBuilder: PromptBuilder,
     private val errors: ErrorMessages,
     private val progress: SummaryProgressImpl,
+    private val tagRepository: TagRepository,
 ) : Summarizer {
 
     override suspend fun summarize(recordingId: Long, presetId: String?) {
@@ -55,8 +57,20 @@ class SummarizerImpl @Inject constructor(
     }
 
     override suspend fun generateSubtitle(recordingId: Long) {
+        logged(recordingId) { makeSubtitle(recordingId) }
+    }
+
+    override suspend fun generateTags(recordingId: Long) {
+        logged(recordingId) { makeTags(recordingId) }
+    }
+
+    override suspend fun suggestTags(recordingId: Long): List<String> =
+        logged(recordingId) { makeSuggestions(recordingId) }
+
+    /** Runs [block] with LLM progress logged for [recordingId]; wraps failures in [SummarizeException] (cancellation passes). */
+    private suspend fun <T> logged(recordingId: Long, block: suspend () -> T): T {
         try {
-            withContext(LlmLog { progress.log(recordingId, it) }) { makeSubtitle(recordingId) }
+            return withContext(LlmLog { progress.log(recordingId, it) }) { block() }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: SummarizeException) {
@@ -78,8 +92,66 @@ class SummarizerImpl @Inject constructor(
         }
     }
 
-    /** One LLM call from the summary (else the transcript start); stores and returns the subtitle. */
+    /**
+     * One LLM call from the summary (else the transcript start); stores and returns the subtitle.
+     * With tags defined, the same call also picks the recording's LLM tags.
+     */
     private suspend fun makeSubtitle(recordingId: Long): String {
+        val input = loadInput(recordingId)
+        progress.log(recordingId, "Generating subtitle…")
+        val available = tagRepository.listTags()
+        val generated = if (available.isEmpty()) {
+            val call = LlmCaller(recordingId, input.config, input.apiKey, providers.get(input.config.type), SubtitleText.SYSTEM)
+            SubtitleText.clean(call.generate(SubtitleText.prompt(input.source, fromSummary = input.fromSummary)))
+        } else {
+            val call = LlmCaller(recordingId, input.config, input.apiKey, providers.get(input.config.type), RecordingMetaText.SYSTEM)
+            val result = RecordingMetaText.parse(
+                call.generate(RecordingMetaText.prompt(input.source, fromSummary = input.fromSummary, tags = available)),
+                available,
+            )
+            result.tags?.let { tags ->
+                tagRepository.setLlmTags(recordingId, tags.map { it.id }.toSet())
+                val names = if (tags.isEmpty()) "none" else tags.joinToString { it.name }
+                progress.log(recordingId, "Tags: $names")
+            }
+            result.subtitle
+        }
+        val subtitle = generated ?: throw SummarizeException(errors.emptySubtitle())
+        recordings.setSubtitle(recordingId, subtitle)
+        progress.log(recordingId, "Subtitle: $subtitle")
+        return subtitle
+    }
+
+    /** Tags-only call: the model picks which existing tags apply. Does nothing when no tags exist. */
+    private suspend fun makeTags(recordingId: Long) {
+        val input = loadInput(recordingId)
+        val available = tagRepository.listTags()
+        if (available.isEmpty()) return
+        progress.log(recordingId, "Choosing tags…")
+        val call = LlmCaller(recordingId, input.config, input.apiKey, providers.get(input.config.type), RecordingMetaText.TAGS_SYSTEM)
+        val tags = RecordingMetaText.parseTags(
+            call.generate(RecordingMetaText.tagsPrompt(input.source, fromSummary = input.fromSummary, tags = available)),
+            available,
+        ) ?: throw SummarizeException(errors.noTags())
+        tagRepository.setLlmTags(recordingId, tags.map { it.id }.toSet())
+        val names = if (tags.isEmpty()) "none" else tags.joinToString { it.name }
+        progress.log(recordingId, "Tags: $names")
+    }
+
+    /** Asks for up to 6 new tag names for the recording; stores nothing. */
+    private suspend fun makeSuggestions(recordingId: Long): List<String> {
+        val input = loadInput(recordingId)
+        progress.log(recordingId, "Suggesting tags…")
+        val existing = tagRepository.listTags()
+        val call = LlmCaller(recordingId, input.config, input.apiKey, providers.get(input.config.type), RecordingMetaText.SUGGEST_SYSTEM)
+        return RecordingMetaText.parseSuggestions(
+            call.generate(RecordingMetaText.suggestPrompt(input.source, fromSummary = input.fromSummary, existing = existing)),
+            existing,
+        )
+    }
+
+    /** Checks the recording, provider setup and source text (summary, else transcript) shared by the LLM calls on a recording. */
+    private suspend fun loadInput(recordingId: Long): LlmInput {
         recordings.get(recordingId) ?: throw SummarizeException(errors.recordingMissing())
         val current = settings.current()
         val config = current.provider
@@ -93,15 +165,10 @@ class SummarizerImpl @Inject constructor(
             .joinToString("\n") { it.text.trim() }
             .takeIf { it.isNotBlank() }
             ?: throw SummarizeException(errors.emptyTranscript())
-
-        progress.log(recordingId, "Generating subtitle…")
-        val call = LlmCaller(recordingId, config, apiKey, providers.get(config.type), SubtitleText.SYSTEM)
-        val answer = call.generate(SubtitleText.prompt(source, fromSummary = summary != null))
-        val subtitle = SubtitleText.clean(answer) ?: throw SummarizeException(errors.emptySubtitle())
-        recordings.setSubtitle(recordingId, subtitle)
-        progress.log(recordingId, "Subtitle: $subtitle")
-        return subtitle
+        return LlmInput(config, apiKey, source, fromSummary = summary != null)
     }
+
+    private class LlmInput(val config: ProviderConfig, val apiKey: String, val source: String, val fromSummary: Boolean)
 
     /** Returns the id of the preset that was actually used. */
     private suspend fun run(recordingId: Long, presetId: String?): String {
