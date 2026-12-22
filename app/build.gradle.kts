@@ -32,8 +32,8 @@ android {
         applicationId = "com.ishay.summery"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "1.7.0"
         ndk { abiFilters += "arm64-v8a" }
         androidResources { localeFilters += listOf("en", "iw") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
