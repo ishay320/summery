@@ -54,6 +54,7 @@ class RecordingService : Service() {
     private var ticker: Job? = null
     private var session: ActiveSession? = null
     private var lastPublished: String? = null
+    private var sessionPresetId: String? = null
 
     private class ActiveSession(
         val files: AudioStorage.Session,
@@ -109,7 +110,10 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> start()
+            ACTION_START -> {
+                if (session == null) sessionPresetId = intent?.getStringExtra(EXTRA_PRESET_ID)?.takeIf { it.isNotBlank() }
+                start()
+            }
             ACTION_PAUSE -> pause(PauseReason.USER)
             ACTION_RESUME -> resume()
             ACTION_STOP -> stop(null)
@@ -285,8 +289,10 @@ class RecordingService : Service() {
                         source = RecordingSource.MIC,
                         durationMs = duration,
                         createdAt = s.files.startedAt,
+                        presetId = sessionPresetId,
                     ),
                 )
+                sessionPresetId = null
                 storage.clearMarker(s.files)
                 if (liveOpen) {
                     getSystemService(NotificationManager::class.java)
@@ -388,6 +394,7 @@ class RecordingService : Service() {
 
     companion object {
         const val ACTION_START = "com.ishay.summery.recording.action.START"
+        const val EXTRA_PRESET_ID = "com.ishay.summery.recording.extra.PRESET_ID"
         const val ACTION_PAUSE = "com.ishay.summery.recording.action.PAUSE"
         const val ACTION_RESUME = "com.ishay.summery.recording.action.RESUME"
         const val ACTION_STOP = "com.ishay.summery.recording.action.STOP"

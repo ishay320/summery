@@ -36,6 +36,9 @@ class WatchedFolderWorker @AssistedInject constructor(
     /** Imports what appeared in [folderUri] since its high-water mark. An unreadable folder is left untouched. */
     private suspend fun scanFolder(folderUri: String) {
         val mark = state.highWaterMs(folderUri) ?: return
+        val current = settings.current()
+        val tagId = current.watchedFolderTags[folderUri]
+        val presetId = current.watchedFolderPresets[folderUri]
         val tree = DocumentFile.fromTreeUri(applicationContext, Uri.parse(folderUri))
         if (tree == null || !tree.canRead()) {
             Log.w(TAG, "Watched folder $folderUri is not readable (permission revoked?)")
@@ -54,7 +57,7 @@ class WatchedFolderWorker @AssistedInject constructor(
         for ((file, modified) in candidates) {
             if (modified > stableBefore) break
             try {
-                importer.import(file.uri, fromWatchedFolder = true)
+                importer.import(file.uri, fromWatchedFolder = true, folderTagId = tagId, folderPresetId = presetId)
             } catch (e: DuplicateImportException) {
                 // already imported
             } catch (e: InvalidAudioException) {

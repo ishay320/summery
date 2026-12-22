@@ -12,8 +12,10 @@ import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.RecordingImporter
 import com.ishay.summery.domain.SettingsRepository
+import com.ishay.summery.domain.TagRepository
 import com.ishay.summery.domain.decide
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +41,7 @@ class RecordingImporterImpl @Inject constructor(
     private val recordings: RecordingRepository,
     private val pipeline: Pipeline,
     private val settings: SettingsRepository,
+    private val tags: TagRepository,
 ) : RecordingImporter {
 
     private class SourceInfo(val name: String?, val size: Long, val lastModified: Long)
@@ -46,11 +49,11 @@ class RecordingImporterImpl @Inject constructor(
     private val mutex = Mutex()
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
-    override suspend fun import(uri: Uri, fromWatchedFolder: Boolean): Long = mutex.withLock {
-        withContext(Dispatchers.IO) { importLocked(uri, fromWatchedFolder) }
+    override suspend fun import(uri: Uri, fromWatchedFolder: Boolean, folderTagId: Long?, folderPresetId: String?): Long = mutex.withLock {
+        withContext(Dispatchers.IO) { importLocked(uri, fromWatchedFolder, folderTagId, folderPresetId) }
     }
 
-    private suspend fun importLocked(uri: Uri, fromWatchedFolder: Boolean): Long {
+    private suspend fun importLocked(uri: Uri, fromWatchedFolder: Boolean, folderTagId: Long?, folderPresetId: String?): Long {
         val info = querySource(uri)
         val key = sha256("$uri|${info.size}|${info.lastModified}")
         if (key in prefs.getStringSet(KEY_IMPORTED, emptySet()).orEmpty()) {
@@ -76,10 +79,20 @@ class RecordingImporterImpl @Inject constructor(
                     durationMs = duration,
                     createdAt = if (info.lastModified > 0) info.lastModified else System.currentTimeMillis(),
                     sourceName = info.name,
+                    presetId = folderPresetId,
                 ),
             )
             inserted = true
             rememberKey(key)
+            if (folderTagId != null) {
+                try {
+                    tags.addFolderTag(id, folderTagId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // the tag was deleted meanwhile; the import itself must still succeed
+                }
+            }
             if (fromWatchedFolder) {
                 pipeline.onNewRecording(id, settings.current().importRules.decide(info.name, duration))
             } else {

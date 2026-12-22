@@ -28,12 +28,14 @@ class RecorderControllerImpl @Inject constructor(
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { recovery.runOnce() }
     }
 
-    override fun start() {
+    override fun start(presetId: String?) {
         if (holder.state.value is RecorderState.Recording) return
         try {
             ContextCompat.startForegroundService(
                 context,
-                Intent(context, RecordingService::class.java).setAction(RecordingService.ACTION_START),
+                Intent(context, RecordingService::class.java)
+                    .setAction(RecordingService.ACTION_START)
+                    .putExtra(RecordingService.EXTRA_PRESET_ID, presetId),
             )
         } catch (e: Exception) {
             holder.set(RecorderState.Error(context.getString(R.string.rec_error_start, e.message ?: e.javaClass.simpleName)))
