@@ -193,6 +193,55 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
+/** v14 -> v15: user tags and their assignments to recordings. */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `tags` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `description` TEXT NOT NULL DEFAULT '')",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `recording_tags` (`recordingId` INTEGER NOT NULL, `tagId` INTEGER NOT NULL, `source` TEXT NOT NULL, `suppressed` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`recordingId`, `tagId`), FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`tagId`) REFERENCES `tags`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_recording_tags_tagId` ON `recording_tags` (`tagId`)")
+        listOf(
+            Triple(if (isHebrew()) "שיחה" else "Call", 0xFF1E88E5.toInt(), if (isHebrew()) "שיחת טלפון" else "Phone call"),
+            Triple(if (isHebrew()) "פגישה" else "Meeting", 0xFF8E24AA.toInt(), if (isHebrew()) "פגישה בין כמה אנשים" else "Meeting between several people"),
+            Triple(if (isHebrew()) "הזמנה" else "Order", 0xFFF4511E.toInt(), if (isHebrew()) "הזמנת לקוח, רכישה או משלוח" else "Customer order, purchase or delivery"),
+        ).forEach { (name, color, description) ->
+            db.execSQL("INSERT INTO `tags` (`name`, `color`, `description`) VALUES (?, ?, ?)", arrayOf<Any>(name, color, description))
+        }
+    }
+}
+
+private fun isHebrew(): Boolean = java.util.Locale.getDefault().language.let { it == "he" || it == "iw" }
+
+/**
+ * v15 -> v16: the seeded default tags were English only; rename them (and their search index text) on a Hebrew device.
+ */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        if (!isHebrew()) return
+        listOf(
+            Triple("Call", "שיחה", "שיחת טלפון"),
+            Triple("Meeting", "פגישה", "פגישה בין כמה אנשים"),
+            Triple("Order", "הזמנה", "הזמנת לקוח, רכישה או משלוח"),
+        ).forEach { (oldName, newName, newDescription) ->
+            val id = db.query("SELECT `id` FROM `tags` WHERE `name` = ?", arrayOf<Any>(oldName)).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else null
+            } ?: return@forEach
+            val taken = db.query("SELECT COUNT(*) FROM `tags` WHERE LOWER(`name`) = LOWER(?)", arrayOf<Any>(newName)).use { c ->
+                c.moveToFirst() && c.getLong(0) > 0
+            }
+            if (taken) return@forEach
+            db.execSQL("UPDATE `tags` SET `name` = ?, `description` = ? WHERE `id` = ?", arrayOf<Any>(newName, newDescription, id))
+            db.execSQL(
+                "UPDATE `recordings_fts` SET `title` = REPLACE(`title`, ?, ?) WHERE `rowid` IN (SELECT `recordingId` FROM `recording_tags` WHERE `tagId` = ? AND `suppressed` = 0)",
+                arrayOf<Any>(oldName, newName, id),
+            )
+        }
+    }
+}
+
 /** Gallery per named person (v12 data): enrolled sample first, then each linked voice, folded by [Gallery.add]. */
 private fun galleriesOf(db: SupportSQLiteDatabase): Map<Long, List<Gallery.Voice>> {
     val galleries = LinkedHashMap<Long, List<Gallery.Voice>>()

@@ -137,15 +137,20 @@ interface UsageRepository {
  */
 interface RecorderController {
     val state: StateFlow<RecorderState>
-    fun start()
+    /** [presetId]: summary preset stored as [Recording.presetId] of the recording that this start produces; null = default preset. */
+    fun start(presetId: String? = null)
     fun pause()
     fun resume()
     fun stop()
 }
 
-/** Impl: recording slice. Copies the uri content into app storage, inserts a Recording, calls Pipeline.onNewRecording. */
+/**
+ * Impl: recording slice. Copies the uri content into app storage, inserts a Recording, calls Pipeline.onNewRecording.
+ * [folderTagId]: tag added to the new recording with source [TagSource.FOLDER] (watched folder import); null = none.
+ */
 interface RecordingImporter {
-    suspend fun import(uri: Uri, fromWatchedFolder: Boolean = false): Long
+    /** [folderPresetId]: summary preset stored as [Recording.presetId] of the new recording (watched folder import); null = default preset. */
+    suspend fun import(uri: Uri, fromWatchedFolder: Boolean = false, folderTagId: Long? = null, folderPresetId: String? = null): Long
 }
 
 // ------------------------------------------------------------------ models slice
@@ -265,6 +270,16 @@ interface Summarizer {
     suspend fun summarize(recordingId: Long, presetId: String?)
     /** (Re)generates only the subtitle from the existing summary (or transcript if none). Throws on failure. */
     suspend fun generateSubtitle(recordingId: Long)
+    /**
+     * Tags-only LLM call: the model picks which of the user's tags apply (from the summary, else the transcript) and the result is
+     * stored with [TagRepository.setLlmTags]; subtitle untouched. Does nothing when no tags exist. Throws on failure.
+     */
+    suspend fun generateTags(recordingId: Long)
+    /**
+     * Asks the LLM for up to 6 NEW tag names (not among the existing tags, compared ignoring case) that would fit the recording,
+     * based on its summary (else transcript) and the existing tag names. Stores nothing. Throws on failure.
+     */
+    suspend fun suggestTags(recordingId: Long): List<String>
 }
 
 /** Impl: summarize slice. API keys in Android Keystore-backed storage. */

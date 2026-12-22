@@ -12,6 +12,7 @@ class SearchIndexer @Inject constructor(
     private val recordings: RecordingDao,
     private val transcripts: TranscriptDao,
     private val summaries: SummaryDao,
+    private val tags: TagDao,
 ) {
     suspend fun reindex(recordingId: Long) {
         val title = recordings.titleOf(recordingId)
@@ -22,8 +23,9 @@ class SearchIndexer @Inject constructor(
         recordings.upsertFts(
             RecordingFtsEntity(
                 rowId = recordingId,
-                // Subtitle shares the title column so its words are searchable.
-                title = listOfNotNull(title, recordings.subtitleOf(recordingId)).joinToString(" "),
+                // Subtitle and tag names share the title column so their words are searchable.
+                title = (listOfNotNull(title, recordings.subtitleOf(recordingId)) + tags.tagNamesOf(recordingId))
+                    .joinToString(" "),
                 // Speaker names share the transcript column: a person's name finds the recording.
                 transcript = (transcripts.segmentTexts(recordingId) + transcripts.speakerNameTexts(recordingId))
                     .joinToString(" "),

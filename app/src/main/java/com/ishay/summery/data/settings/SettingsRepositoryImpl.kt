@@ -56,6 +56,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
         val watchedFolderUris = stringSetPreferencesKey("watchedFolderUris")
         // watchedFolderUri above is the legacy single-folder key: read as fallback only, removed on write.
+        val watchedFolderTags = stringPreferencesKey("watchedFolderTags")
+        val watchedFolderPresets = stringPreferencesKey("watchedFolderPresets")
         val importMinDurationSec = intPreferencesKey("importMinDurationSec")
         val importOnlyCallers = stringPreferencesKey("importOnlyCallers")
         val importIgnoreCallers = stringPreferencesKey("importIgnoreCallers")
@@ -92,6 +94,8 @@ class SettingsRepositoryImpl @Inject constructor(
                 glossary = this[Keys.glossary] ?: d.glossary,
                 watchedFolderUris = this[Keys.watchedFolderUris]?.takeIf { it.isNotEmpty() }?.toList()
                     ?: listOfNotNull(this[Keys.watchedFolderUri]),
+                watchedFolderTags = this[Keys.watchedFolderTags].toFolderTagMap() ?: d.watchedFolderTags,
+                watchedFolderPresets = this[Keys.watchedFolderPresets].toFolderPresetMap() ?: d.watchedFolderPresets,
                 provider = this[Keys.provider]?.let { s ->
                     runCatching { json.decodeFromString(ProviderConfigDto.serializer(), s).toDomain() }.getOrNull()
                 } ?: d.provider,
@@ -128,6 +132,8 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
             this[Keys.watchedFolderUris] = s.watchedFolderUris.toSet()
+            this[Keys.watchedFolderTags] = s.watchedFolderTags.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+            this[Keys.watchedFolderPresets] = s.watchedFolderPresets.entries.joinToString("\n") { "${it.key}\t${it.value}" }
             remove(Keys.watchedFolderUri)
             this[Keys.provider] = json.encodeToString(ProviderConfigDto.serializer(), s.provider.toDto())
             this[Keys.defaultPresetId] = s.defaultPresetId
@@ -148,6 +154,24 @@ class SettingsRepositoryImpl @Inject constructor(
         /** Newline-separated caller list; blank entries dropped. Null when the key is absent. */
         fun String?.toCallerList(): List<String>? =
             this?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
+
+        /** Newline-separated `uri<TAB>tagId` lines; malformed lines dropped. Null when the key is absent. */
+        fun String?.toFolderTagMap(): Map<String, Long>? =
+            this?.split('\n')?.mapNotNull { line ->
+                val tab = line.lastIndexOf('\t')
+                val id = if (tab < 0) null else line.substring(tab + 1).toLongOrNull()
+                if (id == null) null else line.substring(0, tab) to id
+            }?.toMap()
+
+        /** Newline-separated `uri<TAB>presetId` lines; blank or malformed lines dropped. Null when the key is absent. */
+        fun String?.toFolderPresetMap(): Map<String, String>? =
+            this?.split('\n')?.mapNotNull { line ->
+                val tab = line.lastIndexOf('\t')
+                if (tab < 0) return@mapNotNull null
+                val uri = line.substring(0, tab)
+                val presetId = line.substring(tab + 1)
+                if (uri.isBlank() || presetId.isBlank()) null else uri to presetId
+            }?.toMap()
 
         fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
             if (value == null) remove(key) else this[key] = value

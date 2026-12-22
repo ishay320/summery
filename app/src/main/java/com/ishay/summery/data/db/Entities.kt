@@ -257,3 +257,28 @@ data class UsageTotalsRow(
     val costUsd: Double,
     val unpricedCalls: Int,
 )
+
+@Entity(tableName = "tags")
+data class TagEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val name: String,
+    val color: Int,
+    @ColumnInfo(defaultValue = "''") val description: String,
+)
+
+/** [source] is a [com.ishay.summery.domain.TagSource] name. [suppressed] = the user removed an automatic tag: hidden, never re-added. */
+@Entity(
+    tableName = "recording_tags",
+    primaryKeys = ["recordingId", "tagId"],
+    foreignKeys = [
+        ForeignKey(entity = RecordingEntity::class, parentColumns = ["id"], childColumns = ["recordingId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = TagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("tagId")],
+)
+data class RecordingTagEntity(
+    val recordingId: Long,
+    val tagId: Long,
+    val source: String,
+    @ColumnInfo(defaultValue = "0") val suppressed: Boolean,
+)

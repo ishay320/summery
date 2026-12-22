@@ -219,6 +219,10 @@ data class AppSettings(
     // import
     /** SAF tree uris of folders to auto-import from (e.g. the dialer's call-recording folders); empty = off. */
     val watchedFolderUris: List<String> = emptyList(),
+    /** Watched folder uri -> id of the tag every recording imported from that folder gets (source FOLDER). Folders without an entry add no tag. */
+    val watchedFolderTags: Map<String, Long> = emptyMap(),
+    /** Watched folder uri -> id of the summary preset (template) recordings imported from that folder start with ([Recording.presetId]). No entry = the default preset. */
+    val watchedFolderPresets: Map<String, String> = emptyMap(),
     val importRules: ImportRules = ImportRules(),
     // summarization
     val provider: ProviderConfig = ProviderConfig(),
