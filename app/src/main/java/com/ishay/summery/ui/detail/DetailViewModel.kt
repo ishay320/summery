@@ -485,12 +485,14 @@ class DetailViewModel @Inject constructor(
     fun renameSpeaker(index: Int, name: String, saveVoice: Boolean) {
         val trimmed = name.trim()
         if (!saveVoice) {
-            withId { transcripts.renameSpeaker(it, index, trimmed) }
+            withId { id ->
+                if (isGroupId(id)) groups.renameSpeaker(id, index, trimmed, false) else transcripts.renameSpeaker(id, index, trimmed)
+            }
             return
         }
         withId { id ->
             val event = try {
-                DetailEvent.SpeakerVoiceSaved(trimmed, registry.saveSpeaker(id, index, trimmed).merged)
+                DetailEvent.SpeakerVoiceSaved(trimmed, saveVoiceAs(id, index, trimmed))
             } catch (e: IllegalArgumentException) {
                 DetailEvent.SpeakerVoiceFailed
             }
@@ -505,20 +507,30 @@ class DetailViewModel @Inject constructor(
     fun mergeSpeakersWithName(from: Int, into: Int, name: String, saveVoice: Boolean) {
         val trimmed = name.trim()
         withId { id ->
-            if (saveVoice) {
+            if (isGroupId(id)) {
+                // One call: renaming renumbers the group's speakers, so [from]/[into] are only valid once.
                 try {
-                    registry.saveSpeaker(id, from, trimmed)
+                    groups.mergeSpeakers(id, from, into, trimmed, saveVoice)
                 } catch (e: IllegalArgumentException) {
                     _events.send(DetailEvent.SpeakerVoiceFailed)
                     return@withId
                 }
-                try {
-                    registry.saveSpeaker(id, into, trimmed)
-                } catch (e: IllegalArgumentException) {
-                    Log.w("DetailViewModel", "Saving voice of speaker $into failed", e)
+            } else {
+                if (saveVoice) {
+                    try {
+                        saveVoiceAs(id, from, trimmed)
+                    } catch (e: IllegalArgumentException) {
+                        _events.send(DetailEvent.SpeakerVoiceFailed)
+                        return@withId
+                    }
+                    try {
+                        saveVoiceAs(id, into, trimmed)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w("DetailViewModel", "Saving voice of speaker $into failed", e)
+                    }
                 }
+                transcripts.mergeSpeakers(id, from, into)
             }
-            transcripts.mergeSpeakers(id, from, into)
             _events.send(DetailEvent.SpeakersMerged)
         }
     }
@@ -527,21 +539,35 @@ class DetailViewModel @Inject constructor(
     suspend fun savedVoiceMatch(index: Int, name: String): SavedVoiceMatch? {
         val id = recordingId.value ?: return null
         val person = registry.findByName(name.trim()) ?: return null
-        return SavedVoiceMatch(person.name, registry.similarityTo(id, index, person.name))
+        val similarity = if (isGroupId(id)) groups.similarityTo(id, index, person.name) else registry.similarityTo(id, index, person.name)
+        return SavedVoiceMatch(person.name, similarity)
     }
 
     fun playSample(startMs: Long, endMs: Long) = player.playRange(startMs, endMs)
 
     fun setSegmentSpeaker(startMs: Long, speaker: Int) {
         withId {
-            transcripts.setSegmentSpeaker(it, startMs, speaker)
-            transcripts.compactSpeakers(it)
+            if (isGroupId(it)) {
+                groups.setSegmentSpeaker(it, startMs, speaker)
+            } else {
+                transcripts.setSegmentSpeaker(it, startMs, speaker)
+                transcripts.compactSpeakers(it)
+            }
         }
     }
 
     fun mergeSpeakers(from: Int, into: Int) {
-        withId { transcripts.mergeSpeakers(it, from, into) }
+        withId { id ->
+            if (isGroupId(id)) groups.mergeSpeakers(id, from, into, null) else transcripts.mergeSpeakers(id, from, into)
+        }
     }
+
+    private suspend fun isGroupId(id: Long): Boolean = recordings.get(id)?.source == RecordingSource.GROUP
+
+    /** Saves speaker [index]'s voice as the person [name] and returns whether it was merged into an existing one. */
+    private suspend fun saveVoiceAs(id: Long, index: Int, name: String): Boolean =
+        if (isGroupId(id)) groups.renameSpeaker(id, index, name, true)?.merged ?: false
+        else registry.saveSpeaker(id, index, name).merged
 
     fun generateSubtitle() {
         if (_generatingSubtitle.value) return

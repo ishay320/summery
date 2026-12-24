@@ -18,10 +18,17 @@ object GroupTranscript {
         val voices: Map<Int, FloatArray>,
     )
 
+    /** Where an output segment came from: the part index and the segment's startMs inside that part. */
+    data class Origin(val partIndex: Int, val partStartMs: Long)
+
     class Combined(
         val segments: List<Segment>,
         /** Custom names keyed by the global speaker index (0..N-1 by first appearance). */
         val speakerNames: Map<Int, String>,
+        /** Per part: local speaker index -> global speaker index. Only locals that have a segment are present. */
+        val localToGlobal: List<Map<Int, Int>>,
+        /** Output segment startMs -> its origin. */
+        val origins: Map<Long, Origin>,
     )
 
     private class Speaker(var name: String?, var voice: FloatArray?, val parts: HashSet<Int>)
@@ -29,6 +36,8 @@ object GroupTranscript {
     fun combine(parts: List<Part>): Combined {
         val speakers = ArrayList<Speaker>()
         val out = ArrayList<Segment>()
+        val origins = HashMap<Long, Origin>()
+        val mappings = ArrayList<Map<Int, Int>>()
         var offset = 0L
         var lastStart: Long? = null
         parts.forEachIndexed { partIndex, part ->
@@ -56,12 +65,14 @@ object GroupTranscript {
                     speaker = global,
                     wordStartsMs = seg.wordStartsMs?.map { it + offset + delta },
                 )
+                origins[startMs] = Origin(partIndex, seg.startMs)
             }
+            mappings += localToGlobal
             offset += part.durationMs
         }
         val names = HashMap<Int, String>()
         speakers.forEachIndexed { i, s -> s.name?.let { names[i] = it } }
-        return Combined(out, names)
+        return Combined(out, names, mappings, origins)
     }
 
     /** Returns the global index for a local speaker of [partIndex], joining an existing speaker or creating one. */

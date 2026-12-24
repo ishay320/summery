@@ -156,7 +156,7 @@ fun TranscriptTab(
             onDismiss = onDismissSpeakersError,
         )
 
-        if (speakerStats.isNotEmpty() && !state.isGroup) {
+        if (speakerStats.isNotEmpty()) {
             AssistChip(
                 onClick = { showPanel = true },
                 label = { Text(stringResource(R.string.detail_speakers_button, speakerStats.size)) },
@@ -226,7 +226,7 @@ fun TranscriptTab(
                             index = speaker,
                             name = state.speakerNames[speaker]?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.detail_speaker_default, speaker + 1),
-                            onClick = { if (!state.isGroup) renamingSpeaker = speaker },
+                            onClick = { renamingSpeaker = speaker },
                             modifier = Modifier.padding(start = 16.dp, top = 10.dp),
                         )
                     }
@@ -241,7 +241,7 @@ fun TranscriptTab(
                             .fillMaxWidth()
                             .combinedClickable(
                                 onClick = { onSeek(segment.startMs) },
-                                onLongClick = { if (!state.isGroup) if (speakerStats.isEmpty()) editing = segment else lineMenu = segment },
+                                onLongClick = { if (state.isGroup || speakerStats.isNotEmpty()) lineMenu = segment else editing = segment },
                             )
                             .background(rowColor)
                             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -271,7 +271,7 @@ fun TranscriptTab(
                         }
                     }
                     DropdownMenu(expanded = lineMenu == segment, onDismissRequest = { lineMenu = null }) {
-                        DropdownMenuItem(
+                        if (!state.isGroup) DropdownMenuItem(
                             text = { Text(stringResource(R.string.detail_line_edit_text)) },
                             onClick = {
                                 lineMenu = null

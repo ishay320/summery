@@ -32,6 +32,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +57,8 @@ fun PlayerBar(
     onSkip: (Long) -> Unit,
     onSpeed: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** Start of each part of a merged recording on the timeline; empty for an ordinary recording. */
+    partStartsMs: List<Long> = emptyList(),
 ) {
     val state by playerState.collectAsStateWithLifecycle()
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
@@ -62,12 +73,31 @@ fun PlayerBar(
                         .padding(16.dp),
                 )
             } else {
-                PlayerControls(state, onTogglePlay, onSeek, onSkip, onSpeed)
+                PlayerControls(state, onTogglePlay, onSeek, onSkip, onSpeed, partStartsMs)
             }
         }
     }
 }
 
+/** Numbered dot on the timeline where part [number] of a merged recording starts; [fraction] of the track width. */
+@Composable
+private fun BoxScope.PartDot(number: Int, fraction: Float) {
+    Box(
+        modifier = Modifier
+            .align(BiasAlignment(2 * fraction - 1, 0f))
+            .size(14.dp)
+            .background(MaterialTheme.colorScheme.tertiary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = number.toString(),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 9.sp),
+            color = MaterialTheme.colorScheme.onTertiary,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerControls(
     state: PlayerUiState,
@@ -75,6 +105,7 @@ private fun PlayerControls(
     onSeek: (Long) -> Unit,
     onSkip: (Long) -> Unit,
     onSpeed: (Float) -> Unit,
+    partStartsMs: List<Long>,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val duration = state.durationMs.coerceAtLeast(1)
@@ -101,6 +132,14 @@ private fun PlayerControls(
                 },
                 valueRange = 0f..duration.toFloat(),
                 modifier = Modifier.weight(1f),
+                track = { slider ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        SliderDefaults.Track(slider)
+                        partStartsMs.forEachIndexed { index, startMs ->
+                            PartDot(index + 1, (startMs.toFloat() / duration).coerceIn(0f, 1f))
+                        }
+                    }
+                },
             )
             Text(
                 text = formatTimestamp(duration, withHours),

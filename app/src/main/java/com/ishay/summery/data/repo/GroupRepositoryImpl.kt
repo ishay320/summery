@@ -3,6 +3,7 @@ package com.ishay.summery.data.repo
 import androidx.room.withTransaction
 import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.GroupPartEntity
+import com.ishay.summery.data.db.RecordingEntity
 import com.ishay.summery.data.db.SearchIndexer
 import com.ishay.summery.data.db.SpeakerNameEntity
 import com.ishay.summery.data.db.TranscriptEntity
@@ -13,7 +14,10 @@ import com.ishay.summery.domain.GroupRepository
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.RecordingSource
+import com.ishay.summery.domain.SaveVoiceResult
+import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.TranscriptRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -24,6 +28,8 @@ class GroupRepositoryImpl @Inject constructor(
     private val db: AppDatabase,
     private val indexer: SearchIndexer,
     private val recordingRepository: RecordingRepository,
+    private val transcriptRepository: TranscriptRepository,
+    private val registry: SpeakerRegistry,
 ) : GroupRepository {
     private val groups = db.groupDao()
     private val recordings = db.recordingDao()
@@ -31,6 +37,23 @@ class GroupRepositoryImpl @Inject constructor(
     private val transcripts = db.transcriptDao()
     private val speakers = db.speakerDao()
     private val summaries = db.summaryDao()
+
+    /** One local speaker of one part, addressed for a write to that part. */
+    private class Target(val partId: Long, val local: Int)
+
+    /** A group's parts, their stored transcripts and the combined timeline built from them. */
+    private class Loaded(
+        val parts: List<RecordingEntity>,
+        val transcripts: List<TranscriptEntity?>,
+        val inputs: List<GroupTranscript.Part>,
+        val combined: GroupTranscript.Combined,
+    ) {
+        /** Every (part, local speaker) pair that is global speaker [speaker]. */
+        fun targetsOf(speaker: Int): List<Target> =
+            combined.localToGlobal.flatMapIndexed { part, map ->
+                map.filterValues { it == speaker }.keys.map { Target(parts[part].id, it) }
+            }
+    }
 
     override fun observeParts(groupId: Long): Flow<List<Recording>> =
         groups.observeParts(groupId).map { rows -> rows.map { it.toDomain() } }
@@ -86,19 +109,10 @@ class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun refresh(groupId: Long): Boolean = db.withTransaction {
         if (!isGroup(groupId)) return@withTransaction false
-        val partEntities = groups.parts(groupId)
-        val loaded = partEntities.map { part ->
-            val transcript = transcripts.getTranscript(part.id)
-            val input = GroupTranscript.Part(
-                durationMs = part.durationMs,
-                segments = if (transcript == null) emptyList() else transcripts.getSegments(part.id).map { it.toDomain() },
-                speakerNames = transcripts.getSpeakerNames(part.id).associate { it.speaker to it.name },
-                voices = speakers.linksOf(part.id).associate { it.speaker to it.centroid.toFloatArray() },
-            )
-            input to transcript
-        }
-        val combined = GroupTranscript.combine(loaded.map { it.first })
-        val newMeta = loaded.firstNotNullOfOrNull { it.second }?.let { TranscriptEntity(groupId, it.modelId, it.language) }
+        val loaded = load(groupId)
+        val partEntities = loaded.parts
+        val combined = loaded.combined
+        val newMeta = loaded.transcripts.firstNotNullOfOrNull { it }?.let { TranscriptEntity(groupId, it.modelId, it.language) }
         val oldMeta = transcripts.getTranscript(groupId)
         val oldSegments = transcripts.getSegments(groupId).map { it.toDomain() }
         val oldNames = transcripts.getSpeakerNames(groupId).associate { it.speaker to it.name }
@@ -128,6 +142,87 @@ class GroupRepositoryImpl @Inject constructor(
         stale
     }
 
+    override suspend fun renameSpeaker(groupId: Long, speaker: Int, name: String, saveVoice: Boolean): SaveVoiceResult? =
+        db.withTransaction {
+            val trimmed = name.trim()
+            val loaded = load(groupId)
+            val targets = loaded.targetsOf(speaker)
+            val withVoice = if (saveVoice) targets.filter { speakers.linkOf(it.partId, it.local) != null } else emptyList()
+            if (saveVoice) {
+                require(trimmed.isNotEmpty()) { "Name must not be blank" }
+                require(withVoice.isNotEmpty()) { "Speaker $speaker of group $groupId has no voice" }
+            }
+            targets.forEach { transcriptRepository.renameSpeaker(it.partId, it.local, trimmed) }
+            val first = withVoice.map { registry.saveSpeaker(it.partId, it.local, trimmed) }.firstOrNull()
+            refresh(groupId)
+            first
+        }
+
+    override suspend fun mergeSpeakers(groupId: Long, from: Int, into: Int, name: String?, saveVoice: Boolean) {
+        if (from == into) return
+        db.withTransaction {
+            val loaded = load(groupId)
+            val fromTargets = loaded.targetsOf(from)
+            val intoTargets = loaded.targetsOf(into)
+            val target = name?.trim()?.takeIf { it.isNotEmpty() }
+                ?: loaded.combined.speakerNames[into]
+                ?: loaded.combined.speakerNames[from]
+                ?: "Speaker ${into + 1}"
+            if (saveVoice) {
+                require(!name.isNullOrBlank()) { "Name must not be blank" }
+                val fromVoices = fromTargets.filter { speakers.linkOf(it.partId, it.local) != null }
+                require(fromVoices.isNotEmpty()) { "Speaker $from of group $groupId has no voice" }
+                val intoVoices = intoTargets.filter { speakers.linkOf(it.partId, it.local) != null }
+                (fromVoices + intoVoices).forEach { registry.saveSpeaker(it.partId, it.local, target) }
+            }
+            (fromTargets + intoTargets).forEach { transcriptRepository.renameSpeaker(it.partId, it.local, target) }
+            // Same name in one part = same global speaker: fold those locals together until one is left.
+            loaded.parts.forEach { part ->
+                if ((fromTargets + intoTargets).none { it.partId == part.id }) return@forEach
+                while (true) {
+                    val locals = transcriptRepository.getSpeakerNames(part.id).filterValues { it == target }.keys.sorted()
+                    if (locals.size < 2) break
+                    transcriptRepository.mergeSpeakers(part.id, locals[1], locals[0])
+                }
+            }
+            refresh(groupId)
+        }
+    }
+
+    override suspend fun setSegmentSpeaker(groupId: Long, startMs: Long, speaker: Int) {
+        db.withTransaction {
+            val loaded = load(groupId)
+            val segment = loaded.combined.segments.firstOrNull { it.startMs == startMs } ?: return@withTransaction
+            if (segment.speaker == speaker) return@withTransaction
+            val origin = loaded.combined.origins.getValue(startMs)
+            val partId = loaded.parts[origin.partIndex].id
+            val existing = loaded.combined.localToGlobal[origin.partIndex].filterValues { it == speaker }.keys.minOrNull()
+            val local = if (existing != null) {
+                existing
+            } else {
+                // A new local in this part. If [speaker] already exists elsewhere, it takes that name so the parts join by name.
+                val part = loaded.inputs[origin.partIndex]
+                val used = part.segments.mapNotNull { it.speaker } + part.speakerNames.keys + part.voices.keys
+                val newLocal = (used.maxOrNull() ?: -1) + 1
+                val sharers = loaded.targetsOf(speaker)
+                if (sharers.isNotEmpty()) {
+                    val name = loaded.combined.speakerNames[speaker] ?: "Speaker ${speaker + 1}"
+                    sharers.forEach { transcriptRepository.renameSpeaker(it.partId, it.local, name) }
+                    transcriptRepository.renameSpeaker(partId, newLocal, name)
+                }
+                newLocal
+            }
+            transcriptRepository.setSegmentSpeaker(partId, origin.partStartMs, local)
+            transcriptRepository.compactSpeakers(partId)
+            refresh(groupId)
+        }
+    }
+
+    override suspend fun similarityTo(groupId: Long, speaker: Int, name: String): Float? {
+        val loaded = load(groupId)
+        return loaded.targetsOf(speaker).mapNotNull { registry.similarityTo(it.partId, it.local, name) }.maxOrNull()
+    }
+
     override suspend fun removePart(groupId: Long, partId: Long): Boolean = db.withTransaction {
         if (!isGroup(groupId)) return@withTransaction false
         groups.deleteMembership(groupId, partId)
@@ -144,6 +239,26 @@ class GroupRepositoryImpl @Inject constructor(
         if (!isGroup(groupId)) return
         groups.partIds(groupId).forEach { recordingRepository.delete(it) }
         recordingRepository.delete(groupId)
+    }
+
+    /** Loads the parts of [groupId] with their transcripts, and combines them. */
+    private suspend fun load(groupId: Long): Loaded {
+        val partEntities = groups.parts(groupId)
+        val transcriptRows = partEntities.map { transcripts.getTranscript(it.id) }
+        val inputs = partEntities.mapIndexed { index, part ->
+            GroupTranscript.Part(
+                durationMs = part.durationMs,
+                segments = if (transcriptRows[index] == null) emptyList() else transcripts.getSegments(part.id).map { it.toDomain() },
+                speakerNames = transcripts.getSpeakerNames(part.id).associate { it.speaker to it.name },
+                voices = speakers.linksOf(part.id).associate { it.speaker to it.centroid.toFloatArray() },
+            )
+        }
+        return Loaded(
+            parts = partEntities,
+            transcripts = transcriptRows,
+            inputs = inputs,
+            combined = GroupTranscript.combine(inputs),
+        )
     }
 
     private suspend fun isGroup(id: Long): Boolean =

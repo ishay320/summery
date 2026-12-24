@@ -99,4 +99,39 @@ class GroupTranscriptTest {
         assertEquals(0, r.segments[0].speaker)
         assertEquals(1, r.segments[1].speaker)
     }
+
+    @Test
+    fun mapsLocalSpeakersOfEachPartToGlobal() {
+        val r = GroupTranscript.combine(
+            listOf(
+                part(1000, listOf(Segment(0, 10, "a", 0)), names = mapOf(0 to "Dana")),
+                part(1000, listOf(Segment(0, 10, "b", 3), Segment(20, 30, "c", 5)), names = mapOf(3 to "Dana", 5 to "Avi")),
+            ),
+        )
+        assertEquals(listOf(mapOf(0 to 0), mapOf(3 to 0, 5 to 1)), r.localToGlobal)
+    }
+
+    @Test
+    fun recordsOriginOfEachOutputSegment() {
+        val r = GroupTranscript.combine(
+            listOf(
+                part(1000, listOf(Segment(100, 500, "a", null))),
+                part(2000, listOf(Segment(0, 10, "b", null), Segment(5, 20, "c", null))),
+            ),
+        )
+        assertEquals(GroupTranscript.Origin(0, 100L), r.origins[100L])
+        assertEquals(GroupTranscript.Origin(1, 0L), r.origins[1000L])
+        assertEquals(GroupTranscript.Origin(1, 5L), r.origins[1005L])
+    }
+
+    @Test
+    fun originKeepsPartRelativeStartWhenBumped() {
+        val r = GroupTranscript.combine(
+            listOf(
+                part(0, listOf(Segment(0, 10, "a", null))),
+                part(0, listOf(Segment(0, 10, "b", null))),
+            ),
+        )
+        assertEquals(GroupTranscript.Origin(1, 0L), r.origins[1L])
+    }
 }

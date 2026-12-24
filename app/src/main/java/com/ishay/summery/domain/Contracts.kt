@@ -64,6 +64,22 @@ interface GroupRepository {
     suspend fun removePart(groupId: Long, partId: Long): Boolean
     /** Deletes the group AND all its parts (audio included). */
     suspend fun deleteWithParts(groupId: Long)
+    /**
+     * Renames global speaker [speaker] of the group. The name is written to every part's copy of that speaker and the group is
+     * refreshed. With [saveVoice] the voices of the parts that have one are saved as people under [name]; throws
+     * IllegalArgumentException (nothing changed) when no part has a voice or the name is blank. Returns the first save result.
+     */
+    suspend fun renameSpeaker(groupId: Long, speaker: Int, name: String, saveVoice: Boolean): SaveVoiceResult?
+    /**
+     * Merges global speaker [from] into [into] in every part. Both get [name] (default: [into]'s custom name, else [from]'s, else
+     * "Speaker N" of [into]) and the group is refreshed. With [saveVoice] their voices are first saved as the person [name];
+     * IllegalArgumentException (nothing changed) when the name is blank or [from] has no stored voice.
+     */
+    suspend fun mergeSpeakers(groupId: Long, from: Int, into: Int, name: String?, saveVoice: Boolean = false)
+    /** Gives the segment that starts at [startMs] of the group to global speaker [speaker] (in its part); see [TranscriptRepository.setSegmentSpeaker]. */
+    suspend fun setSegmentSpeaker(groupId: Long, startMs: Long, speaker: Int)
+    /** Max similarity of [speaker]'s voice (over its parts) to the saved person called [name]; null when none. */
+    suspend fun similarityTo(groupId: Long, speaker: Int, name: String): Float?
 }
 
 /** Impl: data slice. */

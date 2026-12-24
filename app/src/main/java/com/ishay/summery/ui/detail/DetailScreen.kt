@@ -365,6 +365,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
                         onSeek = viewModel::seekTo,
                         onSkip = viewModel::skipBy,
                         onSpeed = viewModel::setSpeed,
+                        partStartsMs = remember(state.parts) {
+                            state.parts.runningFold(0L) { start, part -> start + part.durationMs }.dropLast(1)
+                        },
                     )
                 } else {
                     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {

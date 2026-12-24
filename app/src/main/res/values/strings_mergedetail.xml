@@ -15,6 +15,6 @@
     <string name="mergedet_menu_delete_all">Delete group and all parts</string>
     <string name="mergedet_delete_all_title">Delete the group and all parts?</string>
     <string name="mergedet_delete_all_message">The group and every recording in it, with their audio, are deleted for good.</string>
-    <string name="mergedet_transcript_readonly">Read-only: edit text and speakers in the part recording.</string>
+    <string name="mergedet_transcript_readonly">Text is read-only here; edit it in the part recording. Speakers can be changed here.</string>
     <string name="mergedet_group_no_transcript_body">The parts have no transcript yet. Summarize transcribes them first.</string>
 </resources>
