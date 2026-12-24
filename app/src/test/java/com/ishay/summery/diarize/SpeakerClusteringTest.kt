@@ -46,7 +46,7 @@ class SpeakerClusteringTest {
         return FileResult(
             r.k,
             r.labels,
-            SpeakerClustering.centroids(fx.emb, fx.speechFrac, r.labels, r.k),
+            SpeakerClustering.centroids(fx.startsMs, fx.emb, fx.speechFrac, r.labels, r.k, SpeakerClustering.labelsToTurns(fx.startsMs, r.labels, fx.hopMs)),
             SpeakerClustering.speakerSeconds(fx.speechFrac, r.labels, r.k, fx.hopMs),
         )
     }
@@ -54,6 +54,30 @@ class SpeakerClusteringTest {
     private fun canonical(ids: List<Int>): List<Int> {
         val seen = HashMap<Int, Int>()
         return ids.map { seen.getOrPut(it) { seen.size } }
+    }
+
+    @Test
+    fun storedVoiceLeavesOutStraddlingAndOddWindows() {
+        val voice = floatArrayOf(1f, 0f, 0f)
+        val odd = floatArrayOf(0f, 1f, 0f)
+        val other = floatArrayOf(0f, 0f, 1f)
+        // Speaker 0 talks until 7 s: windows 0..10 lie inside, window 11 (5.5-7.5 s) straddles the end.
+        val starts = LongArray(12) { it * 500L }
+        val emb = Array(12) { if (it == 4) odd else if (it == 11) other else voice }
+        val centroids = SpeakerClustering.centroids(
+            starts, emb, FloatArray(12) { 1f }, IntArray(12), 2, listOf(SpeakerTurn(0L, 7000L, 0)),
+        )
+        assertArrayEquals(voice, centroids[0], 1e-6f)
+        assertArrayEquals(floatArrayOf(0f, 0f, 0f), centroids[1], 0f)
+    }
+
+    @Test
+    fun storedVoiceFallsBackToPartialWindowsWhenNoneLiesInside() {
+        val emb = arrayOf(floatArrayOf(0f, 2f))
+        val centroids = SpeakerClustering.centroids(
+            longArrayOf(0L), emb, floatArrayOf(0.5f), intArrayOf(0), 1, listOf(SpeakerTurn(0L, 1000L, 0)),
+        )
+        assertArrayEquals(floatArrayOf(0f, 1f), centroids[0], 1e-6f)
     }
 
     @Test

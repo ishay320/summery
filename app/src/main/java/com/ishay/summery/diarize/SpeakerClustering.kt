@@ -24,6 +24,8 @@ internal object SpeakerClustering {
     private const val KMEANS_ITERS = 100
     private const val SWITCH_PENALTY = 0.3
     private const val MIN_SHARE = 0.03
+    private const val VOICE_MIN_COVERAGE = 0.95f
+    private const val VOICE_TRIM = 0.10
 
     /** [labels] per window (-1 = no speech); [k] speakers, labels are 0 until k in order of first appearance. */
     class Result(val labels: IntArray, val k: Int)
@@ -56,9 +58,56 @@ internal object SpeakerClustering {
         return Result(out, labelCount(out))
     }
 
-    /** Unit centroid per speaker (k of them), weighted by speech fraction over the windows with label >= 0. */
-    fun centroids(emb: Array<FloatArray>, speechFrac: FloatArray, labels: IntArray, k: Int): List<FloatArray> =
-        centroidsOf(unitRows(emb), speechFrac, labels, k).asList()
+    /**
+     * The stored voice of each of the [k] speakers: a unit vector, all zeros for a speaker with no window. [labels] gives each
+     * window's speaker (-1 = none) and [speech] the stretches each speaker talks. Of a speaker's windows only those at least
+     * [VOICE_MIN_COVERAGE] inside that speaker's own speech count, so windows straddling a speaker change or a pause stay out
+     * (all of them count when none qualifies). The [VOICE_TRIM] share least similar to their mean is then dropped and the
+     * rest are averaged, weighted by speech fraction. Chosen on real recordings, see lab/exp_Outliers.
+     */
+    fun centroids(
+        startsMs: LongArray,
+        emb: Array<FloatArray>,
+        speechFrac: FloatArray,
+        labels: IntArray,
+        k: Int,
+        speech: List<SpeakerTurn>,
+    ): List<FloatArray> {
+        require(startsMs.size == emb.size && speechFrac.size == emb.size && labels.size == emb.size) { "one row per window" }
+        val e = unitRows(emb)
+        val dim = if (e.isEmpty()) 0 else e[0].size
+        val similarity = DoubleArray(e.size)
+        return List(k) { speaker ->
+            val own = speech.filter { it.speaker == speaker }
+            val coverage = speechFraction(
+                startsMs,
+                WINDOW_MS,
+                LongArray(own.size) { own[it].startMs },
+                LongArray(own.size) { own[it].endMs },
+            )
+            val mine = labels.indices.filter { labels[it] == speaker && speechFrac[it] > 0f }
+            val inside = mine.filter { coverage[it] >= VOICE_MIN_COVERAGE }.ifEmpty { mine }
+            val mean = weightedMean(e, speechFrac, inside, dim)
+            val dropped = (inside.size * VOICE_TRIM).toInt()
+            if (dropped == 0) {
+                mean
+            } else {
+                for (i in inside) similarity[i] = dot(e[i], mean)
+                weightedMean(e, speechFrac, inside.sortedByDescending { similarity[it] }.subList(0, inside.size - dropped), dim)
+            }
+        }
+    }
+
+    /** Unit mean of the [rows] of [e] (already unit) weighted by [w]; zeros when [rows] is empty. */
+    private fun weightedMean(e: Array<FloatArray>, w: FloatArray, rows: List<Int>, dim: Int): FloatArray {
+        val sum = DoubleArray(dim)
+        for (i in rows) {
+            val wi = w[i].toDouble()
+            val row = e[i]
+            for (j in 0 until dim) sum[j] += wi * row[j]
+        }
+        return unitOf(sum)
+    }
 
     /** Speech seconds per speaker: sum of speech fraction times [hopMs]. */
     fun speakerSeconds(speechFrac: FloatArray, labels: IntArray, k: Int, hopMs: Int = HOP_MS): List<Double> {

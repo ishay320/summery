@@ -23,6 +23,7 @@ import com.ishay.summery.data.db.MIGRATION_13_14
 import com.ishay.summery.data.db.MIGRATION_14_15
 import com.ishay.summery.data.db.MIGRATION_15_16
 import com.ishay.summery.data.db.MIGRATION_16_17
+import com.ishay.summery.data.db.MIGRATION_17_18
 import com.ishay.summery.data.db.RecordingDao
 import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.SummaryNoteDao
@@ -98,7 +99,7 @@ abstract class DataModule {
         @Provides @Singleton
         fun database(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "summery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                 .build()
 
         @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()

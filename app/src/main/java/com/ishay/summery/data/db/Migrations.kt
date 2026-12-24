@@ -271,3 +271,21 @@ private fun galleriesOf(db: SupportSQLiteDatabase): Map<Long, List<Gallery.Voice
     }
     return galleries
 }
+
+/**
+ * v17 -> v18: a saved voice sample remembers the audio it came from. Samples still identical to a recording's stored speaker
+ * voice get that recording and the speaker's longest segment; merged or read-aloud samples stay without a source.
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `speaker_voices` ADD COLUMN `sourceRecordingId` INTEGER")
+        db.execSQL("ALTER TABLE `speaker_voices` ADD COLUMN `sourceStartMs` INTEGER")
+        db.execSQL("ALTER TABLE `speaker_voices` ADD COLUMN `sourceEndMs` INTEGER")
+        val longest = "FROM `speaker_links` l INNER JOIN `segments` s ON s.`recordingId` = l.`recordingId` AND s.`speaker` = l.`speaker` " +
+            "WHERE l.`centroid` = `speaker_voices`.`centroid` ORDER BY l.`recordingId`, s.`endMs` - s.`startMs` DESC, s.`startMs` LIMIT 1"
+        db.execSQL(
+            "UPDATE `speaker_voices` SET `sourceRecordingId` = (SELECT l.`recordingId` $longest), " +
+                "`sourceStartMs` = (SELECT s.`startMs` $longest), `sourceEndMs` = (SELECT s.`endMs` $longest)",
+        )
+    }
+}

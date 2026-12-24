@@ -93,7 +93,8 @@ class DeviceDiarizationTest {
                 val (starts, ends) = DeviceTestData.segments(rec.name)
                 val speech = SpeakerClustering.speechFraction(cached.startsMs, SpeakerClustering.WINDOW_MS, starts, ends)
                 val r = SpeakerClustering.diarizeWindows(cached.vectors, speech)
-                val centroids = SpeakerClustering.centroids(cached.vectors, speech, r.labels, r.k)
+                val turns = SpeakerClustering.labelsToTurns(cached.startsMs, r.labels)
+                val centroids = SpeakerClustering.centroids(cached.startsMs, cached.vectors, speech, r.labels, r.k, turns)
                 val seconds = SpeakerClustering.speakerSeconds(speech, r.labels, r.k)
                 out[rec.name] = Analysis(r.k, centroids, seconds)
 

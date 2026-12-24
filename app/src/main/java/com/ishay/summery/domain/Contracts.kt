@@ -246,18 +246,32 @@ interface Diarizer {
  * Impl: data slice (Room). Voices the USER saved. Detected speakers are never turned into people automatically: every detected
  * speaker of a recording keeps only its unit voice centroid and speech seconds in that recording (table speaker_links, personId null
  * until it matches or is saved). A saved person = a name + a gallery of up to [MAX_VOICES] unit exemplar centroids; the person's score
- * for a query voice is the MAX cosine over its exemplars. Saving the same name again (case-insensitive) merges the new voice into the
- * gallery (when over [MAX_VOICES] the two closest exemplars merge, weighted by seconds). Several speakers of one recording may match
- * the same saved person.
+ * for a query voice is the MAX cosine over its exemplars. Saving the same name again (case-insensitive) adds the new voice to the
+ * gallery: stored exemplars unlike the rest (mean cosine below 0.3, the new voice included) are dropped first, then, when over
+ * [MAX_VOICES], the two closest merge, weighted by seconds. Merging two people never drops a voice. Several speakers of one
+ * recording may match the same saved person when they also sound like each other.
  */
 interface SpeakerRegistry {
     /**
+     * Removes one gallery exemplar; the last one of a person stays (delete the person instead). With [clearName] the speaker at
+     * the exemplar's source in its recording loses this person's link and name.
+     */
+    suspend fun removeVoice(voiceId: Long, clearName: Boolean)
+
+    /**
      * Replaces this recording's stored speaker voices with [centroids]/[seconds] (index = speaker index; zero-second speakers are
-     * skipped). Each speaker is matched, many-to-one, to the saved person with the highest score when that score is >= [threshold]
+     * skipped). Each speaker is matched to the saved person with the highest score when that score is >= [threshold]
      * (and clearly above the runner-up person); matched speakers get the person's name in this recording's speaker names.
+     * With [distinctSpeakers] (the user set the number of speakers) each person goes to one speaker only, the best one.
      * Creates NO people. Returns speaker index -> person id for the matched speakers only.
      */
-    suspend fun assign(recordingId: Long, centroids: List<FloatArray>, seconds: List<Double>, threshold: Float = MATCH_THRESHOLD): Map<Int, Long>
+    suspend fun assign(
+        recordingId: Long,
+        centroids: List<FloatArray>,
+        seconds: List<Double>,
+        threshold: Float = MATCH_THRESHOLD,
+        distinctSpeakers: Boolean = false,
+    ): Map<Int, Long>
     /** Drops the stored speaker voices of [recordingId]. */
     suspend fun clear(recordingId: Long)
 

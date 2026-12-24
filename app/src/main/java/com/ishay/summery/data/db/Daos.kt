@@ -209,6 +209,24 @@ interface SpeakerDao {
     @Query("DELETE FROM speaker_voices WHERE personId = :personId")
     suspend fun deleteVoicesOf(personId: Long)
 
+    @Query("SELECT * FROM speaker_voices WHERE id = :voiceId")
+    suspend fun voice(voiceId: Long): SpeakerVoiceEntity?
+
+    @Query("DELETE FROM speaker_voices WHERE id = :voiceId")
+    suspend fun deleteVoice(voiceId: Long)
+
+    @Query("SELECT id, title, createdAt, audioPath, durationMs FROM recordings WHERE id IN (:recordingIds)")
+    suspend fun voiceRecordings(recordingIds: List<Long>): List<VoiceRecordingRow>
+
+    @Query("SELECT * FROM segments WHERE recordingId = :recordingId AND speaker = :speaker ORDER BY endMs - startMs DESC, startMs LIMIT 1")
+    suspend fun longestSegment(recordingId: Long, speaker: Int): SegmentEntity?
+
+    @Query("SELECT * FROM segments WHERE recordingId = :recordingId ORDER BY startMs")
+    suspend fun segmentsOf(recordingId: Long): List<SegmentEntity>
+
+    @Query("SELECT speaker FROM segments WHERE recordingId = :recordingId AND startMs <= :atMs AND endMs > :atMs LIMIT 1")
+    suspend fun speakerAt(recordingId: Long, atMs: Long): Int?
+
     @Query("SELECT * FROM speaker_links WHERE recordingId = :recordingId")
     suspend fun linksOf(recordingId: Long): List<SpeakerLinkEntity>
 

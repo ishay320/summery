@@ -346,12 +346,25 @@ data class SaveVoiceResult(val personId: Long, val merged: Boolean, val similari
 /** One recording a saved person was detected in. [seconds] = that speaker's speech in it. */
 class PersonRecording(val recordingId: Long, val title: String, val createdAt: Long, val seconds: Double)
 
-/** Everything stored about a saved person: gallery exemplars (unit vectors with their speech seconds) and the recordings it appears in (newest first). */
+/** Where a saved voice was taken from: a stretch of the audio of one recording. */
+data class VoiceSource(val recordingId: Long, val startMs: Long, val endMs: Long)
+
+/** The audio a saved voice sample came from: in [audioPath], the stretches ([parts], ms, in order) where that speaker talks. */
+class VoiceClip(val title: String, val createdAt: Long, val audioPath: String, val durationMs: Long, val parts: List<LongRange>)
+
+/** One gallery exemplar; [clip] is null when its source is unknown (read aloud, merged from several, recording deleted). */
+class VoiceSample(val id: Long, val clip: VoiceClip?)
+
+/**
+ * Everything stored about a saved person: gallery exemplars (unit vectors with their speech seconds, and in the same order
+ * their [samples]) and the recordings it appears in (newest first).
+ */
 class SpeakerPersonDetail(
     val person: SpeakerPerson,
     val voices: List<FloatArray>,
     val voiceSeconds: List<Double>,
     val recordings: List<PersonRecording>,
+    val samples: List<VoiceSample>,
 )
 
 /** Progress of registering a voice by reading aloud. [speechSeconds] counts only detected speech. */

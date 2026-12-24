@@ -256,7 +256,7 @@ class LiveSessionDeviceTest {
             val speech = SpeakerClustering.speechFraction(cached.startsMs, SpeakerClustering.WINDOW_MS, starts, ends)
             val r = SpeakerClustering.diarizeWindows(cached.vectors, speech)
             return Analysis(
-                SpeakerClustering.centroids(cached.vectors, speech, r.labels, r.k),
+                SpeakerClustering.centroids(cached.startsMs, cached.vectors, speech, r.labels, r.k, SpeakerClustering.labelsToTurns(cached.startsMs, r.labels)),
                 SpeakerClustering.speakerSeconds(speech, r.labels, r.k),
             )
         }

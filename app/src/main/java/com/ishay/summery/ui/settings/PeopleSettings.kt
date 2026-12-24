@@ -52,6 +52,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ import com.ishay.summery.R
 import com.ishay.summery.domain.EnrollState
 import com.ishay.summery.domain.SpeakerPerson
 import com.ishay.summery.domain.SpeakerPersonDetail
+import com.ishay.summery.domain.VoiceSample
 import com.ishay.summery.ui.app.Permissions
 import com.ishay.summery.ui.common.NameSuggestion
 import com.ishay.summery.ui.common.NameSuggestionField
@@ -96,6 +98,8 @@ fun PeopleSettingsScreen(onBack: () -> Unit) {
     val enroll by vm.enrollState.collectAsStateWithLifecycle()
     val enrollMergedInto by vm.enrollMergedInto.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
+    val playingSample by vm.playingSample.collectAsStateWithLifecycle()
+    val playerState by vm.playerState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val list = people.orEmpty()
     val selecting = selection.isNotEmpty()
@@ -241,6 +245,10 @@ fun PeopleSettingsScreen(onBack: () -> Unit) {
             onRename = { detailId = null; renameId = detailPerson.id },
             onMerge = { detailId = null; mergeId = detailPerson.id },
             onDelete = { detailId = null; deleteId = detailPerson.id },
+            playingSample = playingSample.takeIf { playerState.isPlaying },
+            onToggleSample = vm::toggleSample,
+            onRemoveSample = vm::removeVoice,
+            onStopSample = vm::stopSample,
         )
     }
 
@@ -411,7 +419,7 @@ private fun findPersonNamed(vm: PeopleViewModel, name: String, exceptId: Long): 
 /** A rename that would duplicate another saved person: [from] is merged into [into] after the user confirms. */
 private class PendingMerge(val from: SpeakerPerson, val into: SpeakerPerson)
 
-private fun minutesText(seconds: Double): String = String.format(Locale.getDefault(), "%.1f", seconds / 60.0)
+internal fun minutesText(seconds: Double): String = String.format(Locale.getDefault(), "%.1f", seconds / 60.0)
 
 /** Embeddings are computed on 2 s windows every 0.5 s, so one embedding is about 0.5 s of new speech. */
 private fun embeddingCount(seconds: Double): Long = (seconds / EMBEDDING_HOP_SECONDS).roundToLong()
@@ -510,10 +518,15 @@ private fun PersonDetailSheet(
     onRename: () -> Unit,
     onMerge: () -> Unit,
     onDelete: () -> Unit,
+    playingSample: Long?,
+    onToggleSample: (VoiceSample) -> Unit,
+    onRemoveSample: (Long, Boolean) -> Unit,
+    onStopSample: () -> Unit,
 ) {
     val loaded by produceState<List<SpeakerPersonDetail>?>(null, people) {
         value = loadDetails(people.map { it.id })
     }
+    DisposableEffect(Unit) { onDispose(onStopSample) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -528,7 +541,7 @@ private fun PersonDetailSheet(
                     CircularProgressIndicator()
                 }
             } else if (index >= 0) {
-                DetailBody(all = all, index = index, onMerge = onMerge)
+                DetailBody(all, index, onMerge, playingSample, onToggleSample, onRemoveSample)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onRename) { Text(stringResource(R.string.ppl_ui_rename)) }
@@ -540,27 +553,24 @@ private fun PersonDetailSheet(
 }
 
 @Composable
-private fun DetailBody(all: List<SpeakerPersonDetail>, index: Int, onMerge: () -> Unit) {
+private fun DetailBody(
+    all: List<SpeakerPersonDetail>,
+    index: Int,
+    onMerge: () -> Unit,
+    playingSample: Long?,
+    onToggleSample: (VoiceSample) -> Unit,
+    onRemoveSample: (Long, Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val self = all[index]
     val matrix = remember(all) { VoiceMap.matrix(all.map { it.voices }) }
     val closest = all.indices.filter { it != index }.maxByOrNull { matrix[index][it] }
-    val maxSeconds = self.voiceSeconds.maxOrNull()?.takeIf { it > 0 } ?: 1.0
 
     Text(
         context.resources.getQuantityString(R.plurals.ppl_ui_voices, self.voices.size, self.voices.size),
         style = MaterialTheme.typography.titleSmall,
     )
-    self.voices.indices.forEach { v ->
-        val seconds = self.voiceSeconds.getOrElse(v) { 0.0 }
-        Column {
-            Text(stringResource(R.string.ppl_ui_detail_voice_row, v + 1, minutesText(seconds), countText(embeddingCount(seconds))))
-            LinearProgressIndicator(
-                progress = { (seconds / maxSeconds).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
+    VoiceSamples(all, index, playingSample, onToggleSample, onRemoveSample)
     Text(
         stringResource(R.string.ppl_ui_detail_total, countText(embeddingCount(self.person.seconds)), minutesText(self.person.seconds)),
         style = MaterialTheme.typography.bodyMedium,

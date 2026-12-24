@@ -15,6 +15,8 @@ import com.ishay.summery.domain.Task
 import com.ishay.summery.domain.TaskSources
 import com.ishay.summery.domain.TaskSyncState
 import com.ishay.summery.domain.SpeakerPerson
+import com.ishay.summery.domain.VoiceSource
+import com.ishay.summery.diarize.Gallery
 
 fun RecordingEntity.toDomain() = Recording(
     id = id,
@@ -232,4 +234,16 @@ fun SpeakerPersonRow.toDomain() = SpeakerPerson(
     seconds = seconds,
     recordings = recordings,
     voices = voices,
+)
+
+internal fun SpeakerVoiceEntity.toGalleryVoice(): Gallery.Voice {
+    val recording = sourceRecordingId
+    val start = sourceStartMs
+    val end = sourceEndMs
+    val source = if (recording != null && start != null && end != null) VoiceSource(recording, start, end) else null
+    return Gallery.Voice(centroid.toFloatArray(), seconds, source)
+}
+
+internal fun Gallery.Voice.toEntity(personId: Long) = SpeakerVoiceEntity(
+    0, personId, centroid.toBlob(), seconds, source?.recordingId, source?.startMs, source?.endMs,
 )

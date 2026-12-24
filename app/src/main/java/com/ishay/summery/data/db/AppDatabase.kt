@@ -24,7 +24,7 @@ import androidx.room.TypeConverters
         RecordingTagEntity::class,
         GroupPartEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

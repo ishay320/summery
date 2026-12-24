@@ -2,19 +2,29 @@ package com.ishay.summery.diarize
 
 import com.ishay.summery.domain.SpeakerProfile
 import com.ishay.summery.domain.SpeakerRegistry
+import com.ishay.summery.domain.VoiceSource
 
 /** Voice gallery of a saved person: unit exemplars, each with the speech seconds it summarises. */
 internal object Gallery {
-    class Voice(val centroid: FloatArray, val seconds: Double)
+    private const val ODD_MIN_COS = 0.3
+
+    /** [source] is where the exemplar was saved from; null when read aloud, unknown, or merged from several. */
+    class Voice(val centroid: FloatArray, val seconds: Double, val source: VoiceSource? = null)
 
     /**
      * [voices] plus ([centroid], [seconds]). While there are more than [maxN] exemplars, the two closest (highest cosine)
      * merge into their seconds-weighted unit mean. Returns a new list; [voices] is not modified.
      */
-    fun add(voices: List<Voice>, centroid: FloatArray, seconds: Double, maxN: Int = SpeakerRegistry.MAX_VOICES): List<Voice> {
+    fun add(
+        voices: List<Voice>,
+        centroid: FloatArray,
+        seconds: Double,
+        maxN: Int = SpeakerRegistry.MAX_VOICES,
+        source: VoiceSource? = null,
+    ): List<Voice> {
         require(maxN >= 1) { "maxN must be at least 1" }
         val out = ArrayList(voices)
-        out.add(Voice(centroid, seconds))
+        out.add(Voice(centroid, seconds, source))
         while (out.size > maxN) {
             var bi = 0
             var bj = 1
@@ -37,6 +47,37 @@ internal object Gallery {
         return out
     }
 
+    /**
+     * [add] for a voice the user saves. First drops, one at a time, each stored exemplar that is odd: its mean cosine to the
+     * rest of the gallery, the new voice included, is below [ODD_MIN_COS] (typically a voice saved under the wrong name).
+     * The new voice is never dropped and two exemplars always remain. Returns a new list; [voices] is not modified.
+     */
+    fun save(
+        voices: List<Voice>,
+        centroid: FloatArray,
+        seconds: Double,
+        maxN: Int = SpeakerRegistry.MAX_VOICES,
+        source: VoiceSource? = null,
+    ): List<Voice> {
+        val kept = ArrayList(voices)
+        while (kept.size >= 2) {
+            var odd = -1
+            var lowest = ODD_MIN_COS
+            for (i in kept.indices) {
+                var sum = SpeakerClustering.dot(kept[i].centroid, centroid)
+                for (j in kept.indices) if (j != i) sum += SpeakerClustering.dot(kept[i].centroid, kept[j].centroid)
+                val mean = sum / kept.size
+                if (mean < lowest) {
+                    lowest = mean
+                    odd = i
+                }
+            }
+            if (odd < 0) break
+            kept.removeAt(odd)
+        }
+        return add(kept, centroid, seconds, maxN, source)
+    }
+
     /** Highest cosine of [q] to any exemplar; null for an empty gallery. */
     fun score(voices: List<FloatArray>, q: FloatArray): Float? =
         voices.maxOfOrNull { SpeakerClustering.dot(it, q).toFloat() }
@@ -56,9 +97,16 @@ internal object SpeakerMatcher {
     const val SHARE_THRESHOLD = 0.75f
 
     /**
+     * Two clusters that share a person must also sound like each other: a saved gallery can hold a wrong or very different
+     * exemplar that pulls in a second speaker. Real data: one voice split in two scored 0.65, two men merged by mistake 0.27.
+     */
+    const val SHARE_SIMILARITY = 0.5f
+
+    /**
      * For each cluster centroid (unit) the index into [profiles], or -1. A cluster matches the profile with the highest
      * gallery score when that score is >= [threshold] and at least [margin] above the runner-up profile. When several clusters
-     * match the same profile only the best one keeps it, the others keep it only when their score is >= [shareThreshold].
+     * match the same profile only the best one keeps it, the others keep it only when their score is >= [shareThreshold]
+     * and their cosine to the best one is >= [SHARE_SIMILARITY].
      */
     fun matchGallery(
         profiles: List<SpeakerProfile>,
@@ -93,7 +141,11 @@ internal object SpeakerMatcher {
             val holders = centroids.indices.filter { match[it] == p }
             if (holders.size < 2) continue
             val top = holders.maxByOrNull { score[it] }!!
-            for (c in holders) if (c != top && score[c] < shareThreshold) match[c] = -1
+            for (c in holders) {
+                if (c != top && (score[c] < shareThreshold || SpeakerClustering.dot(centroids[c], centroids[top]) < SHARE_SIMILARITY)) {
+                    match[c] = -1
+                }
+            }
         }
         return match
     }

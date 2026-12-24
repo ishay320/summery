@@ -112,6 +112,19 @@ data class SpeakerVoiceEntity(
     val personId: Long,
     val centroid: ByteArray,
     val seconds: Double,
+    /** Stretch of audio the voice was saved from, to play it back; no FK, null when read aloud, unknown or merged. */
+    val sourceRecordingId: Long? = null,
+    val sourceStartMs: Long? = null,
+    val sourceEndMs: Long? = null,
+)
+
+/** The recording a saved voice sample came from. */
+data class VoiceRecordingRow(
+    val id: Long,
+    val title: String,
+    val createdAt: Long,
+    val audioPath: String,
+    val durationMs: Long,
 )
 
 /** A speaker voice of one recording. [personId] is null while the voice is not matched to a saved person. [centroid] is a unit vector stored as little-endian float32. */

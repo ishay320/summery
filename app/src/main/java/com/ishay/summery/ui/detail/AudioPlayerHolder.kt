@@ -43,6 +43,9 @@ class AudioPlayerHolder(
     private var ticker: Job? = null
     private var stopAtMs: Long? = null
 
+    /** Ranges still to play after the one ending at [stopAtMs]. */
+    private val queued = ArrayDeque<LongRange>()
+
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
@@ -99,7 +102,7 @@ class AudioPlayerHolder(
     }
 
     fun unload() {
-        stopAtMs = null
+        clearRanges()
         stopTicker()
         player?.let {
             it.removeListener(listener)
@@ -129,26 +132,37 @@ class AudioPlayerHolder(
 
     fun seekTo(positionMs: Long) {
         val p = player ?: return
-        stopAtMs = null
+        clearRanges()
         seekGlobal(p, positionMs)
         publish()
     }
 
     /** Plays [startMs]..[endMs] then pauses. */
-    fun playRange(startMs: Long, endMs: Long) {
+    fun playRange(startMs: Long, endMs: Long) = playRanges(listOf(startMs..endMs))
+
+    /** Plays each of [ranges] (ms, in order), jumping over what lies between them, then pauses. */
+    fun playRanges(ranges: List<LongRange>) {
         val p = player ?: return
-        seekGlobal(p, startMs)
-        stopAtMs = endMs
+        val first = ranges.firstOrNull() ?: return
+        clearRanges()
+        queued.addAll(ranges.subList(1, ranges.size))
+        seekGlobal(p, first.first)
+        stopAtMs = first.last
         p.play()
         publish()
     }
 
     fun seekAndPlay(positionMs: Long) {
         val p = player ?: return
-        stopAtMs = null
+        clearRanges()
         seekGlobal(p, positionMs)
         p.play()
         publish()
+    }
+
+    private fun clearRanges() {
+        stopAtMs = null
+        queued.clear()
     }
 
     fun skipBy(deltaMs: Long) {
@@ -209,11 +223,12 @@ class AudioPlayerHolder(
                 val end = stopAtMs
                 val p = player
                 if (end != null && p != null && globalPosition(p) >= end) {
-                    stopAtMs = null
-                    p.pause()
+                    val next = queued.removeFirstOrNull()
+                    stopAtMs = next?.last
+                    if (next == null) p.pause() else seekGlobal(p, next.first)
                 }
                 publish()
-                delay(if (end != null) 80 else 250)
+                delay(if (stopAtMs != null) 80 else 250)
             }
         }
     }

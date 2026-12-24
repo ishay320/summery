@@ -1,5 +1,6 @@
 package com.ishay.summery.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.domain.EnrollState
@@ -9,7 +10,12 @@ import com.ishay.summery.domain.SpeakerPerson
 import com.ishay.summery.domain.SpeakerPersonDetail
 import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.VoiceEnroller
+import com.ishay.summery.domain.VoiceSample
+import com.ishay.summery.ui.detail.AudioPlayerHolder
+import com.ishay.summery.ui.detail.AudioSegment
+import com.ishay.summery.ui.detail.PlayerUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +32,7 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class PeopleViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     private val registry: SpeakerRegistry,
     private val enroller: VoiceEnroller,
     private val settingsRepository: SettingsRepository,
@@ -80,6 +87,38 @@ class PeopleViewModel @Inject constructor(
 
     /** Gallery exemplars and recordings of the given people (for the detail sheet and the comparison). */
     suspend fun details(personIds: List<Long>): List<SpeakerPersonDetail> = registry.details(personIds)
+
+    private val player = AudioPlayerHolder(context, viewModelScope)
+    val playerState: StateFlow<PlayerUiState> = player.state
+
+    private val _playingSample = MutableStateFlow<Long?>(null)
+
+    /** The sample last started; it is sounding while [playerState] says playing. */
+    val playingSample: StateFlow<Long?> = _playingSample.asStateFlow()
+
+    /** Plays everything the sample's speaker says in its recording, or stops it when it is already sounding. */
+    fun toggleSample(sample: VoiceSample) {
+        val clip = sample.clip ?: return
+        if (_playingSample.value == sample.id && player.state.value.isPlaying) {
+            player.pause()
+            return
+        }
+        _playingSample.value = sample.id
+        player.load(listOf(AudioSegment(clip.audioPath, clip.durationMs)))
+        player.playRanges(clip.parts)
+    }
+
+    fun stopSample() {
+        _playingSample.value = null
+        player.unload()
+    }
+
+    fun removeVoice(voiceId: Long, clearName: Boolean) {
+        stopSample()
+        viewModelScope.launch { registry.removeVoice(voiceId, clearName) }
+    }
+
+    override fun onCleared() = player.release()
 
     fun rename(personId: Long, name: String) {
         viewModelScope.launch { registry.renamePerson(personId, name.trim()) }

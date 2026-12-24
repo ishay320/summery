@@ -3,14 +3,17 @@ package com.ishay.summery.data.repo
 import androidx.room.withTransaction
 import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.SearchIndexer
+import com.ishay.summery.data.db.SegmentEntity
 import com.ishay.summery.data.db.SpeakerLinkEntity
 import com.ishay.summery.data.db.SpeakerNameEntity
 import com.ishay.summery.data.db.GroupPartEntity
 import com.ishay.summery.data.db.SpeakerPersonEntity
 import com.ishay.summery.data.db.SpeakerVoiceEntity
 import com.ishay.summery.data.db.toBlob
+import com.ishay.summery.data.db.toEntity
 import com.ishay.summery.data.db.toDomain
 import com.ishay.summery.data.db.toFloatArray
+import com.ishay.summery.data.db.toGalleryVoice
 import com.ishay.summery.diarize.Gallery
 import com.ishay.summery.diarize.SpeakerMatcher
 import com.ishay.summery.domain.PersonRecording
@@ -19,6 +22,9 @@ import com.ishay.summery.domain.SpeakerPerson
 import com.ishay.summery.domain.SpeakerPersonDetail
 import com.ishay.summery.domain.SpeakerProfile
 import com.ishay.summery.domain.SpeakerRegistry
+import com.ishay.summery.domain.VoiceClip
+import com.ishay.summery.domain.VoiceSample
+import com.ishay.summery.domain.VoiceSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -40,12 +46,19 @@ class SpeakerRegistryImpl @Inject constructor(
         centroids: List<FloatArray>,
         seconds: List<Double>,
         threshold: Float,
+        distinctSpeakers: Boolean,
     ): Map<Int, Long> = db.withTransaction {
         speakers.deleteLinksOf(recordingId)
         val profiles = profiles()
         // A speaker without analysed speech has no centroid to match or store.
         val speakerIndices = centroids.indices.filter { seconds[it] > 0.0 }
-        val matched = SpeakerMatcher.matchGallery(profiles, speakerIndices.map { centroids[it] }, threshold)
+        val matched = SpeakerMatcher.matchGallery(
+            profiles,
+            speakerIndices.map { centroids[it] },
+            threshold,
+            // No cosine reaches infinity, so two speakers never share a person.
+            shareThreshold = if (distinctSpeakers) Float.POSITIVE_INFINITY else SpeakerMatcher.SHARE_THRESHOLD,
+        )
         val result = HashMap<Int, Long>()
         for ((k, speaker) in speakerIndices.withIndex()) {
             val profile = matched[k].takeIf { it >= 0 }?.let { profiles[it] }
@@ -81,6 +94,9 @@ class SpeakerRegistryImpl @Inject constructor(
             val people = speakers.personRowsIn(ids).associateBy { it.id }
             val voices = speakers.voicesOfPeople(ids).groupBy { it.personId }
             val appearances = speakers.appearancesOfPeople(ids).groupBy { it.personId }
+            val sourceIds = voices.values.flatten().mapNotNull { it.sourceRecordingId }.distinct()
+            val sources = speakers.voiceRecordings(sourceIds).associateBy { it.id }
+            val segments = sources.keys.associateWith { speakers.segmentsOf(it) }
             ids.mapNotNull { id ->
                 val person = people[id] ?: return@mapNotNull null
                 val voiceRows = voices[id].orEmpty()
@@ -89,6 +105,19 @@ class SpeakerRegistryImpl @Inject constructor(
                     voices = voiceRows.map { it.centroid.toFloatArray() },
                     voiceSeconds = voiceRows.map { it.seconds },
                     recordings = appearances[id].orEmpty().map { PersonRecording(it.recordingId, it.title, it.createdAt, it.seconds) },
+                    samples = voiceRows.map { row ->
+                        val source = row.toGalleryVoice().source
+                        val recording = source?.let { sources[it.recordingId] }
+                        VoiceSample(
+                            id = row.id,
+                            clip = if (source == null || recording == null) {
+                                null
+                            } else {
+                                val parts = speakerParts(segments.getValue(recording.id), source)
+                                VoiceClip(recording.title, recording.createdAt, recording.audioPath, recording.durationMs, parts)
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -105,7 +134,8 @@ class SpeakerRegistryImpl @Inject constructor(
         val trimmed = requireName(name)
         return db.withTransaction {
             val link = requireNotNull(speakers.linkOf(recordingId, speaker)) { "Speaker $speaker of recording $recordingId has no voice" }
-            val saved = saveVoice(trimmed, link.centroid.toFloatArray(), link.seconds)
+            val source = speakers.longestSegment(recordingId, speaker)?.let { VoiceSource(recordingId, it.startMs, it.endMs) }
+            val saved = saveVoice(trimmed, link.centroid.toFloatArray(), link.seconds, source)
             speakers.setLinkPerson(recordingId, speaker, saved.personId)
             val person = checkNotNull(speakers.person(saved.personId))
             transcripts.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, person.name))
@@ -116,7 +146,7 @@ class SpeakerRegistryImpl @Inject constructor(
 
     override suspend fun enroll(name: String, centroid: FloatArray, seconds: Double): SaveVoiceResult {
         val trimmed = requireName(name)
-        return db.withTransaction { saveVoice(trimmed, centroid, seconds) }
+        return db.withTransaction { saveVoice(trimmed, centroid, seconds, source = null) }
     }
 
     override suspend fun similarityTo(recordingId: Long, speaker: Int, name: String): Float? {
@@ -160,15 +190,35 @@ class SpeakerRegistryImpl @Inject constructor(
         db.withTransaction { mergeInTx(from, into) }
     }
 
+    override suspend fun removeVoice(voiceId: Long, clearName: Boolean) {
+        db.withTransaction {
+            val voice = speakers.voice(voiceId) ?: return@withTransaction
+            val person = speakers.person(voice.personId) ?: return@withTransaction
+            // A person without any voice could never be recognised: deleting the person is the way to drop the last one.
+            if (speakers.voicesOf(person.id).size < 2) return@withTransaction
+            speakers.deleteVoice(voiceId)
+            val recordingId = voice.sourceRecordingId ?: return@withTransaction
+            val startMs = voice.sourceStartMs ?: return@withTransaction
+            if (!clearName) return@withTransaction
+            val speaker = speakers.speakerAt(recordingId, startMs) ?: return@withTransaction
+            if (speakers.linkOf(recordingId, speaker)?.personId == person.id) speakers.setLinkPerson(recordingId, speaker, null)
+            transcripts.deleteSpeakerNameIfNamed(recordingId, speaker, person.name)
+            indexer.reindex(recordingId)
+        }
+    }
+
     /** Folds [from] into [into]: gallery, links and names move to [into]; [from] is deleted. Runs inside a transaction. */
     private suspend fun mergeInTx(from: Long, into: Long) {
         if (speakers.person(from) == null) return
         val target = checkNotNull(speakers.person(into)) { "No person $into to merge into" }
         val links = speakers.linksOfPerson(from)
-        var gallery = speakers.voicesOf(into).map { Gallery.Voice(it.centroid.toFloatArray(), it.seconds) }
-        for (voice in speakers.voicesOf(from)) gallery = Gallery.add(gallery, voice.centroid.toFloatArray(), voice.seconds)
+        var gallery = speakers.voicesOf(into).map { it.toGalleryVoice() }
+        for (voice in speakers.voicesOf(from)) {
+            val added = voice.toGalleryVoice()
+            gallery = Gallery.add(gallery, added.centroid, added.seconds, source = added.source)
+        }
         speakers.deleteVoicesOf(into)
-        for (voice in gallery) speakers.insertVoice(SpeakerVoiceEntity(0, into, voice.centroid.toBlob(), voice.seconds))
+        for (voice in gallery) speakers.insertVoice(voice.toEntity(into))
         // Links keep their (recordingId, speaker) key, so only the person changes.
         speakers.moveLinks(from, into)
         for (link in links) transcripts.upsertSpeakerName(SpeakerNameEntity(link.recordingId, link.speaker, target.name))
@@ -177,22 +227,22 @@ class SpeakerRegistryImpl @Inject constructor(
     }
 
     /**
-     * Creates the person [name] with this voice, or merges the voice into the existing person of that name (the name is
-     * matched case-insensitively). Runs inside a transaction.
+     * Creates the person [name] with this voice, or adds the voice to the gallery of the existing person of that name (the
+     * name is matched case-insensitively, see [Gallery.save]). Runs inside a transaction.
      */
-    private suspend fun saveVoice(name: String, centroid: FloatArray, seconds: Double): SaveVoiceResult {
+    private suspend fun saveVoice(name: String, centroid: FloatArray, seconds: Double, source: VoiceSource?): SaveVoiceResult {
         require(seconds > 0.0) { "Saved voice needs speech" }
         val person = speakers.personNamed(name)
         if (person == null) {
             val id = speakers.insertPerson(SpeakerPersonEntity(0, name))
-            speakers.insertVoice(SpeakerVoiceEntity(0, id, centroid.toBlob(), seconds))
+            speakers.insertVoice(Gallery.Voice(centroid, seconds, source).toEntity(id))
             return SaveVoiceResult(id, merged = false, similarity = null)
         }
-        val current = speakers.voicesOf(person.id).map { Gallery.Voice(it.centroid.toFloatArray(), it.seconds) }
+        val current = speakers.voicesOf(person.id).map { it.toGalleryVoice() }
         val similarity = Gallery.score(current.map { it.centroid }, centroid)
-        val gallery = Gallery.add(current, centroid, seconds)
+        val gallery = Gallery.save(current, centroid, seconds, source = source)
         speakers.deleteVoicesOf(person.id)
-        for (voice in gallery) speakers.insertVoice(SpeakerVoiceEntity(0, person.id, voice.centroid.toBlob(), voice.seconds))
+        for (voice in gallery) speakers.insertVoice(voice.toEntity(person.id))
         return SaveVoiceResult(person.id, merged = true, similarity = similarity)
     }
 
@@ -257,4 +307,33 @@ private fun heardNames(rows: List<SpeakerLinkEntity>, profiles: List<SpeakerProf
         nameOf[personId]?.let { names.add(it) }
     }
     return names.toList()
+}
+
+/** Pauses up to this long stay inside one part: jumping over them would only stutter. */
+private const val PART_GAP_MS = 1_000L
+
+/**
+ * The stretches spoken by whoever talks at [source] (today's speaker labels, so re-running identification is followed):
+ * that speaker's segments in order, neighbours joined. Just the source stretch when no speaker is labelled there.
+ * [segments] are one recording's, ordered by start.
+ */
+internal fun speakerParts(segments: List<SegmentEntity>, source: VoiceSource): List<LongRange> {
+    val speaker = segments.firstOrNull { source.startMs >= it.startMs && source.startMs < it.endMs }?.speaker
+        ?: return listOf(source.startMs..source.endMs)
+    val parts = ArrayList<LongRange>()
+    var joinable = false
+    for (segment in segments) {
+        if (segment.speaker != speaker) {
+            joinable = false
+            continue
+        }
+        val last = parts.lastOrNull()
+        if (joinable && last != null && segment.startMs - last.last <= PART_GAP_MS) {
+            parts[parts.lastIndex] = last.first..maxOf(last.last, segment.endMs)
+        } else {
+            parts += segment.startMs..segment.endMs
+        }
+        joinable = true
+    }
+    return parts
 }

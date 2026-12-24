@@ -44,7 +44,18 @@
 
     <!-- Person details -->
     <string name="ppl_ui_detail_voices">קולות שמורים</string>
-    <string name="ppl_ui_detail_voice_row">קול %1$d: %2$s דק׳ · ~%3$s הטמעות</string>
+    <string name="ppl_ui_sample_title">דגימה %1$d · %2$s דק׳</string>
+    <string name="ppl_ui_sample_alike">דמיון %1$s לשאר הדגימות</string>
+    <string name="ppl_ui_sample_lowest">דמיון %1$s לשאר הדגימות (הנמוך ביותר)</string>
+    <string name="ppl_ui_sample_closer">קרובה יותר אל %1$s‏ (%2$s) מאשר לדגימות האלה</string>
+    <string name="ppl_ui_sample_no_source">מקור לא ידוע: הוקראה בקול או אוחדה מכמה הקלטות</string>
+    <string name="ppl_ui_sample_play">ניגון הדגימה</string>
+    <string name="ppl_ui_sample_stop">עצירה</string>
+    <string name="ppl_ui_sample_remove">הסרת הדגימה</string>
+    <string name="ppl_ui_sample_remove_title">להסיר את דגימה %1$d?</string>
+    <string name="ppl_ui_sample_remove_body">%1$s לא יזוהה עוד לפי הדגימה הזו. אי אפשר לבטל.</string>
+    <string name="ppl_ui_sample_remove_name">להסיר גם את השם מההקלטה הזו</string>
+    <string name="ppl_ui_sample_remove_confirm">הסרה</string>
     <string name="ppl_ui_detail_total">הפרופיל נבנה מ-~%1$s הטמעות = %2$s דקות דיבור אמיתי (החלונות חופפים: חלונות של 2 שנ׳ כל 0.5 שנ׳, לכן הטמעה אחת ~ 0.5 שנ׳ של דיבור חדש)</string>
     <string name="ppl_ui_profile_info">פרופיל הוא הממוצע של ההטמעות האלה, ממוצע אחד לכל קול שמור.</string>
     <string name="ppl_ui_detail_recordings">הקלטות</string>

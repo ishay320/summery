@@ -41,7 +41,18 @@
 
     <!-- Person details -->
     <string name="ppl_ui_detail_voices">Saved voices</string>
-    <string name="ppl_ui_detail_voice_row">Voice %1$d: %2$s min · ~%3$s embeddings</string>
+    <string name="ppl_ui_sample_title">Sample %1$d · %2$s min</string>
+    <string name="ppl_ui_sample_alike">%1$s like the other samples</string>
+    <string name="ppl_ui_sample_lowest">%1$s like the other samples (lowest)</string>
+    <string name="ppl_ui_sample_closer">Closer to %1$s (%2$s) than to these samples</string>
+    <string name="ppl_ui_sample_no_source">Source unknown: read aloud or combined from several recordings</string>
+    <string name="ppl_ui_sample_play">Play sample</string>
+    <string name="ppl_ui_sample_stop">Stop</string>
+    <string name="ppl_ui_sample_remove">Remove sample</string>
+    <string name="ppl_ui_sample_remove_title">Remove sample %1$d?</string>
+    <string name="ppl_ui_sample_remove_body">%1$s will no longer be recognised by this sample. This can\'t be undone.</string>
+    <string name="ppl_ui_sample_remove_name">Also remove the name from that recording</string>
+    <string name="ppl_ui_sample_remove_confirm">Remove</string>
     <string name="ppl_ui_detail_total">Profile built from ~%1$s embeddings = %2$s min of real speech (windows overlap: 2 s windows every 0.5 s, so 1 embedding ~ 0.5 s of new speech)</string>
     <string name="ppl_ui_profile_info">A profile is the average of these embeddings, one average per saved voice.</string>
     <string name="ppl_ui_detail_recordings">Recordings</string>

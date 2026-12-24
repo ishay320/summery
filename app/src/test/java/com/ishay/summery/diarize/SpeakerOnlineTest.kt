@@ -99,7 +99,8 @@ class SpeakerOnlineTest {
     private fun centroidsOf(name: String): List<FloatArray> {
         val fx = loadFixture(name)
         val r = SpeakerClustering.diarizeWindows(fx.emb, fx.speechFrac)
-        return SpeakerClustering.centroids(fx.emb, fx.speechFrac, r.labels, r.k)
+        val speech = SpeakerClustering.labelsToTurns(fx.startsMs, r.labels, fx.hopMs)
+        return SpeakerClustering.centroids(fx.startsMs, fx.emb, fx.speechFrac, r.labels, r.k, speech)
     }
 
     /** Unit centroid of the 2-people speaker that matches a speaker in both other recordings best. */

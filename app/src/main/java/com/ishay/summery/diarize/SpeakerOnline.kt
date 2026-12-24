@@ -153,7 +153,8 @@ internal class LiveSpeakerTracker(private val profiles: List<SpeakerProfile>, pr
             bySegment[segs[i].startMs] = lab[i]
             seconds[lab[i]] += segs[i].durS
         }
-        val centroids = SpeakerClustering.centroids(emb, frac, res.labels, res.k)
+        val spoken = segs.indices.filter { lab[it] >= 0 }.map { SpeakerTurn(segs[it].startMs, segs[it].endMs, lab[it]) }
+        val centroids = SpeakerClustering.centroids(winStartMs.toLongArray(), emb, frac, res.labels, res.k, spoken)
         val secList = seconds.toList()
         return Final(bySegment, centroids, secList, nameSpeakers((0 until res.k).toList(), centroids, secList))
     }

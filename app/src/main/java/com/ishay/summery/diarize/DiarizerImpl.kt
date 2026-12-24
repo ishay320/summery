@@ -111,14 +111,15 @@ class DiarizerImpl @Inject constructor(
             group(embeddings, segments, segmentStarts, segmentEnds, recording.numSpeakers)
         }
         progress.update(id, SpeakerStage.SAVING, 0f)
-        persist(id, grouped)
+        persist(id, grouped, distinctSpeakers = recording.numSpeakers > 0)
     }
 
     /**
      * Stores the speakers of [grouping]. Speakers matched to the same saved person are one voice: they are merged into the lowest
      * index first, then the voices are registered again with the merged centroids so the stored links match the final indices.
+     * With [distinctSpeakers] (the user set the number of speakers) no two share a person, so none are merged.
      */
-    private suspend fun persist(id: Long, grouped: Grouped) {
+    private suspend fun persist(id: Long, grouped: Grouped, distinctSpeakers: Boolean) {
         // Cut pieces replace the segments before speakers are written: assignments are keyed by piece start times.
         if (grouped.cut) transcripts.replaceSegments(id, grouped.segments)
         val grouping = grouped.grouping
@@ -128,7 +129,8 @@ class DiarizerImpl @Inject constructor(
             return
         }
         transcripts.setSpeakers(id, grouping.assignment)
-        val merged = mergeSameVoices(grouping, registry.assign(id, grouping.centroids, grouping.seconds))
+        val matched = registry.assign(id, grouping.centroids, grouping.seconds, distinctSpeakers = distinctSpeakers)
+        val merged = mergeSameVoices(grouping, matched)
         if (merged.merges.isEmpty()) return
         for (m in merged.merges) transcripts.mergeSpeakers(id, m.from, m.into)
         registry.assign(id, merged.grouping.centroids, merged.grouping.seconds)
@@ -175,8 +177,9 @@ private fun group(
     val k = (assignment.values.maxOrNull() ?: 0) + 1
     val owners = windowOwners(e.startsMs, pieces, assignment)
     val seconds = SpeakerClustering.speakerSeconds(speechFrac, owners, k)
+    val spoken = pieces.mapNotNull { piece -> assignment[piece.startMs]?.let { SpeakerTurn(piece.startMs, piece.endMs, it) } }
     // A speaker whose segments contain no window middle has no voice; the registry skips zero-second entries.
-    val centroids = SpeakerClustering.centroids(e.vectors, speechFrac, owners, k).mapIndexed { s, c ->
+    val centroids = SpeakerClustering.centroids(e.startsMs, e.vectors, speechFrac, owners, k, spoken).mapIndexed { s, c ->
         if (seconds[s] > 0.0) c else FloatArray(e.dim)
     }
     return Grouped(pieces, cut, Grouping(assignment, centroids, seconds))

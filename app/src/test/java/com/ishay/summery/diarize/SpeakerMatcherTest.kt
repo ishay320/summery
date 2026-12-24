@@ -2,6 +2,7 @@ package com.ishay.summery.diarize
 
 import com.ishay.summery.domain.SpeakerProfile
 import com.ishay.summery.domain.SpeakerRegistry
+import com.ishay.summery.domain.VoiceSource
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -40,6 +41,29 @@ class SpeakerMatcherTest {
     }
 
     @Test
+    fun anExemplarKeepsItsSourceUntilItIsMergedWithAnother() {
+        val source = VoiceSource(recordingId = 7L, startMs = 100L, endMs = 900L)
+        val kept = Gallery.save(emptyList(), unit(1f, 0f, 0f), 1.0, maxN = 1, source = source)
+        assertEquals(source, kept.single().source)
+        val merged = Gallery.save(kept, unit(0.9f, 0.1f, 0f), 1.0, maxN = 1, source = source)
+        assertNull(merged.single().source)
+    }
+
+    @Test
+    fun savingDropsAStoredExemplarUnlikeTheRest() {
+        val stored = listOf(Gallery.Voice(unit(1f, 0f, 0f), 1.0), Gallery.Voice(unit(0f, 0f, 1f), 2.0))
+        val saved = Gallery.save(stored, unit(0.9f, 0.1f, 0f), 3.0)
+        assertEquals(listOf(1.0, 3.0), saved.map { it.seconds })
+    }
+
+    @Test
+    fun savingNeverDropsTheNewVoice() {
+        val stored = listOf(Gallery.Voice(unit(1f, 0f, 0f), 1.0), Gallery.Voice(unit(0.9f, 0.1f, 0f), 2.0))
+        val saved = Gallery.save(stored, unit(0f, 0f, 1f), 3.0)
+        assertEquals(listOf(1.0, 2.0, 3.0), saved.map { it.seconds })
+    }
+
+    @Test
     fun scoreIsTheHighestCosineOverExemplars() {
         val score = Gallery.score(listOf(unit(1f, 0f, 0f), unit(0f, 1f, 0f)), unit(0f, 1f, 0f))
         assertEquals(1f, score!!, 1e-6f)
@@ -53,12 +77,17 @@ class SpeakerMatcherTest {
     @Test
     fun twoExemplarPersonMatchesEitherExemplar() {
         val profiles = listOf(profile(1L, unit(1f, 0f, 0f), unit(0f, 1f, 0f)), profile(2L, unit(0f, 0f, 1f)))
-        val matched = SpeakerMatcher.matchGallery(
-            profiles,
-            listOf(unit(1f, 0f, 0f), unit(0f, 1f, 0f)),
-            SpeakerRegistry.MATCH_THRESHOLD,
-        )
-        assertArrayEquals(intArrayOf(0, 0), matched)
+        for (voice in listOf(unit(1f, 0f, 0f), unit(0f, 1f, 0f))) {
+            assertArrayEquals(intArrayOf(0), SpeakerMatcher.matchGallery(profiles, listOf(voice), SpeakerRegistry.MATCH_THRESHOLD))
+        }
+    }
+
+    @Test
+    fun unlikeSpeakersOfOneRecordingDoNotShareAPersonEvenWhenBothScoreHigh() {
+        // Each cluster equals one exemplar (score 1.0), but the two clusters are orthogonal: two different voices.
+        val profiles = listOf(profile(1L, unit(1f, 0f, 0f), unit(0f, 1f, 0f)))
+        val matched = SpeakerMatcher.matchGallery(profiles, listOf(unit(1f, 0f, 0f), unit(0f, 1f, 0f)), SpeakerRegistry.MATCH_THRESHOLD)
+        assertArrayEquals(intArrayOf(0, -1), matched)
     }
 
     @Test
