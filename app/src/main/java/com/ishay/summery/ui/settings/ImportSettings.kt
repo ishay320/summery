@@ -35,17 +35,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.R
+import com.ishay.summery.domain.DEFAULT_CALL_NAME_PATTERN
 import com.ishay.summery.domain.AutoProcess
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.Tag
 import com.ishay.summery.ui.common.TagChip
+import com.ishay.summery.ui.library.LibraryOrganizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -153,6 +156,29 @@ fun ImportSettingsScreen(onBack: () -> Unit) {
                         headlineContent = { Text(path) },
                         modifier = Modifier.clickable { addFolder.launch(primaryFolderUri(path)) },
                     )
+                }
+            }
+
+            SectionHeader(stringResource(R.string.imp_name_header))
+            HelperText(stringResource(R.string.imp_name_explain))
+            val invalidPattern = remember(s.callNamePattern) {
+                s.callNamePattern.isNotBlank() && LibraryOrganizer.callRegex(s.callNamePattern) == null
+            }
+            DebouncedTextField(
+                value = s.callNamePattern,
+                onCommit = { pattern -> vm.update { it.copy(callNamePattern = pattern) } },
+                label = stringResource(R.string.imp_name_pattern),
+                modifier = FieldModifier,
+                singleLine = false,
+                supportingText = if (invalidPattern) stringResource(R.string.imp_name_invalid) else null,
+                textDirection = TextDirection.Ltr,
+            )
+            if (s.callNamePattern != DEFAULT_CALL_NAME_PATTERN) {
+                TextButton(
+                    onClick = { vm.update { it.copy(callNamePattern = DEFAULT_CALL_NAME_PATTERN) } },
+                    modifier = FieldModifier,
+                ) {
+                    Text(stringResource(R.string.imp_name_reset))
                 }
             }
 

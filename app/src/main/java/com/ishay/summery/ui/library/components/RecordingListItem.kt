@@ -149,7 +149,7 @@ private fun RecordingCard(
     val recording = entry.recording
     val checkboxDescription = stringResource(
         if (selected) R.string.lib_item_selected else R.string.lib_item_not_selected,
-        entry.name ?: stringResource(R.string.lib_recording),
+        entry.name,
     )
     var menuOpen by remember { mutableStateOf(false) }
     val transcriptBusy = recording.transcriptStatus.busy()
@@ -208,7 +208,7 @@ private fun RecordingCard(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = entry.name ?: stringResource(R.string.lib_recording),
+                        text = entry.name,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

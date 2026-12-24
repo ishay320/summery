@@ -62,6 +62,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val importOnlyCallers = stringPreferencesKey("importOnlyCallers")
         val importIgnoreCallers = stringPreferencesKey("importIgnoreCallers")
         val importProcessing = stringPreferencesKey("importProcessing")
+        val callNamePattern = stringPreferencesKey("callNamePattern")
         val provider = stringPreferencesKey("provider")
         val defaultPresetId = stringPreferencesKey("defaultPresetId")
         val prices = stringPreferencesKey("prices")
@@ -117,6 +118,7 @@ class SettingsRepositoryImpl @Inject constructor(
                     processing = AutoProcess.entries.firstOrNull { it.name == this[Keys.importProcessing] }
                         ?: AutoProcess.FULL,
                 ),
+                callNamePattern = this[Keys.callNamePattern] ?: d.callNamePattern,
             )
         }
 
@@ -149,6 +151,7 @@ class SettingsRepositoryImpl @Inject constructor(
             this[Keys.importOnlyCallers] = s.importRules.onlyCallers.joinToString("\n")
             this[Keys.importIgnoreCallers] = s.importRules.ignoreCallers.joinToString("\n")
             this[Keys.importProcessing] = s.importRules.processing.name
+            this[Keys.callNamePattern] = s.callNamePattern
         }
 
         /** Newline-separated caller list; blank entries dropped. Null when the key is absent. */

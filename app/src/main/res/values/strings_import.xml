@@ -13,6 +13,13 @@
         <item quantity="other">%d folders</item>
     </plurals>
 
+    <!-- Call file names -->
+    <string name="imp_name_header">Caller name from file name</string>
+    <string name="imp_name_explain">A regular expression matched against the file name without its extension. The first ( ) group is the caller\'s name. Later groups are optional and hold the call time in year, month, day, hour, minute, second order.</string>
+    <string name="imp_name_pattern">Call file name pattern</string>
+    <string name="imp_name_invalid">Not a valid pattern with a ( ) group. The default is used.</string>
+    <string name="imp_name_reset">Reset to default</string>
+
     <!-- Import rules -->
     <string name="imp_rules_header">Import rules</string>
     <string name="imp_rules_explain">Recordings that don\'t pass these rules are still imported, but left unprocessed. You can process them later from the recording.</string>

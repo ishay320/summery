@@ -14,6 +14,13 @@
         <item quantity="other">%d תיקיות</item>
     </plurals>
 
+    <!-- Call file names -->
+    <string name="imp_name_header">שם המתקשר מתוך שם הקובץ</string>
+    <string name="imp_name_explain">ביטוי רגולרי שמותאם לשם הקובץ ללא הסיומת. קבוצת ה־( ) הראשונה היא שם המתקשר. הקבוצות הבאות אינן חובה ומכילות את מועד השיחה לפי הסדר: שנה, חודש, יום, שעה, דקה, שנייה.</string>
+    <string name="imp_name_pattern">תבנית שם קובץ של שיחה</string>
+    <string name="imp_name_invalid">זו לא תבנית תקינה עם קבוצת ( ). נעשה שימוש בברירת המחדל.</string>
+    <string name="imp_name_reset">איפוס לברירת המחדל</string>
+
     <!-- Import rules -->
     <string name="imp_rules_header">כללי ייבוא</string>
     <string name="imp_rules_explain">הקלטות שאינן עומדות בכללים עדיין מיובאות, אבל נשארות ללא עיבוד. אפשר לעבד אותן מאוחר יותר מתוך ההקלטה.</string>

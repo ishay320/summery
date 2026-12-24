@@ -56,7 +56,7 @@ class LibraryOrganizerTest {
             rec(2, "הקלטה 31 בפבר׳ 2026 1325") to emptyList(),
         )
         assertEquals(at(2026, 12, 20, 13, 25), lib.entry(1).startMs)
-        assertNull(lib.entry(1).name)
+        assertEquals("הקלטה 20 בדצמ׳ 2026 1325", lib.entry(1).name)
         assertEquals(created, lib.entry(2).startMs)
     }
 
@@ -106,8 +106,20 @@ class LibraryOrganizerTest {
         val e = yossi.entries.single()
         assertTrue(e.namedByVoice)
         assertFalse(e.isCall)
-        assertNull(e.name)
+        assertEquals("Recording 4", e.name)
         assertEquals(listOf(1L, 2L, 3L), lib.unidentified.map { it.recording.id }.sorted())
+    }
+
+    @Test
+    fun customCallPatternGivesCallerAndStartAndInvalidOneFallsBackToDefault() {
+        val library = listOf(rec(1, "Call_Dana_20251224101530"), rec(2, "הקלטת שיחה Noa_251224_101530"))
+        val custom = LibraryOrganizer.organize(library, emptyMap(), zone, "^Call_(.+?)_(\\d{14})$")
+        assertEquals("Dana", custom.entry(1).name)
+        assertEquals(at(2025, 12, 24, 10, 15, 30), custom.entry(1).startMs)
+        assertFalse(custom.entry(2).isCall)
+
+        val invalid = LibraryOrganizer.organize(library, emptyMap(), zone, "Call_(")
+        assertEquals("Noa", invalid.entry(2).name)
     }
 
     @Test

@@ -220,12 +220,13 @@ class LibraryViewModel @Inject constructor(
         _library,
         speakerRegistry.observeRecordingVoices().catch { emit(emptyMap()) }.onStart { emit(emptyMap()) },
         recordingList,
-    ) { library, voices, visible ->
+        settingsRepository.settings.map { it.callNamePattern }.distinctUntilChanged(),
+    ) { library, voices, visible, callPattern ->
         if (visible == null) {
             null
         } else {
             val shown = visible.mapTo(HashSet()) { it.id }
-            val organized = LibraryOrganizer.organize(library, voices, ZoneId.systemDefault())
+            val organized = LibraryOrganizer.organize(library, voices, ZoneId.systemDefault(), callPattern)
             OrganizedLibrary(
                 entries = organized.entries.filter { it.recording.id in shown },
                 people = organized.people

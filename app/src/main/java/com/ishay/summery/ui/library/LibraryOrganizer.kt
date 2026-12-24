@@ -1,5 +1,6 @@
 package com.ishay.summery.ui.library
 
+import com.ishay.summery.domain.DEFAULT_CALL_NAME_PATTERN
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingSource
 import java.time.LocalDateTime
@@ -8,11 +9,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import kotlin.math.abs
 
-/** One recording in the library views. [name] null = show the generic 'Recording' string. [voices] = saved people heard, owner excluded. */
+/** One recording in the library views. [name] = the caller, else the recording's title. [voices] = saved people heard, owner excluded. */
 data class LibraryEntry(
     val recording: Recording,
     val startMs: Long,
-    val name: String?,
+    val name: String,
     val voices: List<String>,
     val namedByVoice: Boolean,
     val duplicate: Boolean,
@@ -29,7 +30,7 @@ data class OrganizedLibrary(val entries: List<LibraryEntry>, val people: List<Pe
  * stored is changed. Pure: no I/O, no Android.
  */
 object LibraryOrganizer {
-    private val CALL = Regex("^הקלטת שיחה (.+?)_(\\d{6})_(\\d{6})$")
+    private val DEFAULT_CALL = Regex(DEFAULT_CALL_NAME_PATTERN)
     private val DATED = Regex("^הקלטה[ _](\\d{1,2})[ _]ב(\\S+?)[ _](\\d{4})[ _](\\d{2}):?(\\d{2})$")
     private val MONTHS = listOf("ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳")
     /** Prefixes of the app's default titles (rec_default_title, rec_recovered_title) in both locales. */
@@ -47,13 +48,24 @@ object LibraryOrganizer {
 
     private const val OWNER_MIN_RECORDINGS = 3
 
+    /** The user's call file name [pattern] compiled; null when it is not a valid regex with a caller group. */
+    fun callRegex(pattern: String): Regex? =
+        runCatching { Regex(pattern) }.getOrNull()?.takeIf { it.toPattern().matcher("").groupCount() >= 1 }
+
     /**
      * [voices]: recording id -> names of the saved people heard in it, including the phone owner (which is detected here).
+     * [callPattern]: see [com.ishay.summery.domain.AppSettings.callNamePattern].
      */
-    fun organize(library: List<Recording>, voices: Map<Long, List<String>>, zone: ZoneId): OrganizedLibrary {
+    fun organize(
+        library: List<Recording>,
+        voices: Map<Long, List<String>>,
+        zone: ZoneId,
+        callPattern: String = DEFAULT_CALL_NAME_PATTERN,
+    ): OrganizedLibrary {
         val owner = owner(library, voices)
         val others = library.associate { r -> r.id to voices[r.id].orEmpty().filter { it != owner }.distinct() }
-        val rows = library.map { parse(it, zone) }
+        val callName = callPattern.takeIf { it.isNotBlank() }?.let(::callRegex) ?: DEFAULT_CALL
+        val rows = library.map { parse(it, zone, callName) }
         val heardNames = library.flatMapTo(HashSet()) { voices[it.id].orEmpty() }
         val aliases = aliases(rows, others, heardNames)
         val duplicates = duplicates(rows)
@@ -69,7 +81,7 @@ object LibraryOrganizer {
             val entry = LibraryEntry(
                 recording = r,
                 startMs = row.startMs,
-                name = if (row.custom) r.title else row.caller,
+                name = if (row.custom) r.title else row.caller ?: r.title,
                 voices = voiceNames,
                 namedByVoice = row.caller == null && voiceNames.isNotEmpty(),
                 duplicate = r.id in duplicates,
@@ -142,20 +154,20 @@ object LibraryOrganizer {
             .mapTo(HashSet()) { it.recording.id }
     }
 
-    private fun parse(r: Recording, zone: ZoneId): Row {
+    private fun parse(r: Recording, zone: ZoneId, callName: Regex): Row {
         val base = r.sourceName?.substringBeforeLast('.')
-        val call = firstMatch(CALL, base, r.title)
+        val call = firstMatch(callName, base, r.title)?.takeIf { it.groupValues[1].isNotBlank() }
         val caller: String?
         val startMs: Long
         if (call != null) {
             caller = call.groupValues[1]
-            startMs = callStart(call.groupValues[2] + call.groupValues[3], zone) ?: r.createdAt
+            startMs = callStart(call.groupValues.drop(2).joinToString(""), zone) ?: r.createdAt
         } else {
             caller = null
             val dated = if (r.source == RecordingSource.MIC) null else firstMatch(DATED, base, r.title)?.takeIf { it.groupValues[2] in MONTHS }
             startMs = dated?.let { datedStart(it.groupValues, zone) } ?: r.createdAt
         }
-        val custom = CALL.find(r.title) == null && DATED.find(r.title) == null &&
+        val custom = callName.find(r.title) == null && DATED.find(r.title) == null &&
             r.title != base && DEFAULT_TITLE_PREFIXES.none { r.title.startsWith(it) }
         return Row(r, caller, startMs, custom)
     }
@@ -164,8 +176,10 @@ object LibraryOrganizer {
     private fun firstMatch(re: Regex, base: String?, title: String) =
         base?.let { re.find(it) } ?: re.find(title)
 
-    /** yyMMddHHmmss in [zone]; null when invalid. */
-    private fun callStart(digits: String, zone: ZoneId): Long? = runCatching {
+    /** [text]'s digits as yyMMddHHmmss or yyyyMMddHHmmss (20xx) in [zone]; null when invalid. */
+    private fun callStart(text: String, zone: ZoneId): Long? = runCatching {
+        var digits = text.filter { it.isDigit() }
+        if (digits.length == 14 && digits.startsWith("20")) digits = digits.substring(2)
         LocalDateTime.parse(digits, CALL_STAMP).atZone(zone).toInstant().toEpochMilli()
     }.getOrNull()
 

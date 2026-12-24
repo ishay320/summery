@@ -208,6 +208,9 @@ data class ImportRules(
     val processing: AutoProcess = AutoProcess.FULL,
 )
 
+/** Default [AppSettings.callNamePattern]: Hebrew Samsung call recordings, `<caller>_yyMMdd_HHmmss`. */
+const val DEFAULT_CALL_NAME_PATTERN = "^הקלטת שיחה (.+?)_(\\d{6})_(\\d{6})$"
+
 data class AppSettings(
     // transcription
     val activeModelId: String? = null,
@@ -225,6 +228,11 @@ data class AppSettings(
     /** Watched folder uri -> id of the summary preset (template) recordings imported from that folder start with ([Recording.presetId]). No entry = the default preset. */
     val watchedFolderPresets: Map<String, String> = emptyMap(),
     val importRules: ImportRules = ImportRules(),
+    /**
+     * Regex for call-recording file names (no extension). Group 1 is the caller; the digits of any later groups are the call start,
+     * year-month-day-hour-minute-second. Blank or invalid = [DEFAULT_CALL_NAME_PATTERN].
+     */
+    val callNamePattern: String = DEFAULT_CALL_NAME_PATTERN,
     // summarization
     val provider: ProviderConfig = ProviderConfig(),
     val defaultPresetId: String = "meeting",
