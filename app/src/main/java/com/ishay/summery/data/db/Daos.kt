@@ -206,6 +206,9 @@ interface SpeakerDao {
     @Query("SELECT * FROM speaker_voices WHERE personId = :personId ORDER BY id")
     suspend fun voicesOf(personId: Long): List<SpeakerVoiceEntity>
 
+    @Query("SELECT * FROM speaker_voices WHERE sourceRecordingId = :recordingId ORDER BY id")
+    suspend fun voicesFrom(recordingId: Long): List<SpeakerVoiceEntity>
+
     @Query("DELETE FROM speaker_voices WHERE personId = :personId")
     suspend fun deleteVoicesOf(personId: Long)
 
@@ -223,6 +226,9 @@ interface SpeakerDao {
 
     @Query("SELECT * FROM segments WHERE recordingId = :recordingId ORDER BY startMs")
     suspend fun segmentsOf(recordingId: Long): List<SegmentEntity>
+
+    @Query("SELECT * FROM segments WHERE recordingId = :recordingId ORDER BY startMs")
+    fun observeSegmentsOf(recordingId: Long): Flow<List<SegmentEntity>>
 
     @Query("SELECT speaker FROM segments WHERE recordingId = :recordingId AND startMs <= :atMs AND endMs > :atMs LIMIT 1")
     suspend fun speakerAt(recordingId: Long, atMs: Long): Int?

@@ -45,8 +45,9 @@ class SpeakerMatcherTest {
         val source = VoiceSource(recordingId = 7L, startMs = 100L, endMs = 900L)
         val kept = Gallery.save(emptyList(), unit(1f, 0f, 0f), 1.0, maxN = 1, source = source)
         assertEquals(source, kept.single().source)
-        val merged = Gallery.save(kept, unit(0.9f, 0.1f, 0f), 1.0, maxN = 1, source = source)
-        assertNull(merged.single().source)
+        val later = VoiceSource(recordingId = 8L, startMs = 0L, endMs = 500L)
+        val merged = Gallery.save(kept, unit(0.9f, 0.1f, 0f), 1.0, maxN = 1, source = later)
+        assertEquals(later, merged.single().source)
     }
 
     @Test

@@ -80,6 +80,17 @@ interface GroupRepository {
     suspend fun setSegmentSpeaker(groupId: Long, startMs: Long, speaker: Int)
     /** Max similarity of [speaker]'s voice (over its parts) to the saved person called [name]; null when none. */
     suspend fun similarityTo(groupId: Long, speaker: Int, name: String): Float?
+
+    /**
+     * Global speaker -> its state over the parts' stored links (see [SpeakerGalleryState]): the person is the first linked part's,
+     * savedHere and hasVoice hold when any part's local speaker does. Re-emits when the parts' links, voices, people, group parts or
+     * the group's speaker names change.
+     */
+    fun observeSpeakers(groupId: Long): Flow<Map<Int, SpeakerGalleryState>>
+    /** Deletes the gallery samples taken from global speaker [speaker] in every part; the speaker keeps its name. Refreshes the group. */
+    suspend fun removeSpeakerVoice(groupId: Long, speaker: Int)
+    /** Names global speaker [speaker] in every part, linking it to the saved person of that name when there is one. Adds no sample. Refreshes the group. */
+    suspend fun linkSpeaker(groupId: Long, speaker: Int, name: String)
 }
 
 /** Impl: data slice. */
@@ -283,14 +294,22 @@ interface SpeakerRegistry {
      * such person are absent. Nothing is written. Re-emits on changes.
      */
     fun observeRecordingVoices(): Flow<Map<Long, List<String>>>
+
+    /**
+     * Stored speaker link of each speaker of [recordingId] (a speaker without a link is absent) -> its [SpeakerGalleryState]. Re-emits
+     * when links, voices, people or the recording's segments change.
+     */
+    fun observeRecordingSpeakers(recordingId: Long): Flow<Map<Int, SpeakerGalleryState>>
     /** Galleries of all saved people (for live matching). */
     suspend fun namedProfiles(): List<SpeakerProfile>
     /** The saved person with this name (trimmed, case-insensitive) or null (for the 'will merge' notice). */
     suspend fun findByName(name: String): SpeakerPerson?
     /**
-     * Saves the voice of [speaker] of [recordingId] under [name]: creates the person or merges the voice into the existing person
-     * with that name; links the speaker to the person and sets its name in that recording's speaker names. Blank name or a speaker
-     * without a stored voice -> IllegalArgumentException.
+     * Saves the voice of [speaker] of [recordingId] under [name], replacing the voice this speaker already has saved: first deletes every
+     * gallery sample taken from this speaker (of any person), a person left with no sample is deleted unless it already has the name
+     * [name] (case-insensitive). Then creates the person or merges the voice into the existing person with that name; links the speaker
+     * to the person and sets its name in that recording's speaker names. Blank name or a speaker without a stored voice ->
+     * IllegalArgumentException.
      */
     suspend fun saveSpeaker(recordingId: Long, speaker: Int, name: String): SaveVoiceResult
     /** Saves a voice sample read aloud ([centroid] unit vector, [seconds] of speech) the same way (creates or merges). */
@@ -301,6 +320,13 @@ interface SpeakerRegistry {
     suspend fun renamePerson(personId: Long, name: String)
     /** Deletes the person and its gallery; links go back to unsaved; the person's name is removed from linked recordings' speaker names. */
     suspend fun deletePerson(personId: Long)
+    /**
+     * Deletes the gallery samples taken from [speaker] of [recordingId] (of any person). A person left with no sample is deleted. The
+     * speaker is unlinked from its person and keeps its name in this recording.
+     */
+    suspend fun removeSpeakerVoice(recordingId: Long, speaker: Int)
+    /** Sets [speaker] of [recordingId] to [name], linking it to the saved person of that name when there is one. Adds no sample. Blank name -> IllegalArgumentException. */
+    suspend fun linkSpeaker(recordingId: Long, speaker: Int, name: String)
     /** Merges the gallery and links of [from] into [into] (names in recordings follow [into]); [from] is deleted. */
     suspend fun mergePeople(from: Long, into: Long)
     /** Gallery exemplars and per-recording appearances of the given saved people, in the order of [personIds] (unknown ids skipped). */

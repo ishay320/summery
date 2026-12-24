@@ -18,6 +18,7 @@ import com.ishay.summery.diarize.Gallery
 import com.ishay.summery.diarize.SpeakerMatcher
 import com.ishay.summery.domain.PersonRecording
 import com.ishay.summery.domain.SaveVoiceResult
+import com.ishay.summery.domain.SpeakerGalleryState
 import com.ishay.summery.domain.SpeakerPerson
 import com.ishay.summery.domain.SpeakerPersonDetail
 import com.ishay.summery.domain.SpeakerProfile
@@ -87,6 +88,16 @@ class SpeakerRegistryImpl @Inject constructor(
             recordingVoices(links, voices, people, parts)
         }.flowOn(Dispatchers.Default)
 
+    override fun observeRecordingSpeakers(recordingId: Long): Flow<Map<Int, SpeakerGalleryState>> =
+        combine(
+            speakers.observeLinks(),
+            speakers.observeVoices(),
+            speakers.observePersonEntities(),
+            speakers.observeSegmentsOf(recordingId),
+        ) { links, voices, people, segments ->
+            recordingSpeakerStates(recordingId, links, voices, people, segments)
+        }.flowOn(Dispatchers.Default)
+
     override suspend fun details(personIds: List<Long>): List<SpeakerPersonDetail> {
         val ids = personIds.distinct()
         if (ids.isEmpty()) return emptyList()
@@ -134,6 +145,9 @@ class SpeakerRegistryImpl @Inject constructor(
         val trimmed = requireName(name)
         return db.withTransaction {
             val link = requireNotNull(speakers.linkOf(recordingId, speaker)) { "Speaker $speaker of recording $recordingId has no voice" }
+            // Resolved before any transcript change: these are the samples this speaker's new voice replaces.
+            val taken = samplesOfSpeaker(recordingId, speaker)
+            deleteSamples(taken, keepName = trimmed)
             val source = speakers.longestSegment(recordingId, speaker)?.let { VoiceSource(recordingId, it.startMs, it.endMs) }
             val saved = saveVoice(trimmed, link.centroid.toFloatArray(), link.seconds, source)
             speakers.setLinkPerson(recordingId, speaker, saved.personId)
@@ -175,13 +189,26 @@ class SpeakerRegistryImpl @Inject constructor(
     }
 
     override suspend fun deletePerson(personId: Long) {
+        db.withTransaction { deletePersonInTx(personId) }
+    }
+
+    override suspend fun removeSpeakerVoice(recordingId: Long, speaker: Int) {
         db.withTransaction {
-            val person = speakers.person(personId) ?: return@withTransaction
-            val links = speakers.linksOfPerson(personId)
-            for (link in links) transcripts.deleteSpeakerNameIfNamed(link.recordingId, link.speaker, person.name)
-            // Voices cascade; links keep their voice but lose the person.
-            speakers.deletePerson(personId)
-            reindexAll(links)
+            val taken = samplesOfSpeaker(recordingId, speaker)
+            // Unlinked before any emptied person goes, so deleting that person does not take this recording's name with it.
+            speakers.setLinkPerson(recordingId, speaker, null)
+            deleteSamples(taken)
+            indexer.reindex(recordingId)
+        }
+    }
+
+    override suspend fun linkSpeaker(recordingId: Long, speaker: Int, name: String) {
+        val trimmed = requireName(name)
+        db.withTransaction {
+            val person = speakers.personNamed(trimmed)
+            speakers.setLinkPerson(recordingId, speaker, person?.id)
+            transcripts.upsertSpeakerName(SpeakerNameEntity(recordingId, speaker, person?.name ?: trimmed))
+            indexer.reindex(recordingId)
         }
     }
 
@@ -260,6 +287,32 @@ class SpeakerRegistryImpl @Inject constructor(
     private suspend fun reindexAll(links: List<SpeakerLinkEntity>) {
         for (recordingId in links.map { it.recordingId }.distinct()) indexer.reindex(recordingId)
     }
+
+    /** Gallery samples taken from [speaker] of [recordingId]: sourced from this recording at a moment that speaker talks. Runs in a transaction. */
+    private suspend fun samplesOfSpeaker(recordingId: Long, speaker: Int): List<SpeakerVoiceEntity> =
+        speakers.voicesFrom(recordingId).filter { sample ->
+            val startMs = sample.sourceStartMs ?: return@filter false
+            speakers.speakerAt(recordingId, startMs) == speaker
+        }
+
+    /** Deletes [samples]; a person left with no sample is deleted, unless it is named [keepName] (case-insensitive). Runs in a transaction. */
+    private suspend fun deleteSamples(samples: List<SpeakerVoiceEntity>, keepName: String? = null) {
+        for (sample in samples) speakers.deleteVoice(sample.id)
+        for (personId in samples.map { it.personId }.distinct()) {
+            val person = speakers.person(personId) ?: continue
+            if (speakers.voicesOf(personId).isEmpty() && !person.name.equals(keepName, ignoreCase = true)) deletePersonInTx(personId)
+        }
+    }
+
+    /** The work of [deletePerson]: the person's names leave its recordings, then the person goes. Runs in a transaction. */
+    private suspend fun deletePersonInTx(personId: Long) {
+        val person = speakers.person(personId) ?: return
+        val links = speakers.linksOfPerson(personId)
+        for (link in links) transcripts.deleteSpeakerNameIfNamed(link.recordingId, link.speaker, person.name)
+        // Voices cascade; links keep their voice but lose the person.
+        speakers.deletePerson(personId)
+        reindexAll(links)
+    }
 }
 
 /**
@@ -287,6 +340,39 @@ private fun recordingVoices(
     }
     return result
 }
+
+/**
+ * State of each stored speaker link of [recordingId]. A link's savedHere: its person holds a gallery sample taken from that speaker here,
+ * i.e. the sample's source is this recording and [segments] put that speaker at the sample's start.
+ */
+private fun recordingSpeakerStates(
+    recordingId: Long,
+    links: List<SpeakerLinkEntity>,
+    voices: List<SpeakerVoiceEntity>,
+    people: List<SpeakerPersonEntity>,
+    segments: List<SegmentEntity>,
+): Map<Int, SpeakerGalleryState> {
+    val nameOf = people.associate { it.id to it.name }
+    val sampledFrom = HashSet<Pair<Long, Int>>()
+    for (voice in voices) {
+        if (voice.sourceRecordingId != recordingId) continue
+        val speaker = speakerIn(segments, voice.sourceStartMs ?: continue) ?: continue
+        sampledFrom += voice.personId to speaker
+    }
+    return links.filter { it.recordingId == recordingId }.associate { link ->
+        val personId = link.personId
+        link.speaker to SpeakerGalleryState(
+            personId = personId,
+            personName = personId?.let { nameOf[it] },
+            savedHere = personId != null && (personId to link.speaker) in sampledFrom,
+            hasVoice = link.seconds > 0.0,
+        )
+    }
+}
+
+/** The speaker talking at [atMs] by [segments] (one recording's, ordered by start); null when none is labelled there. */
+private fun speakerIn(segments: List<SegmentEntity>, atMs: Long): Int? =
+    segments.firstOrNull { atMs >= it.startMs && atMs < it.endMs }?.speaker
 
 /** Names of the people of one recording's speakers, strongest speech first. */
 private fun heardNames(rows: List<SpeakerLinkEntity>, profiles: List<SpeakerProfile>, nameOf: Map<Long, String>): List<String> {

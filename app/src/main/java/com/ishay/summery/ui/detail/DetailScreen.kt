@@ -95,6 +95,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
     val versions by viewModel.versions.collectAsStateWithLifecycle()
     val dictation by viewModel.dictation.collectAsStateWithLifecycle()
     val savedNames by viewModel.savedPersonNames.collectAsStateWithLifecycle()
+    val speakerGallery by viewModel.speakerGallery.collectAsStateWithLifecycle()
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
     val recordingTags by viewModel.recordingTags.collectAsStateWithLifecycle()
     val tagAi by viewModel.tagAi.collectAsStateWithLifecycle()
@@ -153,7 +154,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
     val audioSaveFailed = stringResource(R.string.detail_audio_save_failed)
     val voiceSavedFmt = stringResource(R.string.detail_speaker_voice_saved)
     val voiceMergedFmt = stringResource(R.string.detail_speaker_voice_merged)
-    val voiceFailed = stringResource(R.string.detail_speaker_voice_failed)
+    val undoLabel = stringResource(R.string.detail_speaker_undo)
+    val noVoice = stringResource(R.string.detail_speaker_no_voice)
+    val voiceRemoved = stringResource(R.string.detail_speaker_voice_removed)
     val partsChanged = stringResource(R.string.mergedet_parts_changed)
 
     LaunchedEffect(viewModel) {
@@ -162,12 +165,16 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
             when (event) {
                 is DetailEvent.PickAudioDestination -> saveAudioLauncher.launch(event.fileName)
                 DetailEvent.AudioSaved -> launchSnackbar(scope, snackbar, audioSaved)
-                is DetailEvent.SpeakerVoiceSaved -> launchSnackbar(
-                    scope,
-                    snackbar,
-                    (if (event.merged) voiceMergedFmt else voiceSavedFmt).format(event.name),
-                )
-                DetailEvent.SpeakerVoiceFailed -> launchSnackbar(scope, snackbar, voiceFailed)
+                is DetailEvent.SpeakerVoiceSaved -> scope.launch {
+                    val result = snackbar.showSnackbar(
+                        message = (if (event.merged) voiceMergedFmt else voiceSavedFmt).format(event.name),
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoSpeakerChange()
+                }
+                DetailEvent.SpeakerNoVoiceData -> launchSnackbar(scope, snackbar, noVoice)
+                DetailEvent.SpeakerVoiceRemoved -> launchSnackbar(scope, snackbar, voiceRemoved)
                 DetailEvent.SpeakersMerged -> launchSnackbar(scope, snackbar, speakersMerged)
                 DetailEvent.SubtitleGenerated -> launchSnackbar(scope, snackbar, subtitleDone)
                 is DetailEvent.SubtitleFailed -> launchSnackbar(
@@ -472,8 +479,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
                             offerRegenerate(transcriptUpdated)
                         },
                         onCancelTranscribe = viewModel::cancelTranscription,
-                        onRenameSpeaker = { index, name, saveVoice ->
-                            viewModel.renameSpeaker(index, name, saveVoice)
+                        onAssignSpeaker = viewModel::assignSpeaker,
+                        onNameHereOnly = { index, name ->
+                            viewModel.nameHereOnly(index, name)
                             offerRegenerate(speakerRenamed)
                         },
                         onMergeWithName = { from, into, name, saveVoice ->
@@ -481,15 +489,16 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) 
                         },
                         savedPersonNames = savedNames,
                         onSavedVoiceMatch = viewModel::savedVoiceMatch,
+                        onRankSavedNames = viewModel::rankedSavedNames,
                         onIdentifySpeakers = { viewModel.identifySpeakers() },
                         onCancelSpeakers = viewModel::cancelTranscription,
                         onDismissSpeakersError = viewModel::dismissSpeakersError,
                         speakerProgress = viewModel.speakerProgress,
+                        speakerGallery = speakerGallery,
+                        onRemoveSpeakerVoice = viewModel::removeSpeakerVoice,
                         onPlaySample = viewModel::playSample,
-                        onMergeSpeakers = { from, into ->
-                            viewModel.mergeSpeakers(from, into)
-                            offerRegenerate(speakersUpdated)
-                        },
+                        onStopSample = viewModel::stopSample,
+                        onDeletePerson = viewModel::deleteSavedPerson,
                         onChangeSpeaker = { startMs, speaker ->
                             viewModel.setSegmentSpeaker(startMs, speaker)
                             offerRegenerate(speakersUpdated)

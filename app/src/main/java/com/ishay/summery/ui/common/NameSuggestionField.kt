@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalTextStyle
@@ -19,10 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.roundToInt
 
 enum class NameSuggestionSource { SAVED_VOICE, IN_THIS_TALK }
 
-class NameSuggestion(val name: String, val source: NameSuggestionSource)
+class NameSuggestion(val name: String, val source: NameSuggestionSource, val similarity: Float? = null)
 
 private const val MAX_SHOWN = 6
 
@@ -68,6 +72,7 @@ fun NameSuggestionField(
                             NameSuggestionSource.IN_THIS_TALK -> R.string.ns_source_in_this_talk
                         },
                     )
+                    val secondary = suggestion.similarity?.let { similarityPercent(it) } ?: sourceLabel
                     FilterChip(
                         selected = suggestion.name == value,
                         onClick = {
@@ -75,12 +80,17 @@ fun NameSuggestionField(
                             onSuggestionPicked(suggestion)
                         },
                         label = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(suggestion.name, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    "\u00B7 $sourceLabel",
+                                    suggestion.name,
+                                    modifier = Modifier.alignByBaseline(),
+                                    style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
+                                )
+                                Text(
+                                    secondary,
+                                    modifier = Modifier.alignByBaseline().offset(y = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.outline,
                                 )
                             }
                         },
@@ -89,4 +99,10 @@ fun NameSuggestionField(
             }
         }
     }
+}
+
+/** Locale-formatted whole percentage of a 0..1 similarity, e.g. "85%". */
+private fun similarityPercent(similarity: Float): String {
+    val percent = (similarity * 100).roundToInt().coerceIn(0, 100)
+    return NumberFormat.getPercentInstance(Locale.getDefault()).apply { maximumFractionDigits = 0 }.format(percent / 100.0)
 }

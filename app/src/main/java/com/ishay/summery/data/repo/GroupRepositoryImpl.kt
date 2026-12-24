@@ -15,11 +15,13 @@ import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.SaveVoiceResult
+import com.ishay.summery.domain.SpeakerGalleryState
 import com.ishay.summery.domain.SpeakerRegistry
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.TranscriptRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -223,6 +225,29 @@ class GroupRepositoryImpl @Inject constructor(
         return loaded.targetsOf(speaker).mapNotNull { registry.similarityTo(it.partId, it.local, name) }.maxOrNull()
     }
 
+    override fun observeSpeakers(groupId: Long): Flow<Map<Int, SpeakerGalleryState>> =
+        combine(
+            speakers.observeLinks(),
+            speakers.observeVoices(),
+            speakers.observePersonEntities(),
+            speakers.observeGroupParts(),
+            transcripts.observeSpeakerNames(groupId),
+        ) { _, _, _, _, _ -> }.map { db.withTransaction { speakerStates(groupId) } }
+
+    override suspend fun removeSpeakerVoice(groupId: Long, speaker: Int) {
+        db.withTransaction {
+            load(groupId).targetsOf(speaker).forEach { registry.removeSpeakerVoice(it.partId, it.local) }
+            refresh(groupId)
+        }
+    }
+
+    override suspend fun linkSpeaker(groupId: Long, speaker: Int, name: String) {
+        db.withTransaction {
+            load(groupId).targetsOf(speaker).forEach { registry.linkSpeaker(it.partId, it.local, name) }
+            refresh(groupId)
+        }
+    }
+
     override suspend fun removePart(groupId: Long, partId: Long): Boolean = db.withTransaction {
         if (!isGroup(groupId)) return@withTransaction false
         groups.deleteMembership(groupId, partId)
@@ -274,5 +299,38 @@ class GroupRepositoryImpl @Inject constructor(
     /** Called after a part left [groupId]: a group with fewer than 2 parts is deleted, otherwise it is refreshed. */
     private suspend fun shrink(groupId: Long) {
         if (groups.countParts(groupId) < 2) deleteRow(groupId) else refresh(groupId)
+    }
+
+    /** Global speaker -> state over its parts' stored links (see [SpeakerGalleryState]). Runs in a transaction. */
+    private suspend fun speakerStates(groupId: Long): Map<Int, SpeakerGalleryState> {
+        if (!isGroup(groupId)) return emptyMap()
+        val loaded = load(groupId)
+        val globals = loaded.combined.localToGlobal.flatMap { it.values }.distinct()
+        return globals.associateWith { global ->
+            val states = loaded.targetsOf(global).map { stateOf(it) }
+            val linked = states.firstOrNull { it.personId != null }
+            SpeakerGalleryState(
+                personId = linked?.personId,
+                personName = linked?.personName,
+                savedHere = states.any { it.savedHere },
+                hasVoice = states.any { it.hasVoice },
+            )
+        }
+    }
+
+    /** One part's local speaker, stated as [SpeakerRegistry.observeRecordingSpeakers] does. Runs in a transaction. */
+    private suspend fun stateOf(target: Target): SpeakerGalleryState {
+        val link = speakers.linkOf(target.partId, target.local)
+        val personId = link?.personId
+        val savedHere = personId != null && speakers.voicesOf(personId).any { sample ->
+            sample.sourceRecordingId == target.partId &&
+                sample.sourceStartMs?.let { speakers.speakerAt(target.partId, it) } == target.local
+        }
+        return SpeakerGalleryState(
+            personId = personId,
+            personName = personId?.let { speakers.person(it)?.name },
+            savedHere = savedHere,
+            hasVoice = (link?.seconds ?: 0.0) > 0.0,
+        )
     }
 }

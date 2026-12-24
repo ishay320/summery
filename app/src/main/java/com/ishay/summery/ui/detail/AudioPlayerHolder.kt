@@ -25,6 +25,8 @@ data class PlayerUiState(
     val durationMs: Long = 0,
     val speed: Float = 1f,
     val failed: Boolean = false,
+    val rangeStartMs: Long? = null,
+    val rangeEndMs: Long? = null,
 )
 
 /** One playable file. A group plays its parts back to back, each as one segment. */
@@ -42,6 +44,8 @@ class AudioPlayerHolder(
     private var offsetsMs: List<Long> = emptyList()
     private var ticker: Job? = null
     private var stopAtMs: Long? = null
+    /** Bounds of the range being played; null when not playing a range. */
+    private var activeRange: LongRange? = null
 
     /** Ranges still to play after the one ending at [stopAtMs]. */
     private val queued = ArrayDeque<LongRange>()
@@ -119,6 +123,7 @@ class AudioPlayerHolder(
     fun togglePlay() {
         val p = player ?: return
         if (p.isPlaying) {
+            clearRanges()
             p.pause()
         } else {
             if (p.playbackState == Player.STATE_ENDED) seekGlobal(p, 0)
@@ -127,6 +132,7 @@ class AudioPlayerHolder(
     }
 
     fun pause() {
+        clearRanges()
         player?.pause()
     }
 
@@ -146,6 +152,7 @@ class AudioPlayerHolder(
         val first = ranges.firstOrNull() ?: return
         clearRanges()
         queued.addAll(ranges.subList(1, ranges.size))
+        activeRange = first
         seekGlobal(p, first.first)
         stopAtMs = first.last
         p.play()
@@ -163,6 +170,7 @@ class AudioPlayerHolder(
     private fun clearRanges() {
         stopAtMs = null
         queued.clear()
+        activeRange = null
     }
 
     fun skipBy(deltaMs: Long) {
@@ -213,6 +221,8 @@ class AudioPlayerHolder(
             durationMs = currentDuration(p),
             speed = p.playbackParameters.speed,
             failed = p.playerError != null,
+            rangeStartMs = activeRange?.first,
+            rangeEndMs = activeRange?.last,
         )
     }
 
@@ -225,6 +235,7 @@ class AudioPlayerHolder(
                 if (end != null && p != null && globalPosition(p) >= end) {
                     val next = queued.removeFirstOrNull()
                     stopAtMs = next?.last
+                    activeRange = next
                     if (next == null) p.pause() else seekGlobal(p, next.first)
                 }
                 publish()

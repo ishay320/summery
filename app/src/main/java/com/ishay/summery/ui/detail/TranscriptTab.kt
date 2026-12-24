@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -36,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
 import com.ishay.summery.domain.Segment
+import com.ishay.summery.domain.SpeakerGalleryState
 import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.StageStatus
 import kotlinx.coroutines.flow.StateFlow
@@ -61,16 +66,21 @@ fun TranscriptTab(
     onSeek: (Long) -> Unit,
     onSaveSegment: (startMs: Long, text: String) -> Unit,
     onCancelTranscribe: () -> Unit,
-    onRenameSpeaker: (index: Int, name: String, saveVoice: Boolean) -> Unit,
+    onAssignSpeaker: (index: Int, name: String) -> Unit,
+    onNameHereOnly: (index: Int, name: String) -> Unit,
     onMergeWithName: (from: Int, into: Int, name: String, saveVoice: Boolean) -> Unit,
     savedPersonNames: List<String>,
     onSavedVoiceMatch: suspend (index: Int, name: String) -> SavedVoiceMatch?,
+    onRankSavedNames: suspend (index: Int) -> List<SavedVoiceMatch>,
     onIdentifySpeakers: () -> Unit,
     onCancelSpeakers: () -> Unit,
     onDismissSpeakersError: () -> Unit,
     speakerProgress: StateFlow<SpeakerProgressState?>,
+    speakerGallery: Map<Int, SpeakerGalleryState>,
+    onRemoveSpeakerVoice: (index: Int) -> Unit,
     onPlaySample: (startMs: Long, endMs: Long) -> Unit,
-    onMergeSpeakers: (from: Int, into: Int) -> Unit,
+    onStopSample: () -> Unit,
+    onDeletePerson: (personId: Long) -> Unit,
     onChangeSpeaker: (startMs: Long, speaker: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,12 +92,15 @@ fun TranscriptTab(
 
     var query by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Segment?>(null) }
-    var renamingSpeaker by remember { mutableStateOf<Int?>(null) }
+    var sheetSpeaker by remember { mutableStateOf<Int?>(null) }
     var pendingMerge by remember { mutableStateOf<PendingMerge?>(null) }
-    var showPanel by remember { mutableStateOf(false) }
     var lineMenu by remember { mutableStateOf<Segment?>(null) }
     var changingSpeaker by remember { mutableStateOf<Segment?>(null) }
     val speakerStats = remember(segments) { computeSpeakerStats(segments) }
+    val rankedNames by produceState(savedPersonNames.map { SavedVoiceMatch(it, null) }, sheetSpeaker, savedPersonNames) {
+        val index = sheetSpeaker ?: return@produceState
+        value = onRankSavedNames(index)
+    }
     val partStarts = remember(segments, state.parts) { partHeaderStarts(segments, state.parts) }
     val progress by speakerProgress.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -157,20 +170,25 @@ fun TranscriptTab(
         )
 
         if (speakerStats.isNotEmpty()) {
-            AssistChip(
-                onClick = { showPanel = true },
-                label = { Text(stringResource(R.string.detail_speakers_button, speakerStats.size)) },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-
-        if (state.isGroup) {
-            Text(
-                text = stringResource(R.string.mergedet_transcript_readonly),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            ) {
+                items(speakerStats, key = { it.index }) { stat ->
+                    val name = speakerDisplayName(stat.index, state.speakerNames)
+                    AssistChip(
+                        onClick = { sheetSpeaker = stat.index },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(name)
+                                SpeakerStatusDot(speakerStatus(state.speakerNames[stat.index], speakerGallery[stat.index]))
+                            }
+                        },
+                        leadingIcon = { SpeakerAvatar(stat.index, name) },
+                    )
+                }
+            }
         }
 
         if (segments.isNotEmpty()) {
@@ -226,8 +244,9 @@ fun TranscriptTab(
                             index = speaker,
                             name = state.speakerNames[speaker]?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.detail_speaker_default, speaker + 1),
-                            onClick = { renamingSpeaker = speaker },
+                            onClick = { sheetSpeaker = speaker },
                             modifier = Modifier.padding(start = 16.dp, top = 10.dp),
+                            status = speakerStatus(state.speakerNames[speaker], speakerGallery[speaker]),
                         )
                     }
                     val active = item.index == activeIndex
@@ -292,34 +311,63 @@ fun TranscriptTab(
         }
     }
 
-    renamingSpeaker?.let { index ->
-        RenameSpeakerDialog(
-            initial = state.speakerNames[index].orEmpty(),
+    /** True while [sample] is the range playing now, so the sample button reads Stop. */
+    fun isSamplePlaying(sample: Segment?): Boolean {
+        val p = playing.value
+        return sample != null && p.isPlaying && p.rangeStartMs == sample.startMs && p.rangeEndMs == sample.endMs
+    }
+
+    /** Closes the sheet, stopping its sample first when that sample is what is playing. */
+    fun closeSheet() {
+        if (isSamplePlaying(speakerStats.firstOrNull { it.index == sheetSpeaker }?.sample)) onStopSample()
+        sheetSpeaker = null
+    }
+
+    /** Names speaker [index]; a name that another speaker already has asks to merge first. */
+    fun nameSpeaker(index: Int, name: String, saveVoice: Boolean) {
+        closeSheet()
+        val other = if (name.isBlank()) null else speakerWithName(state.speakerNames, name, index)
+        when {
+            other != null -> pendingMerge = PendingMerge(
+                index = index,
+                other = other,
+                otherName = state.speakerNames.getValue(other),
+                typedName = name,
+                saveVoice = saveVoice,
+            )
+            saveVoice && name.isNotBlank() -> onAssignSpeaker(index, name)
+            else -> onNameHereOnly(index, name)
+        }
+    }
+
+    sheetSpeaker?.let { index ->
+        SpeakerSheet(
+            speaker = index,
+            currentName = state.speakerNames[index],
+            gallery = speakerGallery[index],
+            stats = speakerStats.firstOrNull { it.index == index },
+            canPlay = state.audioAvailable,
             suggestions = speakerNameSuggestions(
-                savedNames = savedPersonNames,
+                savedNames = rankedNames,
                 otherSpeakerNames = state.speakerNames.filterKeys { it != index }.values.toList(),
             ),
-            onDismiss = { renamingSpeaker = null },
-            onOpenAll = {
-                renamingSpeaker = null
-                showPanel = true
-            },
-            onSave = { name, saveVoice ->
-                renamingSpeaker = null
-                val other = speakerWithName(state.speakerNames, name, index)
-                if (other == null) {
-                    onRenameSpeaker(index, name, saveVoice)
-                } else {
-                    pendingMerge = PendingMerge(
-                        index = index,
-                        other = other,
-                        otherName = state.speakerNames.getValue(other),
-                        typedName = name,
-                        saveVoice = saveVoice,
-                    )
-                }
-            },
             onSavedVoiceMatch = { name -> onSavedVoiceMatch(index, name) },
+            onAssign = { name -> nameSpeaker(index, name, saveVoice = true) },
+            onNameHereOnly = { name -> nameSpeaker(index, name, saveVoice = false) },
+            onPlaySample = {
+                speakerStats.firstOrNull { it.index == index }?.sample?.let { onPlaySample(it.startMs, it.endMs) }
+            },
+            samplePlaying = isSamplePlaying(speakerStats.firstOrNull { it.index == index }?.sample),
+            onStopSample = onStopSample,
+            onRemoveRecordingVoice = {
+                closeSheet()
+                onRemoveSpeakerVoice(index)
+            },
+            onDeletePerson = { personId ->
+                closeSheet()
+                onDeletePerson(personId)
+            },
+            onDismiss = { closeSheet() },
         )
     }
 
@@ -333,23 +381,12 @@ fun TranscriptTab(
             },
             onKeepSeparate = {
                 pendingMerge = null
-                onRenameSpeaker(merge.index, merge.typedName, merge.saveVoice)
+                if (merge.saveVoice) onAssignSpeaker(merge.index, merge.typedName) else onNameHereOnly(merge.index, merge.typedName)
             },
             onDismiss = { pendingMerge = null },
         )
     }
 
-    if (showPanel && speakerStats.isNotEmpty()) {
-        SpeakersPanel(
-            stats = speakerStats,
-            names = state.speakerNames,
-            canPlay = state.audioAvailable,
-            onRename = { index, name -> onRenameSpeaker(index, name, false) },
-            onPlaySample = { onPlaySample(it.startMs, it.endMs) },
-            onMerge = onMergeSpeakers,
-            onDismiss = { showPanel = false },
-        )
-    }
 
     changingSpeaker?.let { segment ->
         ChangeSpeakerDialog(

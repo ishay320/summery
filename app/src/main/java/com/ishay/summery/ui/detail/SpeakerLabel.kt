@@ -1,9 +1,7 @@
 package com.ishay.summery.ui.detail
 
 import com.ishay.summery.ui.common.NameSuggestion
-import com.ishay.summery.ui.common.NameSuggestionField
 import com.ishay.summery.ui.common.NameSuggestionSource
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.clickable
@@ -18,14 +16,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +35,6 @@ import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SpeakerStage
 import com.ishay.summery.domain.StageStatus
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 private val SPEAKER_COLORS = listOf(
     Color(0xFF1E88E5), Color(0xFFE53935), Color(0xFF43A047), Color(0xFF8E24AA),
@@ -60,7 +55,7 @@ fun SpeakerAvatar(index: Int, name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SpeakerLabel(index: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SpeakerLabel(index: Int, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, status: SpeakerStatus? = null) {
     val color = speakerColor(index)
     Row(
         modifier
@@ -75,6 +70,7 @@ fun SpeakerLabel(index: Int, name: String, onClick: () -> Unit, modifier: Modifi
             style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Content),
             color = color,
         )
+        if (status != null) SpeakerStatusDot(status)
     }
 }
 
@@ -168,96 +164,17 @@ private fun speakerStageLabel(stage: SpeakerStage): Int = when (stage) {
     SpeakerStage.SAVING -> R.string.detail_speakers_stage_saving
 }
 
-/** Below this similarity a voice does not look like the saved person it would merge into. */
-private const val LOW_SIMILARITY = 0.30f
-
-@Composable
-fun RenameSpeakerDialog(
-    initial: String,
-    suggestions: List<NameSuggestion>,
-    onDismiss: () -> Unit,
-    onOpenAll: () -> Unit,
-    onSave: (name: String, saveVoice: Boolean) -> Unit,
-    onSavedVoiceMatch: suspend (String) -> SavedVoiceMatch?,
-) {
-    var text by remember { mutableStateOf(initial) }
-    var saveVoice by remember { mutableStateOf(false) }
-    var match by remember { mutableStateOf<SavedVoiceMatch?>(null) }
-    val trimmed = text.trim()
-    LaunchedEffect(trimmed, saveVoice) {
-        match = null
-        if (saveVoice && trimmed.isNotEmpty()) {
-            delay(300)
-            match = onSavedVoiceMatch(trimmed)
-        }
-    }
-    val current = match
-    val lowPercent = current?.similarity?.takeIf { it < LOW_SIMILARITY }?.let { (it * 100).roundToInt() }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.detail_speaker_rename_title)) },
-        text = {
-            Column {
-                NameSuggestionField(
-                    value = text,
-                    onValueChange = { text = it },
-                    suggestions = suggestions,
-                    label = stringResource(R.string.detail_speaker_rename_label),
-                    supportingText = { Text(stringResource(R.string.detail_speaker_rename_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    Modifier.fillMaxWidth().clickable { saveVoice = !saveVoice }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.detail_speaker_save_voice),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(checked = saveVoice, onCheckedChange = null)
-                }
-                if (saveVoice && current != null) {
-                    Text(
-                        stringResource(R.string.detail_speaker_merge_notice, current.name),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (saveVoice && current != null && lowPercent != null) {
-                    Text(
-                        stringResource(R.string.detail_speaker_merge_warning, current.name, lowPercent),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                TextButton(onClick = onOpenAll) { Text(stringResource(R.string.detail_speaker_all)) }
-            }
-        },
-        confirmButton = {
-            val label = when {
-                !saveVoice -> R.string.detail_speaker_rename_action
-                lowPercent != null -> R.string.detail_speaker_merge_anyway
-                else -> R.string.detail_speaker_rename_and_save
-            }
-            TextButton(
-                enabled = !saveVoice || trimmed.isNotEmpty(),
-                onClick = { onSave(text, saveVoice) },
-            ) { Text(stringResource(label)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.detail_cancel)) } },
-    )
-}
 
 /** Suggestions for a speaker's name: other speakers of this talk first, then saved people; case-insensitive, no repeats. */
-fun speakerNameSuggestions(savedNames: List<String>, otherSpeakerNames: List<String>): List<NameSuggestion> {
+fun speakerNameSuggestions(savedNames: List<SavedVoiceMatch>, otherSpeakerNames: List<String>): List<NameSuggestion> {
     val seen = HashSet<String>()
     val out = ArrayList<NameSuggestion>()
     for (name in otherSpeakerNames.map { it.trim() }.filter { it.isNotEmpty() }) {
         if (seen.add(name.lowercase())) out += NameSuggestion(name, NameSuggestionSource.IN_THIS_TALK)
     }
-    for (name in savedNames.map { it.trim() }.filter { it.isNotEmpty() }) {
-        if (seen.add(name.lowercase())) out += NameSuggestion(name, NameSuggestionSource.SAVED_VOICE)
+    for (saved in savedNames) {
+        val name = saved.name.trim()
+        if (name.isNotEmpty() && seen.add(name.lowercase())) out += NameSuggestion(name, NameSuggestionSource.SAVED_VOICE, saved.similarity)
     }
     return out
 }

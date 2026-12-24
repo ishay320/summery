@@ -343,6 +343,12 @@ class SpeakerProfile(val personId: Long, val name: String, val voices: List<Floa
 /** Result of saving a voice. [merged] = a saved person with that name already existed and the voice was merged into it; [similarity] = cosine of the new voice to that person's gallery before merging (max over exemplars), null for a new person. */
 data class SaveVoiceResult(val personId: Long, val merged: Boolean, val similarity: Float?)
 
+/**
+ * One stored speaker link of a recording (or a group's global speaker, over its parts): the saved person it is linked to, whether
+ * that person holds a gallery sample taken from this speaker here, and whether the speaker has speech to save as a voice.
+ */
+data class SpeakerGalleryState(val personId: Long?, val personName: String?, val savedHere: Boolean, val hasVoice: Boolean)
+
 /** One recording a saved person was detected in. [seconds] = that speaker's speech in it. */
 class PersonRecording(val recordingId: Long, val title: String, val createdAt: Long, val seconds: Double)
 

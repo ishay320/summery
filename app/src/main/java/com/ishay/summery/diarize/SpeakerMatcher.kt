@@ -8,7 +8,7 @@ import com.ishay.summery.domain.VoiceSource
 internal object Gallery {
     private const val ODD_MIN_COS = 0.3
 
-    /** [source] is where the exemplar was saved from; null when read aloud, unknown, or merged from several. */
+    /** [source] is where the exemplar was saved from; null when read aloud or unknown. A fold keeps the later-added exemplar's source, else the earlier's. */
     class Voice(val centroid: FloatArray, val seconds: Double, val source: VoiceSource? = null)
 
     /**
@@ -41,7 +41,11 @@ internal object Gallery {
             }
             val a = out[bi]
             val b = out[bj]
-            out[bi] = Voice(SpeakerMatcher.combine(listOf(a.centroid, b.centroid), listOf(a.seconds, b.seconds)), a.seconds + b.seconds)
+            out[bi] = Voice(
+                SpeakerMatcher.combine(listOf(a.centroid, b.centroid), listOf(a.seconds, b.seconds)),
+                a.seconds + b.seconds,
+                b.source ?: a.source,
+            )
             out.removeAt(bj)
         }
         return out

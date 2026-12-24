@@ -20,6 +20,7 @@ import com.ishay.summery.domain.Summary
 import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SpeakerRegistry
+import com.ishay.summery.domain.SpeakerGalleryState
 import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.domain.SummaryProgress
 import com.ishay.summery.domain.SummaryRepository
@@ -43,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +130,8 @@ sealed interface DetailEvent {
     data object ShareFailed : DetailEvent
     data object AudioSaveFailed : DetailEvent
     data class SpeakerVoiceSaved(val name: String, val merged: Boolean) : DetailEvent
-    data object SpeakerVoiceFailed : DetailEvent
+    data object SpeakerNoVoiceData : DetailEvent
+    data object SpeakerVoiceRemoved : DetailEvent
     data object SpeakersMerged : DetailEvent
     data object PartsChanged : DetailEvent
     data object GroupDissolved : DetailEvent
@@ -192,6 +196,17 @@ class DetailViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { buildState(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
+
+    /** Speaker links of the open recording or group, by speaker index; drives the speaker chips and labels. */
+    val speakerGallery: StateFlow<Map<Int, SpeakerGalleryState>> = recordingId
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { id ->
+            flow {
+                emitAll(if (isGroupId(id)) groups.observeSpeakers(id) else registry.observeRecordingSpeakers(id))
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val speakerProgress: StateFlow<SpeakerProgressState?> = recordingId
         .filterNotNull()
@@ -478,62 +493,105 @@ class DetailViewModel @Inject constructor(
         withId { recordings.setSpeakersStatus(it, StageStatus.NONE) }
     }
 
+    /** Speaker [index]'s name and gallery link before a change, so [undoSpeakerChange] can restore them. */
+    private data class SpeakerSnapshot(val index: Int, val name: String?, val link: SpeakerGalleryState?)
+
+    private var lastSpeakerChange: SpeakerSnapshot? = null
+
     /**
-     * Blank [name] resets to the default "Speaker N". With [saveVoice] the speaker's voice is also saved as a person under [name]:
-     * created, or merged into the saved person with that name.
+     * Names speaker [index] [name] and adds its voice to the saved people. Does nothing if it is already saved under [name].
+     * Without voice data the name is kept in this recording only. [undoSpeakerChange] reverts the change.
      */
-    fun renameSpeaker(index: Int, name: String, saveVoice: Boolean) {
+    fun assignSpeaker(index: Int, name: String) {
         val trimmed = name.trim()
-        if (!saveVoice) {
-            withId { id ->
-                if (isGroupId(id)) groups.renameSpeaker(id, index, trimmed, false) else transcripts.renameSpeaker(id, index, trimmed)
-            }
-            return
-        }
+        if (trimmed.isEmpty()) return
+        val before = SpeakerSnapshot(index, uiState.value.speakerNames[index], speakerGallery.value[index])
+        if (speakerStatus(before.name, before.link) == SpeakerStatus.SAVED && before.name == trimmed) return
         withId { id ->
-            val event = try {
-                DetailEvent.SpeakerVoiceSaved(trimmed, saveVoiceAs(id, index, trimmed))
+            val merged = try {
+                saveVoiceAs(id, index, trimmed)
             } catch (e: IllegalArgumentException) {
-                DetailEvent.SpeakerVoiceFailed
+                renameWithoutVoice(id, index, trimmed)
+                lastSpeakerChange = null
+                _events.send(DetailEvent.SpeakerNoVoiceData)
+                return@withId
             }
-            _events.send(event)
+            lastSpeakerChange = before
+            _events.send(DetailEvent.SpeakerVoiceSaved(trimmed, merged))
+        }
+    }
+
+    /** Reverts the last [assignSpeaker]: restores the previous name and its gallery link. */
+    fun undoSpeakerChange() {
+        val before = lastSpeakerChange ?: return
+        lastSpeakerChange = null
+        withId { id ->
+            val name = before.name
+            val status = speakerStatus(name, before.link)
+            if (status == SpeakerStatus.SAVED && name != null) {
+                saveVoiceAs(id, before.index, name)
+                return@withId
+            }
+            removeVoice(id, before.index)
+            if (status == SpeakerStatus.RECOGNISED && name != null) {
+                linkSpeakerName(id, before.index, name)
+            } else {
+                renameWithoutVoice(id, before.index, name.orEmpty())
+            }
+        }
+    }
+
+    /**
+     * Names speaker [index] [name] in this recording only: its voice leaves the saved people first. Blank [name] resets it to
+     * the default "Speaker N". For a name of another speaker, the caller merges with saveVoice = false instead.
+     */
+    fun nameHereOnly(index: Int, name: String) {
+        val trimmed = name.trim()
+        withId { id ->
+            removeVoice(id, index)
+            renameWithoutVoice(id, index, trimmed)
         }
     }
 
     /**
      * Merges speaker [from] into speaker [into] of this recording; [name] is the name of [into] and wins. With [saveVoice]
-     * both voices are saved under [name] first; if the first save fails nothing is merged.
+     * both voices are saved under [name] first. Voice data that is missing is skipped: the names still merge.
      */
     fun mergeSpeakersWithName(from: Int, into: Int, name: String, saveVoice: Boolean) {
         val trimmed = name.trim()
         withId { id ->
+            var noVoice = false
+            if (!saveVoice) removeVoice(id, from)
             if (isGroupId(id)) {
                 // One call: renaming renumbers the group's speakers, so [from]/[into] are only valid once.
                 try {
                     groups.mergeSpeakers(id, from, into, trimmed, saveVoice)
                 } catch (e: IllegalArgumentException) {
-                    _events.send(DetailEvent.SpeakerVoiceFailed)
-                    return@withId
+                    groups.mergeSpeakers(id, from, into, trimmed, false)
+                    noVoice = true
                 }
             } else {
                 if (saveVoice) {
                     try {
                         saveVoiceAs(id, from, trimmed)
                     } catch (e: IllegalArgumentException) {
-                        _events.send(DetailEvent.SpeakerVoiceFailed)
-                        return@withId
+                        noVoice = true
                     }
-                    try {
-                        saveVoiceAs(id, into, trimmed)
-                    } catch (e: IllegalArgumentException) {
-                        Log.w("DetailViewModel", "Saving voice of speaker $into failed", e)
+                    if (!noVoice) {
+                        try {
+                            saveVoiceAs(id, into, trimmed)
+                        } catch (e: IllegalArgumentException) {
+                            Log.w("DetailViewModel", "Saving voice of speaker $into failed", e)
+                        }
                     }
                 }
                 transcripts.mergeSpeakers(id, from, into)
             }
             _events.send(DetailEvent.SpeakersMerged)
+            if (noVoice) _events.send(DetailEvent.SpeakerNoVoiceData)
         }
     }
+
 
     /** The saved person named [name] that this speaker's voice would be merged into, with the voice's similarity to them; null if none. */
     suspend fun savedVoiceMatch(index: Int, name: String): SavedVoiceMatch? {
@@ -543,7 +601,16 @@ class DetailViewModel @Inject constructor(
         return SavedVoiceMatch(person.name, similarity)
     }
 
-    fun playSample(startMs: Long, endMs: Long) = player.playRange(startMs, endMs)
+    /** The saved people's names, most similar to speaker [index]'s voice first; names with no voice data last. */
+    suspend fun rankedSavedNames(index: Int): List<SavedVoiceMatch> {
+        val names = savedPersonNames.value
+        val id = recordingId.value ?: return names.map { SavedVoiceMatch(it, null) }
+        val group = isGroupId(id)
+        return names
+            .map { name -> SavedVoiceMatch(name, if (group) groups.similarityTo(id, index, name) else registry.similarityTo(id, index, name)) }
+            .sortedByDescending { it.similarity ?: Float.NEGATIVE_INFINITY }
+    }
+
 
     fun setSegmentSpeaker(startMs: Long, speaker: Int) {
         withId {
@@ -556,10 +623,37 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun mergeSpeakers(from: Int, into: Int) {
+    /** Removes speaker [index]'s voice from the saved people; the speaker keeps its name in this recording. */
+    fun removeSpeakerVoice(index: Int) {
         withId { id ->
-            if (isGroupId(id)) groups.mergeSpeakers(id, from, into, null) else transcripts.mergeSpeakers(id, from, into)
+            removeVoice(id, index)
+            _events.send(DetailEvent.SpeakerVoiceRemoved)
         }
+    }
+
+    /** Deletes the saved person [personId] with all of their voice samples. */
+    fun deleteSavedPerson(personId: Long) {
+        withId { id ->
+            registry.deletePerson(personId)
+            // The group's combined names are a copy of its parts'.
+            if (isGroupId(id)) groups.refresh(id)
+        }
+    }
+
+    fun playSample(startMs: Long, endMs: Long) = player.playRange(startMs, endMs)
+
+    fun stopSample() = player.pause()
+
+    private suspend fun removeVoice(id: Long, index: Int) {
+        if (isGroupId(id)) groups.removeSpeakerVoice(id, index) else registry.removeSpeakerVoice(id, index)
+    }
+
+    private suspend fun linkSpeakerName(id: Long, index: Int, name: String) {
+        if (isGroupId(id)) groups.linkSpeaker(id, index, name) else registry.linkSpeaker(id, index, name)
+    }
+
+    private suspend fun renameWithoutVoice(id: Long, index: Int, name: String) {
+        if (isGroupId(id)) groups.renameSpeaker(id, index, name, false) else transcripts.renameSpeaker(id, index, name)
     }
 
     private suspend fun isGroupId(id: Long): Boolean = recordings.get(id)?.source == RecordingSource.GROUP

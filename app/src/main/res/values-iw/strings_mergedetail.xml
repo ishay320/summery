@@ -15,6 +15,5 @@
     <string name="mergedet_menu_delete_all">מחק קבוצה וכל החלקים</string>
     <string name="mergedet_delete_all_title">למחוק את הקבוצה וכל החלקים?</string>
     <string name="mergedet_delete_all_message">הקבוצה וכל ההקלטות שבה, יחד עם השמע שלהן, יימחקו לצמיתות.</string>
-    <string name="mergedet_transcript_readonly">הטקסט לקריאה בלבד כאן; ערכו אותו בהקלטת החלק. ניתן לשנות דוברים כאן.</string>
     <string name="mergedet_group_no_transcript_body">לחלקים אין תמליל עדיין. סיכום יתמלל אותם קודם.</string>
 </resources>
