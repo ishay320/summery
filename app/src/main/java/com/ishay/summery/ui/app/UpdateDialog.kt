@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
+import com.ishay.summery.ui.detail.MarkdownView
 
 @Composable
 fun UpdateDialog(
@@ -42,9 +43,8 @@ fun UpdateDialog(
                 }
                 if (update.notes.isNotBlank()) {
                     Text(stringResource(R.string.upd_notes_title), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = update.notes,
-                        style = MaterialTheme.typography.bodySmall,
+                    MarkdownView(
+                        markdown = update.notes,
                         modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
                     )
                 }
