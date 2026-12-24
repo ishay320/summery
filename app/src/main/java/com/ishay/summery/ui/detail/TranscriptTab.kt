@@ -88,6 +88,7 @@ fun TranscriptTab(
     var lineMenu by remember { mutableStateOf<Segment?>(null) }
     var changingSpeaker by remember { mutableStateOf<Segment?>(null) }
     val speakerStats = remember(segments) { computeSpeakerStats(segments) }
+    val partStarts = remember(segments, state.parts) { partHeaderStarts(segments, state.parts) }
     val progress by speakerProgress.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val playing = playerState.collectAsStateWithLifecycle()
@@ -149,17 +150,26 @@ fun TranscriptTab(
             status = recording.speakersStatus,
             progress = progress,
             error = recording.error,
-            canRetry = state.audioAvailable && segments.isNotEmpty(),
+            canRetry = state.audioAvailable && segments.isNotEmpty() && !state.isGroup,
             onCancel = onCancelSpeakers,
             onRetry = onIdentifySpeakers,
             onDismiss = onDismissSpeakersError,
         )
 
-        if (speakerStats.isNotEmpty()) {
+        if (speakerStats.isNotEmpty() && !state.isGroup) {
             AssistChip(
                 onClick = { showPanel = true },
                 label = { Text(stringResource(R.string.detail_speakers_button, speakerStats.size)) },
                 modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+
+        if (state.isGroup) {
+            Text(
+                text = stringResource(R.string.mergedet_transcript_readonly),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
 
@@ -203,6 +213,11 @@ fun TranscriptTab(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 itemsIndexed(visible) { position, item ->
                     val segment = item.value
+                    partStarts
+                        .filter { (start, _) -> item.index >= start && (position == 0 || visible[position - 1].index < start) }
+                        .forEach { (_, number) ->
+                            PartHeader(number = number + 1, title = state.parts[number].title, modifier = Modifier.padding(top = 10.dp))
+                        }
                     val speaker = segment.speaker
                     val previous = segments.getOrNull(item.index - 1)?.speaker
                     val contiguous = position > 0 && visible[position - 1].index == item.index - 1
@@ -211,7 +226,7 @@ fun TranscriptTab(
                             index = speaker,
                             name = state.speakerNames[speaker]?.takeIf { it.isNotBlank() }
                                 ?: stringResource(R.string.detail_speaker_default, speaker + 1),
-                            onClick = { renamingSpeaker = speaker },
+                            onClick = { if (!state.isGroup) renamingSpeaker = speaker },
                             modifier = Modifier.padding(start = 16.dp, top = 10.dp),
                         )
                     }
@@ -226,7 +241,7 @@ fun TranscriptTab(
                             .fillMaxWidth()
                             .combinedClickable(
                                 onClick = { onSeek(segment.startMs) },
-                                onLongClick = { if (speakerStats.isEmpty()) editing = segment else lineMenu = segment },
+                                onLongClick = { if (!state.isGroup) if (speakerStats.isEmpty()) editing = segment else lineMenu = segment },
                             )
                             .background(rowColor)
                             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -249,8 +264,10 @@ fun TranscriptTab(
                             style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = { editing = segment }) {
-                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.detail_edit_segment))
+                        if (!state.isGroup) {
+                            IconButton(onClick = { editing = segment }) {
+                                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.detail_edit_segment))
+                            }
                         }
                     }
                     DropdownMenu(expanded = lineMenu == segment, onDismissRequest = { lineMenu = null }) {

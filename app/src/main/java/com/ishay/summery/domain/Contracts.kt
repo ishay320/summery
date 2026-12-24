@@ -31,8 +31,39 @@ interface RecordingRepository {
     suspend fun setSubtitle(id: Long, subtitle: String?)
     /** Deletes row + transcript + summary + audio file. */
     suspend fun delete(id: Long)
-    /** Full-text search over title, transcript and summary. Empty query = observeAll(). */
+    /** Full-text search over title, transcript and summary, without recordings that are part of a group. Empty query = observeLibrary(). */
     fun search(query: String): Flow<List<Recording>>
+    /** What the library lists: all recordings except parts of a group. [observeAll] still returns parts. */
+    fun observeLibrary(): Flow<List<Recording>>
+}
+
+/**
+ * Impl: data slice (data/repo/GroupRepositoryImpl, table group_parts). A group is a [Recording] with source GROUP whose transcript and
+ * speaker names are a stored COPY of its parts' transcripts (times shifted by the durations of the earlier parts, speakers unified).
+ * The parts keep all their own data. Deleting the group row ([RecordingRepository.delete]) = "separate": parts reappear.
+ */
+interface GroupRepository {
+    /** Parts in playback order; empty when [groupId] is not a group. Re-emits when membership or a part changes. */
+    fun observeParts(groupId: Long): Flow<List<Recording>>
+    suspend fun parts(groupId: Long): List<Recording>
+    /** group recording id -> number of parts, for library badges. */
+    fun observePartCounts(): Flow<Map<Long, Int>>
+    /**
+     * Creates a group from [ids] (>= 2 after expansion). An id that is a group contributes its parts; if exactly one id is a group it is
+     * reused (title/presetId applied to it), other groups in [ids] are deleted. Parts are ordered as given in [ids]. Tags of the parts
+     * are added to the group. Does NOT require transcripts and does not build the transcript. Returns the group id.
+     */
+    suspend fun merge(ids: List<Long>, title: String, presetId: String?): Long
+    /**
+     * Rebuilds the group's transcript and speaker names from its parts and sets durationMs, transcriptStatus (DONE when every part
+     * has a DONE transcript, else NONE) and speakersStatus. Returns true when the stored text/speakers changed and a summary already
+     * exists (it is stale).
+     */
+    suspend fun refresh(groupId: Long): Boolean
+    /** Removes one part and refreshes the group. When fewer than 2 parts would remain the group is deleted; returns false then. */
+    suspend fun removePart(groupId: Long, partId: Long): Boolean
+    /** Deletes the group AND all its parts (audio included). */
+    suspend fun deleteWithParts(groupId: Long)
 }
 
 /** Impl: data slice. */
@@ -311,6 +342,8 @@ interface Pipeline {
     fun cancel(recordingId: Long)
     /** Runs speaker identification only (needs a transcript). Honors settings; chains nothing else. */
     fun identifySpeakers(recordingId: Long)
+    /** For a group: transcribes parts lacking a DONE transcript, refreshes the group, then summarizes it. */
+    fun mergeSummarize(groupId: Long)
 }
 
 /** Impl: pipeline slice. Markdown export + system share. */

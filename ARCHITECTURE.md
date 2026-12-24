@@ -177,3 +177,8 @@ Tapping Update downloads the release `.apk` and opens the Android installer (use
 - UI: `ui/common/TagChip`; library badges (max 3 + N) and a filter chip bar (AND of selected tags, done in `LibraryViewModel`); tag picker sheet in the detail screen; `ui/settings/TagsSettings` (manage tags) and a tag picker per watched folder in Import settings.
 - AI tags in the detail tag sheet: `Summarizer.generateTags` (tags-only call, applies `setLlmTags`) and `Summarizer.suggestTags` (up to 6 NEW names from the summary + existing tag names, stored only when the user selects them). Library selection menu: "Summarize again" and "Re-tag" (`generateSubtitle` per recording, sequential).
 - Templates: `AppSettings.watchedFolderPresets` (folder uri -> preset id) sets `Recording.presetId` at import (a new folder defaults to the Call tag + `phone_call`). The library record bar picks the template of the NEXT recording: `RecorderController.start(presetId)` -> `RecordingService` -> `Recording.presetId`; the choice resets after each start.
+
+## Merged recordings (DB v17)
+- A group is a `recordings` row with source `GROUP` and empty `audioPath`; `group_parts` (groupId, recordingId, position; a recording is in at most one group) links the parts. Contract: `GroupRepository`, `RecordingRepository.observeLibrary`, `Pipeline.mergeSummarize`.
+- The group's transcript and speaker names are a stored copy built by `GroupTranscript.combine` (speakers unified by name, else stored voice), rebuilt by `refresh` when the group is opened. It is read-only in the UI; edit the part.
+- "Separate" deletes only the group row. Deleting a part removes it from its group; a group with fewer than 2 parts is dissolved.

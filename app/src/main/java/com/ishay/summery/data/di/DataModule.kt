@@ -22,6 +22,7 @@ import com.ishay.summery.data.db.MIGRATION_12_13
 import com.ishay.summery.data.db.MIGRATION_13_14
 import com.ishay.summery.data.db.MIGRATION_14_15
 import com.ishay.summery.data.db.MIGRATION_15_16
+import com.ishay.summery.data.db.MIGRATION_16_17
 import com.ishay.summery.data.db.RecordingDao
 import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.SummaryNoteDao
@@ -33,6 +34,7 @@ import com.ishay.summery.data.db.TagDao
 import com.ishay.summery.data.feedback.FirestoreFeedbackRepository
 import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
 import com.ishay.summery.data.repo.RecordingRepositoryImpl
+import com.ishay.summery.data.repo.GroupRepositoryImpl
 import com.ishay.summery.data.repo.SpeakerRegistryImpl
 import com.ishay.summery.data.repo.SummaryNoteRepositoryImpl
 import com.ishay.summery.data.repo.SummaryRepositoryImpl
@@ -44,6 +46,7 @@ import com.ishay.summery.data.repo.TaskSyncStoreImpl
 import com.ishay.summery.data.settings.SettingsRepositoryImpl
 import com.ishay.summery.data.update.GitHubUpdateChecker
 import com.ishay.summery.domain.FeedbackRepository
+import com.ishay.summery.domain.GroupRepository
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
@@ -77,6 +80,7 @@ annotation class PresetsStore
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
     @Binds abstract fun recordings(impl: RecordingRepositoryImpl): RecordingRepository
+    @Binds abstract fun groups(impl: GroupRepositoryImpl): GroupRepository
     @Binds abstract fun transcripts(impl: TranscriptRepositoryImpl): TranscriptRepository
     @Binds abstract fun speakerRegistry(impl: SpeakerRegistryImpl): SpeakerRegistry
     @Binds abstract fun summaries(impl: SummaryRepositoryImpl): SummaryRepository
@@ -94,7 +98,7 @@ abstract class DataModule {
         @Provides @Singleton
         fun database(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "summery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                 .build()
 
         @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()

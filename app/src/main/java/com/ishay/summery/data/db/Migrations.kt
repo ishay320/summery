@@ -242,6 +242,16 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
+/** v16 -> v17: a group is several recordings merged into one item; each recording is part of at most one group. */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `group_parts` (`groupId` INTEGER NOT NULL, `recordingId` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`groupId`, `recordingId`), FOREIGN KEY(`groupId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_group_parts_recordingId` ON `group_parts` (`recordingId`)")
+    }
+}
+
 /** Gallery per named person (v12 data): enrolled sample first, then each linked voice, folded by [Gallery.add]. */
 private fun galleriesOf(db: SupportSQLiteDatabase): Map<Long, List<Gallery.Voice>> {
     val galleries = LinkedHashMap<Long, List<Gallery.Voice>>()

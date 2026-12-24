@@ -13,6 +13,9 @@ interface RecordingDao {
     @Query("SELECT * FROM recordings ORDER BY createdAt DESC, id DESC")
     fun observeAll(): Flow<List<RecordingEntity>>
 
+    @Query("SELECT * FROM recordings WHERE id NOT IN (SELECT recordingId FROM group_parts) ORDER BY createdAt DESC, id DESC")
+    fun observeLibrary(): Flow<List<RecordingEntity>>
+
     @Query("SELECT * FROM recordings WHERE id = :id")
     fun observe(id: Long): Flow<RecordingEntity?>
 
@@ -59,6 +62,7 @@ interface RecordingDao {
     @Query(
         "SELECT * FROM recordings WHERE id IN " +
             "(SELECT rowid FROM recordings_fts WHERE recordings_fts MATCH :match) " +
+            "AND id NOT IN (SELECT recordingId FROM group_parts) " +
             "ORDER BY createdAt DESC, id DESC",
     )
     fun search(match: String): Flow<List<RecordingEntity>>

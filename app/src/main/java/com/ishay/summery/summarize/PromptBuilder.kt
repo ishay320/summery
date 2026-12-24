@@ -2,8 +2,10 @@ package com.ishay.summery.summarize
 
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
+import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.Segment
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -72,6 +74,9 @@ class PromptBuilder @Inject constructor(
         const val SPEAKER_HINT =
             "Lines start with the speaker name; attribute statements, decisions and tasks to the right speaker."
 
+        const val GROUP_HINT =
+            "The parts are separate sessions of the same topic; give one combined summary across all of them."
+
         fun hasSpeakers(segments: List<Segment>): Boolean = segments.any { it.speaker != null }
 
         /** [base] plus [SPEAKER_HINT] when the transcript text carries speaker labels. */
@@ -93,6 +98,24 @@ class PromptBuilder @Inject constructor(
                 }
                 "[${formatClock(s.startMs)}] $label$text"
             }
+
+        /**
+         * Transcript of a group: every part's lines under a `## Part i of n: title (date, mm:ss)` header. A segment belongs to the
+         * part whose timeline span (cumulative durations of the earlier parts) contains its start; the last part takes the rest.
+         */
+        fun formatGroupParts(parts: List<Recording>, segments: List<Segment>, speakerNames: Map<Int, String>?): List<String> {
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+            val lines = ArrayList<String>()
+            var startMs = 0L
+            parts.forEachIndexed { i, part ->
+                val endMs = if (i == parts.lastIndex) Long.MAX_VALUE else startMs + part.durationMs
+                lines += "## Part ${i + 1} of ${parts.size}: ${part.title} " +
+                    "(${dateFormat.format(Date(part.createdAt))}, ${formatClock(part.durationMs)})"
+                lines += formatTranscript(segments.filter { it.startMs >= startMs && it.startMs < endMs }, speakerNames)
+                startMs = endMs
+            }
+            return lines
+        }
 
         fun formatClock(ms: Long): String {
             val totalSeconds = (ms.coerceAtLeast(0) / 1000)

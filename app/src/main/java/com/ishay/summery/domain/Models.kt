@@ -5,7 +5,8 @@ package com.ishay.summery.domain
  * if something is missing, message the manager (or work around it inside your own package).
  */
 
-enum class RecordingSource { MIC, IMPORT }
+/** GROUP = several recordings merged into one item (see [GroupRepository]); it has no audio file (audioPath is ""). */
+enum class RecordingSource { MIC, IMPORT, GROUP }
 
 enum class StageStatus { NONE, QUEUED, RUNNING, DONE, FAILED }
 

@@ -52,6 +52,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import com.ishay.summery.R
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingSource
@@ -84,6 +87,7 @@ fun RecordingListItem(
     modifier: Modifier = Modifier,
     tags: List<Tag> = emptyList(),
     onTagClick: (Tag) -> Unit = {},
+    partCount: Int? = null,
 ) {
     val requestDelete by rememberUpdatedState { actions.onDelete(recording) }
     val dismissState = rememberSwipeToDismissBoxState(
@@ -122,7 +126,7 @@ fun RecordingListItem(
             }
         },
         content = {
-            RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress, tags, onTagClick)
+            RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress, tags, onTagClick, partCount)
         },
     )
 }
@@ -138,6 +142,7 @@ private fun RecordingCard(
     speakerProgress: Float?,
     tags: List<Tag>,
     onTagClick: (Tag) -> Unit,
+    partCount: Int?,
 ) {
     val context = LocalContext.current
     val checkboxDescription = stringResource(
@@ -147,6 +152,11 @@ private fun RecordingCard(
     var menuOpen by remember { mutableStateOf(false) }
     val transcriptBusy = recording.transcriptStatus.busy()
     val summaryBusy = recording.summaryStatus.busy()
+    val summarizable = if (recording.source == RecordingSource.GROUP) {
+        !transcriptBusy
+    } else {
+        recording.transcriptStatus == StageStatus.DONE
+    }
     val failed = recording.transcriptStatus == StageStatus.FAILED || recording.summaryStatus == StageStatus.FAILED
 
     Card(
@@ -187,7 +197,6 @@ private fun RecordingCard(
                         },
                     )
                 } else {
-                    val isMic = recording.source == RecordingSource.MIC
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -195,9 +204,17 @@ private fun RecordingCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isMic) LibraryIcons.Mic else LibraryIcons.FileDownload,
+                            imageVector = when (recording.source) {
+                                RecordingSource.MIC -> LibraryIcons.Mic
+                                RecordingSource.IMPORT -> LibraryIcons.FileDownload
+                                RecordingSource.GROUP -> MergeIcon
+                            },
                             contentDescription = stringResource(
-                                if (isMic) R.string.lib_source_mic else R.string.lib_source_import,
+                                when (recording.source) {
+                                    RecordingSource.MIC -> R.string.lib_source_mic
+                                    RecordingSource.IMPORT -> R.string.lib_source_import
+                                    RecordingSource.GROUP -> R.string.merge_source_group
+                                },
                             ),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(22.dp),
@@ -236,6 +253,16 @@ private fun RecordingCard(
                         (speakersEnabled && recording.transcriptStatus == StageStatus.DONE)
                     ) {
                         SpeakersChip(recording.speakersStatus, speakerProgress)
+                    }
+                    if (partCount != null) {
+                        Text(
+                            text = context.resources.getQuantityString(R.plurals.merge_parts_badge, partCount, partCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
                     }
                 }
                 if (tags.isNotEmpty()) {
@@ -290,19 +317,21 @@ private fun RecordingCard(
                             actions.onRename(recording)
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.lib_menu_retranscribe)) },
-                        leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                        enabled = !transcriptBusy && !summaryBusy,
-                        onClick = {
-                            menuOpen = false
-                            actions.onRetranscribe(recording)
-                        },
-                    )
+                    if (recording.source != RecordingSource.GROUP) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.lib_menu_retranscribe)) },
+                            leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                            enabled = !transcriptBusy && !summaryBusy,
+                            onClick = {
+                                menuOpen = false
+                                actions.onRetranscribe(recording)
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.lib_menu_summarize)) },
                         leadingIcon = { Icon(LibraryIcons.Notes, contentDescription = null) },
-                        enabled = recording.transcriptStatus == StageStatus.DONE && !summaryBusy,
+                        enabled = summarizable && !summaryBusy,
                         onClick = {
                             menuOpen = false
                             actions.onSummarize(recording)
@@ -329,4 +358,17 @@ private fun RecordingCard(
             }
         }
     }
+}
+
+private val MergeIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Merge",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = PathParser().parsePathString("M6,4h2v4.5l4,3.5 4,-3.5V4h2v5.5l-6,5.25V20h-2v-5.25L6,9.5z").toNodes(),
+        fill = SolidColor(Color.Black),
+    ).build()
 }

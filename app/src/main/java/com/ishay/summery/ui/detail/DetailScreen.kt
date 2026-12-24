@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ishay.summery.R
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.Recording
 import com.ishay.summery.ui.common.TagChip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -81,7 +82,7 @@ private const val ASK_TAB = 2
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
+fun DetailScreen(recordingId: Long, onBack: () -> Unit, onOpenRecording: (Long) -> Unit) {
     val viewModel: DetailViewModel = hiltViewModel()
     LaunchedEffect(recordingId) { viewModel.bind(recordingId) }
 
@@ -114,6 +115,9 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     var showTasks by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showTagSheet by rememberSaveable { mutableStateOf(false) }
+    var showSeparate by remember { mutableStateOf(false) }
+    var showDeleteAll by remember { mutableStateOf(false) }
+    var removingPart by remember { mutableStateOf<Recording?>(null) }
 
     val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(state.notFound) { if (state.notFound) currentOnBack() }
@@ -150,6 +154,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
     val voiceSavedFmt = stringResource(R.string.detail_speaker_voice_saved)
     val voiceMergedFmt = stringResource(R.string.detail_speaker_voice_merged)
     val voiceFailed = stringResource(R.string.detail_speaker_voice_failed)
+    val partsChanged = stringResource(R.string.mergedet_parts_changed)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -199,6 +204,15 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                 }
 
                 DetailEvent.ShareFailed -> launchSnackbar(scope, snackbar, shareFailed)
+                DetailEvent.PartsChanged -> scope.launch {
+                    val result = snackbar.showSnackbar(
+                        message = partsChanged,
+                        actionLabel = regenerateLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.regenerate()
+                }
+                DetailEvent.GroupDissolved -> currentOnBack()
             }
         }
     }
@@ -282,17 +296,19 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                                 showSubtitle = true
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.detail_menu_retranscribe)) },
-                            enabled = state.audioAvailable,
-                            onClick = {
-                                menuOpen = false
-                                showRetranscribe = true
-                            },
-                        )
+                        if (!state.isGroup) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.detail_menu_retranscribe)) },
+                                enabled = state.audioAvailable,
+                                onClick = {
+                                    menuOpen = false
+                                    showRetranscribe = true
+                                },
+                            )
+                        }
                         val speakersBusy = recording?.speakersStatus == StageStatus.QUEUED ||
                             recording?.speakersStatus == StageStatus.RUNNING
-                        if (state.diarizationEnabled && hasSegments && state.audioAvailable) {
+                        if (state.diarizationEnabled && hasSegments && state.audioAvailable && !state.isGroup) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.detail_menu_identify_speakers)) },
                                 enabled = !speakersBusy,
@@ -302,7 +318,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                                 },
                             )
                         }
-                        if (hasSpeakers) {
+                        if (hasSpeakers && !state.isGroup) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.detail_menu_remove_speakers)) },
                                 enabled = !speakersBusy,
@@ -312,13 +328,30 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
                                 },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.detail_menu_delete), color = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                menuOpen = false
-                                showDelete = true
-                            },
-                        )
+                        if (state.isGroup) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mergedet_menu_separate)) },
+                                onClick = {
+                                    menuOpen = false
+                                    showSeparate = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mergedet_menu_delete_all), color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    menuOpen = false
+                                    showDeleteAll = true
+                                },
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.detail_menu_delete), color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    menuOpen = false
+                                    showDelete = true
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -354,6 +387,13 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             }
         } else {
             Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+                if (state.isGroup) {
+                    GroupParts(
+                        parts = state.parts,
+                        onOpen = onOpenRecording,
+                        onRemove = { removingPart = it },
+                    )
+                }
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -464,7 +504,7 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
         ShareSheet(
             format = format,
             hasSummary = state.summary != null,
-            audioAvailable = state.audioAvailable,
+            audioAvailable = state.audioAvailable && !state.isGroup,
             exporting = exporting,
             onFormat = viewModel::setShareFormat,
             onShare = viewModel::share,
@@ -503,6 +543,42 @@ fun DetailScreen(recordingId: Long, onBack: () -> Unit) {
             onConfirm = {
                 showDelete = false
                 viewModel.delete()
+            },
+        )
+    }
+    if (showSeparate) {
+        ConfirmDialog(
+            title = stringResource(R.string.mergedet_separate_title),
+            message = stringResource(R.string.mergedet_separate_message),
+            confirmLabel = stringResource(R.string.mergedet_menu_separate),
+            onDismiss = { showSeparate = false },
+            onConfirm = {
+                showSeparate = false
+                viewModel.delete()
+            },
+        )
+    }
+    if (showDeleteAll) {
+        ConfirmDialog(
+            title = stringResource(R.string.mergedet_delete_all_title),
+            message = stringResource(R.string.mergedet_delete_all_message),
+            confirmLabel = stringResource(R.string.mergedet_menu_delete_all),
+            onDismiss = { showDeleteAll = false },
+            onConfirm = {
+                showDeleteAll = false
+                viewModel.deleteWithParts()
+            },
+        )
+    }
+    removingPart?.let { part ->
+        ConfirmDialog(
+            title = stringResource(R.string.mergedet_part_remove_title),
+            message = stringResource(R.string.mergedet_part_remove_message),
+            confirmLabel = stringResource(R.string.mergedet_part_remove_confirm),
+            onDismiss = { removingPart = null },
+            onConfirm = {
+                removingPart = null
+                viewModel.removePart(part.id)
             },
         )
     }

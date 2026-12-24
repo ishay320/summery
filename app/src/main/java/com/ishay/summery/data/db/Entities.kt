@@ -282,3 +282,19 @@ data class RecordingTagEntity(
     val source: String,
     @ColumnInfo(defaultValue = "0") val suppressed: Boolean,
 )
+
+/** A recording that is a part of a group (see [com.ishay.summery.domain.GroupRepository]). A recording is part of at most one group. */
+@Entity(
+    tableName = "group_parts",
+    primaryKeys = ["groupId", "recordingId"],
+    foreignKeys = [
+        ForeignKey(entity = RecordingEntity::class, parentColumns = ["id"], childColumns = ["groupId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = RecordingEntity::class, parentColumns = ["id"], childColumns = ["recordingId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index(value = ["recordingId"], unique = true)],
+)
+data class GroupPartEntity(
+    val groupId: Long,
+    val recordingId: Long,
+    val position: Int,
+)

@@ -7,10 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.domain.ChatMessage
 import com.ishay.summery.domain.Exporter
+import com.ishay.summery.domain.GroupRepository
 import com.ishay.summery.domain.Pipeline
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.RecordingRepository
 import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
@@ -76,9 +78,22 @@ data class DetailUiState(
     val speakerNames: Map<Int, String> = emptyMap(),
     /** App language code (e.g. "he"), used for voice input of summary notes. */
     val language: String = "he",
+    /** Parts of a group in play order; empty for a plain recording. */
+    val parts: List<Recording> = emptyList(),
 ) {
     val notFound: Boolean get() = loaded && recording == null
-    val audioPath: String? get() = recording?.audioPath?.takeIf { audioAvailable }
+    val isGroup: Boolean get() = recording?.source == RecordingSource.GROUP
+
+    /** What the player plays: the file, or a group's parts back to back. Empty when audio is unavailable. */
+    val playbackSegments: List<AudioSegment>
+        get() {
+            val r = recording ?: return emptyList()
+            return when {
+                !audioAvailable -> emptyList()
+                r.source == RecordingSource.GROUP -> parts.map { AudioSegment(it.audioPath, it.durationMs) }
+                else -> listOf(AudioSegment(r.audioPath, r.durationMs))
+            }
+        }
 }
 
 /** [messages] ends with the pending/failed user question while [waiting] or [error] is set. */
@@ -114,9 +129,13 @@ sealed interface DetailEvent {
     data class SpeakerVoiceSaved(val name: String, val merged: Boolean) : DetailEvent
     data object SpeakerVoiceFailed : DetailEvent
     data object SpeakersMerged : DetailEvent
+    data object PartsChanged : DetailEvent
+    data object GroupDissolved : DetailEvent
 }
 
 private data class RecordingSnapshot(val recording: Recording?, val audioAvailable: Boolean)
+
+private data class PartsSnapshot(val parts: List<Recording>, val audioAvailable: Boolean)
 
 /** State of the AI tag buttons in the tag picker. [suggestions] are new tag names proposed by the LLM. */
 data class TagAiState(val busy: Boolean = false, val suggestions: List<String> = emptyList(), val error: String? = null)
@@ -141,6 +160,7 @@ class DetailViewModel @Inject constructor(
     private val transcriptChat: TranscriptChat,
     private val registry: SpeakerRegistry,
     private val tagRepository: TagRepository,
+    private val groups: GroupRepository,
 ) : ViewModel() {
 
     private val recordingId = MutableStateFlow<Long?>(null)
@@ -220,11 +240,9 @@ class DetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             uiState
-                .map { it.audioPath to (it.recording?.durationMs ?: 0L) }
+                .map { it.playbackSegments }
                 .distinctUntilChanged()
-                .collect { (path, durationMs) ->
-                    if (path == null) player.unload() else player.load(path, durationMs)
-                }
+                .collect { segments -> if (segments.isEmpty()) player.unload() else player.load(segments) }
         }
     }
 
@@ -232,19 +250,25 @@ class DetailViewModel @Inject constructor(
         val recording = combine(recordings.observe(id), audioRecheck) { r, _ -> r }
             .map { r -> RecordingSnapshot(r, r != null && File(r.audioPath).exists()) }
             .flowOn(Dispatchers.IO)
+        val parts = combine(groups.observeParts(id), audioRecheck) { list, _ -> list }
+            .map { list -> PartsSnapshot(list, list.isNotEmpty() && list.all { File(it.audioPath).exists() }) }
+            .flowOn(Dispatchers.IO)
         val base = combine(
             recording,
             transcripts.observe(id),
             summaries.observe(id),
             usage.observeTotalsForRecording(id),
-        ) { r, t, s, u ->
+            parts,
+        ) { r, t, s, u, p ->
+            val isGroup = r.recording?.source == RecordingSource.GROUP
             DetailUiState(
                 loaded = true,
                 recording = r.recording,
-                audioAvailable = r.audioAvailable,
+                audioAvailable = if (isGroup) p.audioAvailable else r.audioAvailable,
                 transcript = t,
                 summary = s,
                 usage = u,
+                parts = p.parts,
             )
         }
         return combine(
@@ -271,6 +295,11 @@ class DetailViewModel @Inject constructor(
 
     fun bind(id: Long) {
         recordingId.value = id
+        viewModelScope.launch {
+            if (recordings.get(id)?.source == RecordingSource.GROUP && groups.refresh(id)) {
+                _events.send(DetailEvent.PartsChanged)
+            }
+        }
     }
 
     fun recheckAudio() {
@@ -295,11 +324,37 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    /** Removes [partId] from the group; the part returns to the library. */
+    fun removePart(partId: Long) {
+        withId { id ->
+            if (!groups.removePart(id, partId)) {
+                _events.send(DetailEvent.GroupDissolved)
+            } else if (summaries.get(id) != null) {
+                _events.send(DetailEvent.PartsChanged)
+            }
+        }
+    }
+
+    /** Deletes the group together with all its parts. */
+    fun deleteWithParts() {
+        withId {
+            player.unload()
+            pipeline.cancel(it)
+            groups.deleteWithParts(it)
+        }
+    }
+
     fun summarize(presetId: String?) {
         withId { id ->
+            val group = recordings.get(id)?.takeIf { it.source == RecordingSource.GROUP }
+            if (group != null && presetId != null) recordings.update(group.copy(presetId = presetId))
             recordings.setSummaryStatus(id, StageStatus.QUEUED)
             try {
-                pipeline.summarize(id, presetId)
+                if (group != null) {
+                    pipeline.mergeSummarize(id)
+                } else {
+                    pipeline.summarize(id, presetId)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

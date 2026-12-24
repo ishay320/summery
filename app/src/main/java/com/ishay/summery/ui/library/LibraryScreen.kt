@@ -70,6 +70,7 @@ import com.ishay.summery.R
 import com.ishay.summery.domain.AppUpdate
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.ui.app.Permissions
 import com.ishay.summery.ui.app.UpdateDialog
 import com.ishay.summery.ui.app.UpdateUiState
@@ -112,6 +113,8 @@ fun LibraryScreen(
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val tagAssignments by viewModel.tagAssignments.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    val partCounts by viewModel.partCounts.collectAsStateWithLifecycle()
+    val mergeReady by viewModel.mergeReady.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val selecting = selection.isNotEmpty()
@@ -122,6 +125,7 @@ fun LibraryScreen(
     var renaming by remember { mutableStateOf<Recording?>(null) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    var merging by remember { mutableStateOf<List<Recording>?>(null) }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -159,6 +163,7 @@ fun LibraryScreen(
                 }
                 is LibraryEvent.ShareNothing -> context.getString(R.string.lib_batch_share_nothing)
                 is LibraryEvent.ShareFailed -> context.getString(R.string.lib_batch_share_failed, event.message ?: unknown)
+                is LibraryEvent.MergeFailed -> context.getString(R.string.merge_failed, event.message ?: unknown)
                 is LibraryEvent.ShareReady -> {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/markdown"
@@ -235,7 +240,7 @@ fun LibraryScreen(
             onOpen = { onOpenRecording(it.id) },
             onRename = { renaming = it },
             onRetranscribe = { viewModel.retranscribe(it.id) },
-            onSummarize = { viewModel.summarize(it.id) },
+            onSummarize = { viewModel.summarize(it) },
             onCancel = { viewModel.cancel(it.id) },
             onDelete = { pendingDelete = it },
             onToggleSelect = { viewModel.toggleSelected(it.id) },
@@ -250,6 +255,8 @@ fun LibraryScreen(
                     onClose = viewModel::clearSelection,
                     onSelectAll = { viewModel.selectAll(recordings.orEmpty().map { it.id }) },
                     onSummarize = viewModel::summarizeSelected,
+                    onMerge = { merging = viewModel.selectedForMerge() },
+                    mergeEnabled = mergeReady,
                     onRetag = viewModel::retagSelected,
                     onShare = viewModel::shareSelected,
                     onTranscribe = { batchConfirm = BatchConfirm.TRANSCRIBE },
@@ -368,6 +375,7 @@ fun LibraryScreen(
                                 speakerProgress = speakerProgress[recording.id]?.fraction,
                                 tags = tagAssignments[recording.id].orEmpty(),
                                 onTagClick = { viewModel.toggleTagFilter(it.id) },
+                                partCount = partCounts[recording.id],
                             )
                         }
                     }
@@ -407,7 +415,11 @@ fun LibraryScreen(
             text = {
                 Text(
                     if (kind == BatchConfirm.DELETE) {
-                        stringResource(R.string.lib_batch_delete_body, count)
+                        if (viewModel.selectedForMerge().any { it.source == RecordingSource.GROUP }) {
+                            stringResource(R.string.merge_batch_delete_group_body, count)
+                        } else {
+                            stringResource(R.string.lib_batch_delete_body, count)
+                        }
                     } else {
                         stringResource(R.string.lib_batch_transcribe_body, count)
                     },
@@ -435,7 +447,15 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.lib_delete_title)) },
-            text = { Text(stringResource(R.string.lib_delete_body, target.title)) },
+            text = {
+                Text(
+                    if (target.source == RecordingSource.GROUP) {
+                        stringResource(R.string.merge_delete_group_body, target.title)
+                    } else {
+                        stringResource(R.string.lib_delete_body, target.title)
+                    },
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(target.id)
@@ -473,6 +493,19 @@ fun LibraryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.lib_dialog_cancel)) }
+            },
+        )
+    }
+
+    merging?.let { targets ->
+        MergeDialog(
+            recordings = targets,
+            presets = presets,
+            defaultPresetId = defaultPresetId,
+            onDismiss = { merging = null },
+            onConfirm = { ids, title, presetId ->
+                merging = null
+                viewModel.mergeSelected(ids, title, presetId)
             },
         )
     }
@@ -644,6 +677,8 @@ private fun SelectionTopBar(
     onTranscribe: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit,
+    onMerge: () -> Unit,
+    mergeEnabled: Boolean,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val resources = LocalContext.current.resources
@@ -671,6 +706,14 @@ private fun SelectionTopBar(
                         onClick = {
                             menuOpen = false
                             onSummarize()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.merge_menu)) },
+                        enabled = mergeEnabled,
+                        onClick = {
+                            menuOpen = false
+                            onMerge()
                         },
                     )
                     DropdownMenuItem(

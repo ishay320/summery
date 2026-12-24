@@ -22,8 +22,9 @@ import androidx.room.TypeConverters
         RecordingFtsEntity::class,
         TagEntity::class,
         RecordingTagEntity::class,
+        GroupPartEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -37,4 +38,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun usageDao(): UsageDao
     abstract fun taskDao(): TaskDao
     abstract fun tagDao(): TagDao
+    abstract fun groupDao(): GroupDao
 }

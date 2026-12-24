@@ -131,6 +131,20 @@ class PipelineImpl @Inject constructor(
         }
     }
 
+    override fun mergeSummarize(groupId: Long) {
+        scope.launch {
+            val s = settingsRepository.current()
+            recordings.setSummaryStatus(groupId, StageStatus.QUEUED)
+            var chain = workManager.beginUniqueWork(
+                summarizeName(groupId),
+                ExistingWorkPolicy.REPLACE,
+                request<MergeWorker>(idData(groupId), heavyConstraints(s)),
+            )
+            if (s.notifyOnDone) chain = chain.then(request<NotifyWorker>(idData(groupId)))
+            chain.enqueue()
+        }
+    }
+
     private fun diarizationConfigured(s: AppSettings): Boolean =
         s.diarization.enabled && s.diarization.embeddingModelId != null
 

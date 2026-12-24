@@ -114,7 +114,11 @@ fun AppNavHost(
                 deepLinks = listOf(navDeepLink { uriPattern = "summery://recording/{${Routes.ARG_ID}}" }),
             ) { entry ->
                 val id = entry.arguments?.getLong(Routes.ARG_ID) ?: return@composable
-                DetailScreen(recordingId = id, onBack = { navController.navigateUp() })
+                DetailScreen(
+                    recordingId = id,
+                    onBack = { navController.navigateUp() },
+                    onOpenRecording = { navController.navigate(Routes.detail(it)) },
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onBack = { navController.navigateUp() })

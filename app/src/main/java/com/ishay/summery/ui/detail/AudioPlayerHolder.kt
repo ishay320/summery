@@ -27,14 +27,19 @@ data class PlayerUiState(
     val failed: Boolean = false,
 )
 
+/** One playable file. A group plays its parts back to back, each as one segment. */
+data class AudioSegment(val path: String, val durationMs: Long)
+
 /** Owns one ExoPlayer. All methods must be called on the main thread; [scope] must be main-bound. */
 class AudioPlayerHolder(
     private val context: Context,
     private val scope: CoroutineScope,
 ) {
     private var player: ExoPlayer? = null
-    private var loadedPath: String? = null
-    private var fallbackDurationMs = 0L
+    private var loaded: List<AudioSegment> = emptyList()
+
+    /** Global start offset of each segment in the combined timeline. */
+    private var offsetsMs: List<Long> = emptyList()
     private var ticker: Job? = null
     private var stopAtMs: Long? = null
 
@@ -57,13 +62,18 @@ class AudioPlayerHolder(
             reason: Int,
         ) = publish()
 
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = publish()
+
         override fun onPlayerError(error: PlaybackException) = publish()
     }
 
-    fun load(path: String, fallbackDuration: Long) {
-        fallbackDurationMs = fallbackDuration
+    fun load(segments: List<AudioSegment>) {
+        if (segments.isEmpty()) {
+            unload()
+            return
+        }
         val existing = player
-        if (existing != null && loadedPath == path) {
+        if (existing != null && loaded == segments) {
             publish()
             return
         }
@@ -81,9 +91,10 @@ class AudioPlayerHolder(
                 it.addListener(listener)
                 player = it
             }
-        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
+        p.setMediaItems(segments.map { MediaItem.fromUri(Uri.fromFile(File(it.path))) })
         p.prepare()
-        loadedPath = path
+        loaded = segments
+        offsetsMs = segments.runningFold(0L) { acc, s -> acc + s.durationMs }.dropLast(1)
         publish()
     }
 
@@ -95,7 +106,8 @@ class AudioPlayerHolder(
             it.release()
         }
         player = null
-        loadedPath = null
+        loaded = emptyList()
+        offsetsMs = emptyList()
         _state.value = PlayerUiState()
     }
 
@@ -106,7 +118,7 @@ class AudioPlayerHolder(
         if (p.isPlaying) {
             p.pause()
         } else {
-            if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
+            if (p.playbackState == Player.STATE_ENDED) seekGlobal(p, 0)
             p.play()
         }
     }
@@ -118,14 +130,14 @@ class AudioPlayerHolder(
     fun seekTo(positionMs: Long) {
         val p = player ?: return
         stopAtMs = null
-        p.seekTo(positionMs.coerceAtLeast(0))
+        seekGlobal(p, positionMs)
         publish()
     }
 
     /** Plays [startMs]..[endMs] then pauses. */
     fun playRange(startMs: Long, endMs: Long) {
         val p = player ?: return
-        p.seekTo(startMs.coerceAtLeast(0))
+        seekGlobal(p, startMs)
         stopAtMs = endMs
         p.play()
         publish()
@@ -134,7 +146,7 @@ class AudioPlayerHolder(
     fun seekAndPlay(positionMs: Long) {
         val p = player ?: return
         stopAtMs = null
-        p.seekTo(positionMs.coerceAtLeast(0))
+        seekGlobal(p, positionMs)
         p.play()
         publish()
     }
@@ -142,7 +154,7 @@ class AudioPlayerHolder(
     fun skipBy(deltaMs: Long) {
         val p = player ?: return
         val duration = currentDuration(p)
-        var target = p.currentPosition + deltaMs
+        var target = globalPosition(p) + deltaMs
         if (duration > 0) target = target.coerceAtMost(duration)
         seekTo(target)
     }
@@ -151,15 +163,39 @@ class AudioPlayerHolder(
         player?.setPlaybackSpeed(speed)
     }
 
+    private fun isPlaylist(): Boolean = loaded.size > 1
+
     private fun currentDuration(p: ExoPlayer): Long =
-        p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: fallbackDurationMs
+        if (isPlaylist()) {
+            loaded.sumOf { it.durationMs }
+        } else {
+            p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: loaded.firstOrNull()?.durationMs ?: 0L
+        }
+
+    /** Position on the combined timeline: the segment's offset plus its local position. */
+    private fun globalPosition(p: ExoPlayer): Long {
+        val local = p.currentPosition.coerceAtLeast(0)
+        if (!isPlaylist()) return local
+        return offsetsMs.getOrElse(p.currentMediaItemIndex) { 0L } + local
+    }
+
+    /** Seeks to [positionMs] on the combined timeline, mapping it into the right segment. */
+    private fun seekGlobal(p: ExoPlayer, positionMs: Long) {
+        val target = positionMs.coerceAtLeast(0)
+        if (!isPlaylist()) {
+            p.seekTo(target)
+            return
+        }
+        val index = offsetsMs.indexOfLast { it <= target }.coerceAtLeast(0)
+        p.seekTo(index, target - offsetsMs[index])
+    }
 
     private fun publish() {
         val p = player ?: return
         _state.value = PlayerUiState(
             available = true,
             isPlaying = p.isPlaying,
-            positionMs = p.currentPosition.coerceAtLeast(0),
+            positionMs = globalPosition(p),
             durationMs = currentDuration(p),
             speed = p.playbackParameters.speed,
             failed = p.playerError != null,
@@ -172,7 +208,7 @@ class AudioPlayerHolder(
             while (isActive) {
                 val end = stopAtMs
                 val p = player
-                if (end != null && p != null && p.currentPosition >= end) {
+                if (end != null && p != null && globalPosition(p) >= end) {
                     stopAtMs = null
                     p.pause()
                 }

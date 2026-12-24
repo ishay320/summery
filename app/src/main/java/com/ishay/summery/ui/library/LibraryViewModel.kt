@@ -17,6 +17,8 @@ import com.ishay.summery.domain.ProviderType
 import com.ishay.summery.domain.RecorderController
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
+import com.ishay.summery.domain.GroupRepository
+import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SpeakerProgress
 import com.ishay.summery.domain.RecordingImporter
@@ -70,6 +72,7 @@ sealed interface LibraryEvent {
     data class ShareReady(val uri: Uri, val shared: Int, val skippedNoSummary: Int) : LibraryEvent
     data object ShareNothing : LibraryEvent
     data class ShareFailed(val message: String?) : LibraryEvent
+    data class MergeFailed(val message: String?) : LibraryEvent
 }
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -77,6 +80,7 @@ sealed interface LibraryEvent {
 class LibraryViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val recordings: RecordingRepository,
+    private val groupRepository: GroupRepository,
     private val recorder: RecorderController,
     private val importer: RecordingImporter,
     private val pipeline: Pipeline,
@@ -99,7 +103,7 @@ class LibraryViewModel @Inject constructor(
         .distinctUntilChanged()
         .debounce { if (it.isEmpty()) 0L else 250L }
         .flatMapLatest { q ->
-            val source: Flow<List<Recording>> = if (q.isEmpty()) recordings.observeAll() else recordings.search(q)
+            val source: Flow<List<Recording>> = if (q.isEmpty()) recordings.observeLibrary() else recordings.search(q)
             source.catch { emit(emptyList()) }
         }
 
@@ -108,6 +112,10 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val tagAssignments: StateFlow<Map<Long, List<Tag>>> = tagRepository.observeAssignments()
+        .catch { emit(emptyMap()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val partCounts: StateFlow<Map<Long, Int>> = groupRepository.observePartCounts()
         .catch { emit(emptyMap()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -190,13 +198,20 @@ class LibraryViewModel @Inject constructor(
     private val _selected = MutableStateFlow<Set<Long>>(emptySet())
     val selection: StateFlow<Set<Long>> = _selected.asStateFlow()
 
-    /** Unfiltered snapshot (search does not hide selected rows from batch actions). */
-    private var allRecordings: List<Recording> = emptyList()
+    /** Unfiltered library snapshot (search does not hide selected rows from batch actions). */
+    private val _library = MutableStateFlow<List<Recording>>(emptyList())
+
+    /** Merge needs at least two selected recordings, none of them transcribing or summarizing. */
+    val mergeReady: StateFlow<Boolean> = combine(_library, _selected) { library, ids ->
+        val picked = library.filter { it.id in ids }
+        picked.size >= 2 && picked.none { it.transcriptBusy() || it.summaryBusy() }
+    }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
         viewModelScope.launch {
-            recordings.observeAll().catch { emit(emptyList()) }.collect { list ->
-                allRecordings = list
+            recordings.observeLibrary().catch { emit(emptyList()) }.collect { list ->
+                _library.value = list
                 val ids = list.mapTo(HashSet()) { it.id }
                 _selected.update { current -> if (current.all { it in ids }) current else current.filterTo(HashSet()) { it in ids } }
             }
@@ -287,7 +302,9 @@ class LibraryViewModel @Inject constructor(
 
     fun retranscribe(id: Long) = pipeline.transcribe(id)
 
-    fun summarize(id: Long) = pipeline.summarize(id, null)
+    /** Summary of a group goes through the merge pipeline (transcribes missing parts first). */
+    fun summarize(recording: Recording) =
+        if (recording.source == RecordingSource.GROUP) pipeline.mergeSummarize(recording.id) else pipeline.summarize(recording.id, null)
 
     fun cancel(id: Long) = pipeline.cancel(id)
 
@@ -305,10 +322,33 @@ class LibraryViewModel @Inject constructor(
         _selected.value = emptySet()
     }
 
+    /** The selected recordings, for the merge dialog. */
+    fun selectedForMerge(): List<Recording> {
+        val ids = _selected.value
+        return _library.value.filter { it.id in ids }
+    }
+
+    /** Merges the selected recordings into one group (playback order = [orderedIds]), then summarizes it. */
+    fun mergeSelected(orderedIds: List<Long>, title: String, presetId: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        _selected.value = emptySet()
+        viewModelScope.launch {
+            try {
+                val groupId = groupRepository.merge(orderedIds, trimmed, presetId)
+                pipeline.mergeSummarize(groupId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.trySend(LibraryEvent.MergeFailed(e.message))
+            }
+        }
+    }
+
     private fun takeSelected(): List<Recording> {
         val ids = _selected.value
         _selected.value = emptySet()
-        return allRecordings.filter { it.id in ids }
+        return _library.value.filter { it.id in ids }
     }
 
     private fun Recording.transcriptBusy() = transcriptStatus.busy()
@@ -322,6 +362,13 @@ class LibraryViewModel @Inject constructor(
         var busy = 0
         for (r in targets) {
             when {
+                r.source == RecordingSource.GROUP -> when {
+                    r.summaryBusy() || r.transcriptBusy() -> busy++
+                    else -> {
+                        pipeline.mergeSummarize(r.id)
+                        started++
+                    }
+                }
                 r.transcriptStatus != StageStatus.DONE -> noTranscript++
                 r.summaryBusy() -> busy++
                 else -> {
@@ -365,7 +412,7 @@ class LibraryViewModel @Inject constructor(
         var started = 0
         var busy = 0
         for (r in targets) {
-            if (r.transcriptBusy() || r.summaryBusy()) {
+            if (r.source == RecordingSource.GROUP || r.transcriptBusy() || r.summaryBusy()) {
                 busy++
             } else {
                 pipeline.transcribe(r.id)

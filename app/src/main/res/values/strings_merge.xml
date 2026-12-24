@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_menu">Merge</string>
+    <string name="merge_dialog_title">Merge recordings</string>
+    <string name="merge_title_label">Title</string>
+    <string name="merge_order_label">Order (oldest first)</string>
+    <string name="merge_move_up">Move up</string>
+    <string name="merge_move_down">Move down</string>
+    <string name="merge_template_label">Summary template</string>
+    <string name="merge_confirm">Merge &amp; summarize</string>
+    <string name="merge_failed">Merge failed: %1$s</string>
+    <string name="merge_source_group">Merged group</string>
+    <plurals name="merge_parts_badge">
+        <item quantity="one">%d part</item>
+        <item quantity="other">%d parts</item>
+    </plurals>
+    <string name="merge_delete_group_body">\"%1$s\" is a merged group. Its transcript copy and summary are deleted; the original recordings are kept and return to the library.</string>
+    <string name="merge_batch_delete_group_body">Recordings to delete: %1$d. Merged groups lose their transcript copy and summary, but their original recordings are kept and return to the library. Other recordings are removed permanently.</string>
+</resources>

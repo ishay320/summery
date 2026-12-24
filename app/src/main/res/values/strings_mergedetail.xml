@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mergedet_parts_title">Parts (%1$d)</string>
+    <string name="mergedet_parts_expand">Show parts</string>
+    <string name="mergedet_parts_collapse">Hide parts</string>
+    <string name="mergedet_part_remove">Remove from group</string>
+    <string name="mergedet_part_header">Part %1$d · %2$s</string>
+    <string name="mergedet_parts_changed">Parts changed</string>
+    <string name="mergedet_part_remove_title">Remove this part?</string>
+    <string name="mergedet_part_remove_message">It returns to the library. The group transcript is rebuilt; regenerate the summary to update it.</string>
+    <string name="mergedet_part_remove_confirm">Remove</string>
+    <string name="mergedet_menu_separate">Separate group</string>
+    <string name="mergedet_separate_title">Separate the group?</string>
+    <string name="mergedet_separate_message">The recordings return to the library. The group\'s summary and notes are deleted.</string>
+    <string name="mergedet_menu_delete_all">Delete group and all parts</string>
+    <string name="mergedet_delete_all_title">Delete the group and all parts?</string>
+    <string name="mergedet_delete_all_message">The group and every recording in it, with their audio, are deleted for good.</string>
+    <string name="mergedet_transcript_readonly">Read-only: edit text and speakers in the part recording.</string>
+    <string name="mergedet_group_no_transcript_body">The parts have no transcript yet. Summarize transcribes them first.</string>
+</resources>

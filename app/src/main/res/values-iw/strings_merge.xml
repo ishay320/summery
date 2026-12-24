@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_menu">מיזוג</string>
+    <string name="merge_dialog_title">מיזוג הקלטות</string>
+    <string name="merge_title_label">כותרת</string>
+    <string name="merge_order_label">סדר (מהישנה לחדשה)</string>
+    <string name="merge_move_up">הזז למעלה</string>
+    <string name="merge_move_down">הזז למטה</string>
+    <string name="merge_template_label">תבנית סיכום</string>
+    <string name="merge_confirm">מיזוג וסיכום</string>
+    <string name="merge_failed">המיזוג נכשל: %1$s</string>
+    <string name="merge_source_group">קבוצה ממוזגת</string>
+    <plurals name="merge_parts_badge">
+        <item quantity="one">חלק אחד</item>
+        <item quantity="two">%d חלקים</item>
+        <item quantity="many">%d חלקים</item>
+        <item quantity="other">%d חלקים</item>
+    </plurals>
+    <string name="merge_delete_group_body">\"%1$s\" היא קבוצה ממוזגת. עותק התמלול והסיכום שלה יימחקו; ההקלטות המקוריות נשמרות וחוזרות לספרייה.</string>
+    <string name="merge_batch_delete_group_body">הקלטות למחיקה: %1$d. לקבוצות ממוזגות יימחקו עותק התמלול והסיכום, אך ההקלטות המקוריות נשמרות וחוזרות לספרייה. שאר ההקלטות יימחקו לצמיתות.</string>
+</resources>

@@ -104,7 +104,7 @@ fun SummaryTab(
                 message = recording.error,
                 isError = true,
             ) {
-                if (state.audioAvailable) {
+                if (state.audioAvailable && !state.isGroup) {
                     Button(onClick = onTranscribe) { Text(stringResource(R.string.detail_retry)) }
                 }
             }
@@ -112,10 +112,14 @@ fun SummaryTab(
             StatusCard(
                 title = stringResource(R.string.detail_no_transcript_title),
                 message = stringResource(
-                    if (state.audioAvailable) R.string.detail_no_transcript_body else R.string.detail_audio_missing,
+                    when {
+                        !state.audioAvailable -> R.string.detail_audio_missing
+                        state.isGroup -> R.string.mergedet_group_no_transcript_body
+                        else -> R.string.detail_no_transcript_body
+                    },
                 ),
             ) {
-                if (state.audioAvailable) {
+                if (state.audioAvailable && !state.isGroup) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onTranscribe) { Text(stringResource(R.string.detail_transcribe)) }
                         OutlinedButton(onClick = onTranscribeOnly) { Text(stringResource(R.string.imp_transcribe_only)) }
@@ -138,7 +142,7 @@ fun SummaryTab(
                 }
                 LogDetails(progressLog)
             }
-        } else if (summary == null && hasTranscript && !transcribing) {
+        } else if (summary == null && (hasTranscript || state.isGroup) && !transcribing) {
             ReadyToSummarize(state, onSelectPreset, onSummarize)
         }
 

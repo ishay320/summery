@@ -1,7 +1,9 @@
 package com.ishay.summery.summarize
 
+import com.ishay.summery.domain.GroupRepository
 import com.ishay.summery.domain.ProviderConfig
 import com.ishay.summery.domain.RecordingRepository
+import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.SecretStore
 import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
@@ -22,6 +24,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class SummarizerImpl @Inject constructor(
     private val recordings: RecordingRepository,
+    private val groups: GroupRepository,
     private val transcripts: TranscriptRepository,
     private val summaries: SummaryRepository,
     private val noteRepository: SummaryNoteRepository,
@@ -186,9 +189,16 @@ class SummarizerImpl @Inject constructor(
         val preset = promptBuilder.resolvePreset(wanted) ?: throw SummarizeException(errors.presetMissing(wanted))
 
         val provider = providers.get(config.type)
+        val isGroup = recording.source == RecordingSource.GROUP
         val labelled = current.diarization.labelsInSummary && PromptBuilder.hasSpeakers(segments)
-        val call = LlmCaller(recordingId, config, apiKey, provider, PromptBuilder.systemPrompt(SYSTEM_PROMPT, labelled))
-        val lines = PromptBuilder.formatTranscript(segments, if (labelled) transcripts.getSpeakerNames(recordingId) else null)
+        val base = if (isGroup) "$SYSTEM_PROMPT ${PromptBuilder.GROUP_HINT}" else SYSTEM_PROMPT
+        val call = LlmCaller(recordingId, config, apiKey, provider, PromptBuilder.systemPrompt(base, labelled))
+        val names = if (labelled) transcripts.getSpeakerNames(recordingId) else null
+        val lines = if (isGroup) {
+            PromptBuilder.formatGroupParts(groups.parts(recordingId), segments, names)
+        } else {
+            PromptBuilder.formatTranscript(segments, names)
+        }
         val notes = noteRepository.list(recordingId).map { it.text }
         val promptContext = PromptContext(
             recording.title, recording.createdAt, recording.durationMs, current.language, recording.sourceName, notes,
