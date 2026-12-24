@@ -7,6 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.TaskAlt
@@ -14,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -141,18 +144,18 @@ private fun NavHostController.navigateToTab(route: String) {
 
 @Composable
 private fun MainBottomBar(route: String?, onSelect: (String) -> Unit) {
-    NavigationBar {
+    // Shorter than the 80dp default and without labels, to leave the height to the lists above. The height includes the system inset.
+    val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    NavigationBar(modifier = Modifier.height(52.dp + inset)) {
         NavigationBarItem(
             selected = route == Routes.LIBRARY,
             onClick = { onSelect(Routes.LIBRARY) },
-            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-            label = { Text(stringResource(R.string.taskshell_nav_library)) },
+            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.taskshell_nav_library)) },
         )
         NavigationBarItem(
             selected = route == Routes.TASKS,
             onClick = { onSelect(Routes.TASKS) },
-            icon = { Icon(Icons.Filled.TaskAlt, contentDescription = null) },
-            label = { Text(stringResource(R.string.taskshell_nav_tasks)) },
+            icon = { Icon(Icons.Filled.TaskAlt, contentDescription = stringResource(R.string.taskshell_nav_tasks)) },
         )
     }
 }

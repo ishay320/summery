@@ -5,6 +5,7 @@ import com.ishay.summery.data.db.AppDatabase
 import com.ishay.summery.data.db.SearchIndexer
 import com.ishay.summery.data.db.SpeakerLinkEntity
 import com.ishay.summery.data.db.SpeakerNameEntity
+import com.ishay.summery.data.db.GroupPartEntity
 import com.ishay.summery.data.db.SpeakerPersonEntity
 import com.ishay.summery.data.db.SpeakerVoiceEntity
 import com.ishay.summery.data.db.toBlob
@@ -18,7 +19,10 @@ import com.ishay.summery.domain.SpeakerPerson
 import com.ishay.summery.domain.SpeakerPersonDetail
 import com.ishay.summery.domain.SpeakerProfile
 import com.ishay.summery.domain.SpeakerRegistry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,6 +67,12 @@ class SpeakerRegistryImpl @Inject constructor(
 
     override fun observePeople(): Flow<List<SpeakerPerson>> =
         speakers.observePeople().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeRecordingVoices(): Flow<Map<Long, List<String>>> =
+        combine(speakers.observeLinks(), speakers.observeVoices(), speakers.observePersonEntities(), speakers.observeGroupParts()) {
+                links, voices, people, parts ->
+            recordingVoices(links, voices, people, parts)
+        }.flowOn(Dispatchers.Default)
 
     override suspend fun details(personIds: List<Long>): List<SpeakerPersonDetail> {
         val ids = personIds.distinct()
@@ -200,4 +210,51 @@ class SpeakerRegistryImpl @Inject constructor(
     private suspend fun reindexAll(links: List<SpeakerLinkEntity>) {
         for (recordingId in links.map { it.recordingId }.distinct()) indexer.reindex(recordingId)
     }
+}
+
+/**
+ * Recording id -> names of the saved people heard in it, a group with the union of its parts'. A stored link keeps its person; an
+ * unlinked speaker is matched against today's galleries, but never to a person a stored link of the same recording already holds
+ * unless the score reaches [SpeakerMatcher.SHARE_THRESHOLD]. Recordings with nobody are absent.
+ */
+private fun recordingVoices(
+    links: List<SpeakerLinkEntity>,
+    voices: List<SpeakerVoiceEntity>,
+    people: List<SpeakerPersonEntity>,
+    parts: List<GroupPartEntity>,
+): Map<Long, List<String>> {
+    val voicesByPerson = voices.groupBy { it.personId }
+    val profiles = people.map { person ->
+        SpeakerProfile(person.id, person.name, voicesByPerson[person.id].orEmpty().map { it.centroid.toFloatArray() })
+    }
+    val nameOf = people.associate { it.id to it.name }
+    val heard = links.groupBy { it.recordingId }.mapValues { (_, rows) -> heardNames(rows, profiles, nameOf) }
+    val result = HashMap<Long, List<String>>()
+    for ((recordingId, names) in heard) if (names.isNotEmpty()) result[recordingId] = names
+    for ((groupId, rows) in parts.groupBy { it.groupId }) {
+        val names = (listOf(groupId) + rows.map { it.recordingId }).flatMap { heard[it].orEmpty() }.distinct()
+        if (names.isNotEmpty()) result[groupId] = names
+    }
+    return result
+}
+
+/** Names of the people of one recording's speakers, strongest speech first. */
+private fun heardNames(rows: List<SpeakerLinkEntity>, profiles: List<SpeakerProfile>, nameOf: Map<Long, String>): List<String> {
+    val ordered = rows.sortedByDescending { it.seconds }
+    val centroids = ordered.map { it.centroid.toFloatArray() }
+    val matched = SpeakerMatcher.matchGallery(profiles, centroids, SpeakerRegistry.MATCH_THRESHOLD)
+    val stored = ordered.mapNotNull { it.personId }.toSet()
+    val names = LinkedHashSet<String>()
+    for ((i, link) in ordered.withIndex()) {
+        val personId = link.personId ?: run {
+            val profile = matched[i].takeIf { it >= 0 }?.let { profiles[it] } ?: return@run null
+            if (profile.personId in stored) {
+                val score = Gallery.score(profile.voices, centroids[i]) ?: 0f
+                if (score < SpeakerMatcher.SHARE_THRESHOLD) return@run null
+            }
+            profile.personId
+        } ?: continue
+        nameOf[personId]?.let { names.add(it) }
+    }
+    return names.toList()
 }

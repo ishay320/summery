@@ -36,7 +36,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -214,7 +214,7 @@ fun TasksScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showQuickAdd = true }) {
+            SmallFloatingActionButton(onClick = { showQuickAdd = true }) {
                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.taskui_quick_add_title))
             }
         },
@@ -230,7 +230,7 @@ fun TasksScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             )
         },
         snackbarHost = { SnackbarHost(snackbarHost) },

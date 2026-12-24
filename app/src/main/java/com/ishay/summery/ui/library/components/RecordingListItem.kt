@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -52,15 +51,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import com.ishay.summery.R
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Tag
 import com.ishay.summery.ui.common.TagChip
+import com.ishay.summery.ui.library.LibraryEntry
 
 class RecordingActions(
     val onOpen: (Recording) -> Unit,
@@ -78,7 +75,7 @@ private fun StageStatus.busy() = this == StageStatus.QUEUED || this == StageStat
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordingListItem(
-    recording: Recording,
+    entry: LibraryEntry,
     actions: RecordingActions,
     selectionMode: Boolean,
     selected: Boolean,
@@ -88,7 +85,10 @@ fun RecordingListItem(
     tags: List<Tag> = emptyList(),
     onTagClick: (Tag) -> Unit = {},
     partCount: Int? = null,
+    /** False under a day header, where only the time is needed. */
+    showDate: Boolean = true,
 ) {
+    val recording = entry.recording
     val requestDelete by rememberUpdatedState { actions.onDelete(recording) }
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { target ->
@@ -126,7 +126,7 @@ fun RecordingListItem(
             }
         },
         content = {
-            RecordingCard(recording, actions, selectionMode, selected, speakersEnabled, speakerProgress, tags, onTagClick, partCount)
+            RecordingCard(entry, actions, selectionMode, selected, speakersEnabled, speakerProgress, tags, onTagClick, partCount, showDate)
         },
     )
 }
@@ -134,7 +134,7 @@ fun RecordingListItem(
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RecordingCard(
-    recording: Recording,
+    entry: LibraryEntry,
     actions: RecordingActions,
     selectionMode: Boolean,
     selected: Boolean,
@@ -143,11 +143,13 @@ private fun RecordingCard(
     tags: List<Tag>,
     onTagClick: (Tag) -> Unit,
     partCount: Int?,
+    showDate: Boolean,
 ) {
     val context = LocalContext.current
+    val recording = entry.recording
     val checkboxDescription = stringResource(
         if (selected) R.string.lib_item_selected else R.string.lib_item_not_selected,
-        recording.title,
+        entry.name ?: stringResource(R.string.lib_recording),
     )
     var menuOpen by remember { mutableStateOf(false) }
     val transcriptBusy = recording.transcriptStatus.busy()
@@ -184,11 +186,11 @@ private fun RecordingCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selectionMode) {
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Checkbox(
                         checked = selected,
                         onCheckedChange = null,
@@ -196,39 +198,29 @@ private fun RecordingCard(
                             contentDescription = checkboxDescription
                         },
                     )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = when (recording.source) {
-                                RecordingSource.MIC -> LibraryIcons.Mic
-                                RecordingSource.IMPORT -> LibraryIcons.FileDownload
-                                RecordingSource.GROUP -> MergeIcon
-                            },
-                            contentDescription = stringResource(
-                                when (recording.source) {
-                                    RecordingSource.MIC -> R.string.lib_source_mic
-                                    RecordingSource.IMPORT -> R.string.lib_source_import
-                                    RecordingSource.GROUP -> R.string.merge_source_group
-                                },
-                            ),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = recording.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val time = if (showDate) {
+                    formatDate(context, entry.startMs)
+                } else {
+                    android.text.format.DateUtils.formatDateTime(context, entry.startMs, android.text.format.DateUtils.FORMAT_SHOW_TIME)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = entry.name ?: stringResource(R.string.lib_recording),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = time + "  ·  " + formatDuration(recording.durationMs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
                 if (!recording.subtitle.isNullOrBlank()) {
                     Text(
                         text = recording.subtitle,
@@ -238,19 +230,18 @@ private fun RecordingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = formatDate(context, recording.createdAt) + "  ·  " + formatDuration(recording.durationMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    TranscriptChip(recording.transcriptStatus, recording.transcriptProgress)
-                    SummaryChip(recording.summaryStatus)
-                    if (recording.speakersStatus != StageStatus.NONE ||
-                        (speakersEnabled && recording.transcriptStatus == StageStatus.DONE)
+                    if (recording.transcriptStatus != StageStatus.DONE) {
+                        TranscriptChip(recording.transcriptStatus, recording.transcriptProgress)
+                    }
+                    if (recording.summaryStatus != StageStatus.DONE) {
+                        SummaryChip(recording.summaryStatus)
+                    }
+                    if (recording.speakersStatus != StageStatus.DONE &&
+                        (recording.speakersStatus != StageStatus.NONE || (speakersEnabled && recording.transcriptStatus == StageStatus.DONE))
                     ) {
                         SpeakersChip(recording.speakersStatus, speakerProgress)
                     }
@@ -263,6 +254,16 @@ private fun RecordingCard(
                                 .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
+                    }
+                }
+                if (entry.voices.isNotEmpty() || entry.namedByVoice || entry.duplicate) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        entry.voices.forEach { VoiceChip(it) }
+                        if (entry.namedByVoice) VoiceChip(stringResource(R.string.order_named_by_voice))
+                        if (entry.duplicate) VoiceChip(stringResource(R.string.order_possible_duplicate))
                     }
                 }
                 if (tags.isNotEmpty()) {
@@ -359,16 +360,14 @@ private fun RecordingCard(
         }
     }
 }
-
-private val MergeIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "Merge",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).addPath(
-        pathData = PathParser().parsePathString("M6,4h2v4.5l4,3.5 4,-3.5V4h2v5.5l-6,5.25V20h-2v-5.25L6,9.5z").toNodes(),
-        fill = SolidColor(Color.Black),
-    ).build()
+@Composable
+private fun VoiceChip(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }

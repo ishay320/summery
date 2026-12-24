@@ -229,6 +229,18 @@ interface SpeakerDao {
 
     @Query("UPDATE speaker_links SET personId = :into WHERE personId = :from")
     suspend fun moveLinks(from: Long, into: Long)
+
+    @Query("SELECT * FROM speaker_links")
+    fun observeLinks(): Flow<List<SpeakerLinkEntity>>
+
+    @Query("SELECT * FROM speaker_voices")
+    fun observeVoices(): Flow<List<SpeakerVoiceEntity>>
+
+    @Query("SELECT * FROM speaker_people")
+    fun observePersonEntities(): Flow<List<SpeakerPersonEntity>>
+
+    @Query("SELECT * FROM group_parts ORDER BY groupId, position")
+    fun observeGroupParts(): Flow<List<GroupPartEntity>>
 }
 
 @Dao

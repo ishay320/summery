@@ -263,6 +263,12 @@ interface SpeakerRegistry {
 
     /** Saved people, by name (case-insensitive). */
     fun observePeople(): Flow<List<SpeakerPerson>>
+    /**
+     * Recording id -> names of the saved people heard in it: the stored link, else a match against today's galleries by the same rule
+     * as [assign] (so voices saved after a recording was processed count too). A group has the union of its parts'. Recordings with no
+     * such person are absent. Nothing is written. Re-emits on changes.
+     */
+    fun observeRecordingVoices(): Flow<Map<Long, List<String>>>
     /** Galleries of all saved people (for live matching). */
     suspend fun namedProfiles(): List<SpeakerProfile>
     /** The saved person with this name (trimmed, case-insensitive) or null (for the 'will merge' notice). */

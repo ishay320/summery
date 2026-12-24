@@ -110,11 +110,11 @@ fun PushToTalkButton(
             VoiceCard(state = shown, onUndo = onUndo, onDismiss = onDismissNow)
         }
         val label = stringResource(R.string.taskui_voice_hold)
-        Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             if (listening) PulseRing()
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(
                         if (listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -141,15 +141,18 @@ fun PushToTalkButton(
                     Icons.Filled.Mic,
                     contentDescription = null,
                     tint = if (listening) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
-        Text(
-            stringResource(if (listening) R.string.taskui_voice_release else R.string.taskui_voice_hold),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Idle shows no caption, to leave the height to the list; the button's content description still says "hold to talk".
+        if (listening) {
+            Text(
+                stringResource(R.string.taskui_voice_release),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -164,7 +167,7 @@ private fun PulseRing() {
     )
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

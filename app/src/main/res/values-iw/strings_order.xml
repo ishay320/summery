@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="order_view_date">לפי תאריך</string>
+    <string name="order_view_person">לפי אדם</string>
+    <string name="order_today">היום</string>
+    <string name="order_yesterday">אתמול</string>
+    <string name="order_no_one">לא זוהה אף אחד</string>
+    <string name="order_voice_alias">קול: %1$s</string>
+    <string name="order_named_by_voice">נקרא לפי קול</string>
+    <string name="order_possible_duplicate">כפילות אפשרית</string>
+    <string name="order_last_date">אחרונה %1$s</string>
+    <plurals name="order_recording_count">
+        <item quantity="one">הקלטה אחת</item>
+        <item quantity="other">%d הקלטות</item>
+    </plurals>
+</resources>

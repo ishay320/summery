@@ -71,7 +71,7 @@ fun RecorderBar(
         Box(
             modifier = Modifier
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val recording = state is RecorderState.Recording
@@ -119,18 +119,11 @@ private fun IdleControls(
                 }
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            FilledIconButton(onClick = onRecord, modifier = Modifier.size(72.dp)) {
-                Icon(
-                    LibraryIcons.Mic,
-                    contentDescription = stringResource(R.string.lib_record),
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-            Text(
-                stringResource(R.string.lib_record),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 4.dp),
+        FilledIconButton(onClick = onRecord, modifier = Modifier.size(48.dp)) {
+            Icon(
+                LibraryIcons.Mic,
+                contentDescription = stringResource(R.string.lib_record),
+                modifier = Modifier.size(24.dp),
             )
         }
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -226,17 +219,17 @@ private fun RecordingControls(
         }
         FilledTonalIconButton(
             onClick = if (state.paused) onResume else onPause,
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Icon(
                 imageVector = if (state.paused) Icons.Filled.PlayArrow else LibraryIcons.Pause,
                 contentDescription = stringResource(if (state.paused) R.string.lib_resume else R.string.lib_pause),
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
         FilledIconButton(
             onClick = onStop,
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.size(48.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
@@ -245,7 +238,7 @@ private fun RecordingControls(
             Icon(
                 LibraryIcons.Stop,
                 contentDescription = stringResource(R.string.lib_stop),
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }

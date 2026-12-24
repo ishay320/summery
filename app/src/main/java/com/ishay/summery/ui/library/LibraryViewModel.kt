@@ -30,10 +30,12 @@ import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.StageStatus
 import com.ishay.summery.domain.Tag
 import com.ishay.summery.domain.TagRepository
+import com.ishay.summery.domain.SpeakerRegistry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -54,6 +56,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -93,6 +96,7 @@ class LibraryViewModel @Inject constructor(
     private val tagRepository: TagRepository,
     private val presetRepository: PromptPresetRepository,
     private val summarizer: Summarizer,
+    private val speakerRegistry: SpeakerRegistry,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -207,6 +211,38 @@ class LibraryViewModel @Inject constructor(
         picked.size >= 2 && picked.none { it.transcriptBusy() || it.summaryBusy() }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
+     * Person and date grouping over the full library (owner and caller aliases stay stable under search and tag filters);
+     * only rows visible in [recordingList] are kept. Null until [recordingList] loads.
+     */
+    val organizedLibrary: StateFlow<OrganizedLibrary?> = combine(
+        _library,
+        speakerRegistry.observeRecordingVoices().catch { emit(emptyMap()) }.onStart { emit(emptyMap()) },
+        recordingList,
+    ) { library, voices, visible ->
+        if (visible == null) {
+            null
+        } else {
+            val shown = visible.mapTo(HashSet()) { it.id }
+            val organized = LibraryOrganizer.organize(library, voices, ZoneId.systemDefault())
+            OrganizedLibrary(
+                entries = organized.entries.filter { it.recording.id in shown },
+                people = organized.people
+                    .map { p -> p.copy(entries = p.entries.filter { it.recording.id in shown }) }
+                    .filter { it.entries.isNotEmpty() },
+                unidentified = organized.unidentified.filter { it.recording.id in shown },
+            )
+        }
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Tag ids of the watched-folder rules; call cards hide these tags. */
+    val watchedTagIds: StateFlow<Set<Long>> = settingsRepository.settings
+        .map { it.watchedFolderTags.values.toSet() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     init {
         viewModelScope.launch {

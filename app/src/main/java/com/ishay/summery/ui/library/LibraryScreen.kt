@@ -39,6 +39,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -48,8 +50,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +88,11 @@ import com.ishay.summery.ui.library.components.LibraryIcons
 import com.ishay.summery.ui.library.components.RecorderBar
 import com.ishay.summery.ui.library.components.RecordingActions
 import com.ishay.summery.ui.library.components.RecordingListItem
+import com.ishay.summery.ui.library.components.DayHeader
+import com.ishay.summery.ui.library.components.LibraryView
+import com.ishay.summery.ui.library.components.PersonHeader
+import com.ishay.summery.ui.library.components.SectionHeader
+import com.ishay.summery.ui.library.components.dayKeyOf
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,6 +124,12 @@ fun LibraryScreen(
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val tagAssignments by viewModel.tagAssignments.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    val organized by viewModel.organizedLibrary.collectAsStateWithLifecycle()
+    val watchedTagIds by viewModel.watchedTagIds.collectAsStateWithLifecycle()
+    var view by rememberSaveable { mutableStateOf(LibraryView.DATE) }
+    val expandedPeople = rememberSaveable(
+        saver = listSaver<SnapshotStateList<String>, String>(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf<String>() }
     val partCounts by viewModel.partCounts.collectAsStateWithLifecycle()
     val mergeReady by viewModel.mergeReady.collectAsStateWithLifecycle()
 
@@ -328,6 +345,34 @@ fun LibraryScreen(
             }
             val list = recordings
             if (list != null) {
+                TabRow(selectedTabIndex = view.ordinal) {
+                    Tab(
+                        selected = view == LibraryView.DATE,
+                        onClick = { view = LibraryView.DATE },
+                        text = { Text(stringResource(R.string.order_view_date)) },
+                    )
+                    Tab(
+                        selected = view == LibraryView.PERSON,
+                        onClick = { view = LibraryView.PERSON },
+                        text = { Text(stringResource(R.string.order_view_person)) },
+                    )
+                }
+                val renderEntry: @Composable (LibraryEntry, Boolean) -> Unit = { entry, showDate ->
+                    val recording = entry.recording
+                    RecordingListItem(
+                        entry = entry,
+                        actions = actions,
+                        selectionMode = selecting,
+                        selected = recording.id in selection,
+                        speakersEnabled = speakersEnabled,
+                        speakerProgress = speakerProgress[recording.id]?.fraction,
+                        tags = tagAssignments[recording.id].orEmpty()
+                            .let { assigned -> if (entry.isCall) assigned.filterNot { it.id in watchedTagIds } else assigned },
+                        onTagClick = { viewModel.toggleTagFilter(it.id) },
+                        partCount = partCounts[recording.id],
+                        showDate = showDate,
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
@@ -365,18 +410,32 @@ fun LibraryScreen(
                             )
                         }
                     } else {
-                        items(list, key = { it.id }) { recording ->
-                            RecordingListItem(
-                                recording = recording,
-                                actions = actions,
-                                selectionMode = selecting,
-                                selected = recording.id in selection,
-                                speakersEnabled = speakersEnabled,
-                                speakerProgress = speakerProgress[recording.id]?.fraction,
-                                tags = tagAssignments[recording.id].orEmpty(),
-                                onTagClick = { viewModel.toggleTagFilter(it.id) },
-                                partCount = partCounts[recording.id],
-                            )
+                        val org = organized
+                        if (org != null && view == LibraryView.DATE) {
+                            org.entries.groupBy { dayKeyOf(it.startMs) }.forEach { (day, dayEntries) ->
+                                item(key = "day_$day") { DayHeader(dayEntries.first().startMs) }
+                                items(dayEntries, key = { "d_${it.recording.id}" }) { entry -> renderEntry(entry, false) }
+                            }
+                        } else if (org != null) {
+                            org.people.forEach { person ->
+                                val isOpen = person.key in expandedPeople
+                                item(key = "person_${person.key}") {
+                                    PersonHeader(
+                                        person = person,
+                                        expanded = isOpen,
+                                        onToggle = {
+                                            if (isOpen) expandedPeople.remove(person.key) else expandedPeople.add(person.key)
+                                        },
+                                    )
+                                }
+                                if (isOpen) {
+                                    items(person.entries, key = { "p_${person.key}_${it.recording.id}" }) { entry -> renderEntry(entry, true) }
+                                }
+                            }
+                            if (org.unidentified.isNotEmpty()) {
+                                item(key = "unidentified") { SectionHeader(stringResource(R.string.order_no_one)) }
+                                items(org.unidentified, key = { "u_${it.recording.id}" }) { entry -> renderEntry(entry, true) }
+                            }
                         }
                     }
                 }

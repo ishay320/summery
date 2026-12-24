@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="order_view_date">By date</string>
+    <string name="order_view_person">By person</string>
+    <string name="order_today">Today</string>
+    <string name="order_yesterday">Yesterday</string>
+    <string name="order_no_one">No one identified</string>
+    <string name="order_voice_alias">voice: %1$s</string>
+    <string name="order_named_by_voice">named by voice</string>
+    <string name="order_possible_duplicate">possible duplicate</string>
+    <string name="order_last_date">last %1$s</string>
+    <plurals name="order_recording_count">
+        <item quantity="one">%d recording</item>
+        <item quantity="other">%d recordings</item>
+    </plurals>
+</resources>
