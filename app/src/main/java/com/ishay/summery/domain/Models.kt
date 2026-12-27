@@ -257,6 +257,9 @@ data class AppSettings(
     val liveTranscribe: Boolean = true,
     /** After a summary is created, ask the LLM for a short subtitle (shown under the title, searchable). */
     val autoSubtitle: Boolean = true,
+    /** Editable part of the day / person summary prompt; blank = [defaultDigestTemplate]. */
+    val digestDayTemplate: String = "",
+    val digestPersonTemplate: String = "",
     val tasks: TaskSettings = TaskSettings(),
 )
 

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.ishay.summery.domain.StageStatus
+import com.ishay.summery.domain.SummaryStamp
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -283,6 +284,9 @@ interface SummaryDao {
 
     @Query("DELETE FROM summaries WHERE recordingId = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT recordingId, createdAt, LENGTH(markdown) AS chars FROM summaries")
+    fun observeStamps(): Flow<List<SummaryStamp>>
 }
 
 @Dao

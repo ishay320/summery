@@ -2,6 +2,7 @@ package com.ishay.summery.ui.app
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,6 +39,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.ishay.summery.R
 import com.ishay.summery.ui.detail.DetailScreen
+import com.ishay.summery.domain.DigestKind
+import com.ishay.summery.ui.digest.DigestScreen
 import com.ishay.summery.ui.library.LibraryScreen
 import com.ishay.summery.ui.settings.SettingsScreen
 import com.ishay.summery.ui.tasks.TasksQuickAction
@@ -48,10 +51,15 @@ object Routes {
     const val LIBRARY = "library"
     const val TASKS = "tasks"
     const val DETAIL = "detail/{id}"
+    const val DIGEST = "digest/{kind}/{key}"
     const val SETTINGS = "settings"
     const val ARG_ID = "id"
+    const val ARG_KIND = "kind"
+    const val ARG_KEY = "key"
 
     fun detail(id: Long): String = "detail/$id"
+
+    fun digest(kind: DigestKind, key: String): String = "digest/${kind.name}/${Uri.encode(key)}"
 }
 
 private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
@@ -102,6 +110,7 @@ fun AppNavHost(
                 LibraryScreen(
                     onOpenRecording = { navController.navigate(Routes.detail(it)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenDigest = { kind, key -> navController.navigate(Routes.digest(kind, key)) },
                 )
             }
             composable(Routes.TASKS) {
@@ -125,6 +134,22 @@ fun AppNavHost(
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(onBack = { navController.navigateUp() })
+            }
+            composable(
+                route = Routes.DIGEST,
+                arguments = listOf(
+                    navArgument(Routes.ARG_KIND) { type = NavType.StringType },
+                    navArgument(Routes.ARG_KEY) { type = NavType.StringType },
+                ),
+            ) { entry ->
+                val kind = DigestKind.valueOf(entry.arguments?.getString(Routes.ARG_KIND) ?: return@composable)
+                val key = entry.arguments?.getString(Routes.ARG_KEY) ?: return@composable
+                DigestScreen(
+                    kind = kind,
+                    key = key,
+                    onBack = { navController.navigateUp() },
+                    onOpenRecording = { navController.navigate(Routes.detail(it)) },
+                )
             }
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,12 +26,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ishay.summery.R
 import com.ishay.summery.ui.library.PersonGroup
+import com.ishay.summery.domain.Digest
+import com.ishay.summery.domain.DigestKind
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 enum class LibraryView { DATE, PERSON }
+
+enum class DigestButtonState { SUMMARIZE, VIEW, RUNNING }
+
+fun digestButtonStateOf(digest: Digest?): DigestButtonState = when {
+    digest?.running == true -> DigestButtonState.RUNNING
+    digest?.result != null || digest?.pending != null -> DigestButtonState.VIEW
+    else -> DigestButtonState.SUMMARIZE
+}
+
+@Composable
+fun DigestButton(state: DigestButtonState, onClick: () -> Unit) {
+    // Outlined in every state: a tonal fill is the person card's own color, so the button would disappear on it.
+    OutlinedButton(onClick = onClick) {
+        Text(
+            stringResource(
+                when (state) {
+                    DigestButtonState.SUMMARIZE -> R.string.digest_button_summarize
+                    DigestButtonState.VIEW -> R.string.digest_button_view
+                    DigestButtonState.RUNNING -> R.string.digest_button_running
+                },
+            ),
+        )
+    }
+}
 
 /** Calendar day in the device zone as year * 1000 + day-of-year; equal for recordings started the same day. */
 fun dayKeyOf(epochMs: Long): Long {
@@ -49,7 +76,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun DayHeader(startMs: Long, modifier: Modifier = Modifier) {
+fun DayHeader(startMs: Long, modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
     val now = Calendar.getInstance()
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
     val key = dayKeyOf(startMs)
@@ -61,7 +88,10 @@ fun DayHeader(startMs: Long, modifier: Modifier = Modifier) {
             SimpleDateFormat(if (sameYear) "EEE dd/MM" else "EEE dd/MM/yyyy", Locale.getDefault()).format(Date(startMs))
         }
     }
-    SectionHeader(label, modifier)
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionHeader(label, Modifier.weight(1f))
+        trailing()
+    }
 }
 
 @Composable
@@ -70,6 +100,7 @@ fun PersonHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    action: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val newest = person.entries.first()
@@ -119,6 +150,7 @@ fun PersonHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            action()
         }
     }
 }

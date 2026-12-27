@@ -33,6 +33,8 @@ class ErrorMessages @Inject constructor(
 
     fun noTags(): String = context.getString(R.string.sum_err_no_tags)
 
+    fun noDigestSources(): String = context.getString(R.string.sum_err_no_digest_sources)
+
     fun describe(t: Throwable): String {
         val detail = t.message.orEmpty()
         return when (t) {

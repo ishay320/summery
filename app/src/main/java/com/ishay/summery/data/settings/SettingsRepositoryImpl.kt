@@ -51,6 +51,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val zipformerModelId = stringPreferencesKey("zipformerModelId")
         val liveTranscribe = booleanPreferencesKey("liveTranscribe")
         val autoSubtitle = booleanPreferencesKey("autoSubtitle")
+        val digestDayTemplate = stringPreferencesKey("digestDayTemplate")
+        val digestPersonTemplate = stringPreferencesKey("digestPersonTemplate")
         val language = stringPreferencesKey("language")
         val glossary = stringPreferencesKey("glossary")
         val watchedFolderUri = stringPreferencesKey("watchedFolderUri")
@@ -91,6 +93,8 @@ class SettingsRepositoryImpl @Inject constructor(
                 zipformerModelId = this[Keys.zipformerModelId],
                 liveTranscribe = this[Keys.liveTranscribe] ?: d.liveTranscribe,
                 autoSubtitle = this[Keys.autoSubtitle] ?: d.autoSubtitle,
+                digestDayTemplate = this[Keys.digestDayTemplate] ?: d.digestDayTemplate,
+                digestPersonTemplate = this[Keys.digestPersonTemplate] ?: d.digestPersonTemplate,
                 language = this[Keys.language] ?: d.language,
                 glossary = this[Keys.glossary] ?: d.glossary,
                 watchedFolderUris = this[Keys.watchedFolderUris]?.takeIf { it.isNotEmpty() }?.toList()
@@ -131,6 +135,8 @@ class SettingsRepositoryImpl @Inject constructor(
             setOrRemove(Keys.zipformerModelId, s.zipformerModelId)
             this[Keys.liveTranscribe] = s.liveTranscribe
             this[Keys.autoSubtitle] = s.autoSubtitle
+            this[Keys.digestDayTemplate] = s.digestDayTemplate
+            this[Keys.digestPersonTemplate] = s.digestPersonTemplate
             this[Keys.language] = s.language
             this[Keys.glossary] = s.glossary
             this[Keys.watchedFolderUris] = s.watchedFolderUris.toSet()

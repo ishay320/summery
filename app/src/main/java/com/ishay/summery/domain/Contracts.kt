@@ -133,10 +133,15 @@ interface SpeakerProgress {
     fun observeAll(): Flow<Map<Long, SpeakerProgressState>>
 }
 
+/** [createdAt] and Markdown length of one stored summary. */
+data class SummaryStamp(val recordingId: Long, val createdAt: Long, val chars: Int)
+
 /** Impl: data slice. */
 interface SummaryRepository {
     fun observe(recordingId: Long): Flow<Summary?>
     suspend fun get(recordingId: Long): Summary?
+    /** Stamp of every stored summary, without loading the texts. */
+    fun observeStamps(): Flow<List<SummaryStamp>>
     /** Upserts the current summary and records a [SummaryVersion] with the same data. [notesCount] = notes it was generated with. */
     suspend fun save(summary: Summary, notesCount: Int = 0)
     /** Versions of the summary, newest first. Kept when the summary is cleared. */

@@ -17,4 +17,5 @@
     <string name="sum_err_unknown">הסיכום נכשל: %1$s</string>
     <string name="sum_err_empty_subtitle">הספק לא החזיר כותרת משנה שמישה.</string>
     <string name="sum_err_no_tags">הספק לא החזיר תגיות.</string>
+    <string name="sum_err_no_digest_sources">אין סיכומים לשלב.</string>
 </resources>

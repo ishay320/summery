@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="digest_button_summarize">סכם</string>
+    <string name="digest_button_view">הצג סיכום</string>
+    <string name="digest_button_running">מסכם…</string>
+
+    <string name="digest_sheet_title">סיכום של %1$s</string>
+    <string name="digest_sheet_lead">נבנה מהסיכומים השמורים של ההקלטות האלה; התמלולים והשמע לא נשלחים. כל נקודה מקשרת להקלטה שממנה היא מגיעה.</string>
+    <string name="digest_sheet_none">אין הקלטות בטווח הזה.</string>
+    <plurals name="digest_included">
+        <item quantity="one">נכלל · %d</item>
+        <item quantity="other">נכללו · %d</item>
+    </plurals>
+    <plurals name="digest_not_included">
+        <item quantity="one">לא נכלל · %d ללא סיכום</item>
+        <item quantity="other">לא נכללו · %d ללא סיכום</item>
+    </plurals>
+    <string name="digest_summarize_first">סכם קודם</string>
+    <string name="digest_not_transcribed">עדיין לא תומלל</string>
+    <string name="digest_estimate">בערך %1$s טוקנים ל-LLM · %2$s</string>
+    <plurals name="digest_llm_calls">
+        <item quantity="one">קריאה אחת</item>
+        <item quantity="other">%d קריאות</item>
+    </plurals>
+    <string name="digest_cancel">ביטול</string>
+    <string name="digest_generate">צור</string>
+    <string name="digest_range_week">שבוע אחרון</string>
+    <string name="digest_range_month">חודש אחרון</string>
+    <string name="digest_range_all">הכול</string>
+
+    <string name="digest_back">חזרה</string>
+    <string name="digest_share">שיתוף</string>
+    <string name="digest_regenerate">צור מחדש</string>
+    <string name="digest_delete">מחיקה</string>
+    <string name="digest_delete_title">למחוק את הסיכום הזה?</string>
+    <string name="digest_delete_text">הסקירה השמורה תימחק. סיכומי ההקלטות יישמרו.</string>
+    <string name="digest_delete_confirm">מחיקה</string>
+    <string name="digest_subtitle_saved">%1$s · נשמר %2$s</string>
+    <plurals name="digest_recordings">
+        <item quantity="one">הקלטה אחת</item>
+        <item quantity="other">%d הקלטות</item>
+    </plurals>
+    <string name="digest_section_recordings">הקלטות</string>
+    <string name="digest_source_label">%1$s %2$s</string>
+    <string name="digest_share_sources">מקורות</string>
+    <string name="digest_share_chooser">שיתוף סיכום</string>
+
+    <string name="digest_running_title">מסכם…</string>
+    <string name="digest_running_progress">שלב %1$d מתוך %2$d</string>
+    <string name="digest_running_hint">אפשר לצאת מהמסך. התוצאה נשמרת כשהיא מסתיימת.</string>
+    <string name="digest_running_cancel">ביטול</string>
+
+    <string name="digest_error_title">לא הצלחנו ליצור את הסיכום</string>
+    <string name="digest_dismiss">סגור</string>
+    <string name="digest_retry">נסה שוב</string>
+
+    <string name="digest_empty_title">אין עדיין סיכום</string>
+    <string name="digest_empty_text">איחוד סיכומי ההקלטות לסקירה אחת עם מקורות.</string>
+
+    <string name="digest_outdated">לא עדכני: %1$s</string>
+    <plurals name="digest_changes_added">
+        <item quantity="one">הקלטה חדשה אחת</item>
+        <item quantity="other">%d הקלטות חדשות</item>
+    </plurals>
+    <plurals name="digest_changes_changed">
+        <item quantity="one">שונה אחד</item>
+        <item quantity="other">%d שונו</item>
+    </plurals>
+    <plurals name="digest_changes_removed">
+        <item quantity="one">הוסר אחד</item>
+        <item quantity="other">%d הוסרו</item>
+    </plurals>
+    <string name="digest_update">עדכן</string>
+
+    <string name="digest_add_tasks">הוסף למשימות</string>
+    <plurals name="digest_tasks_added">
+        <item quantity="one">משימה אחת נוספה</item>
+        <item quantity="other">%d משימות נוספו</item>
+    </plurals>
+    <string name="digest_setting_templates">סיכומי יום ואדם</string>
+    <string name="digest_template_day">סיכום יום</string>
+    <string name="digest_template_person">סיכום אדם</string>
+    <string name="digest_template_help">שפה, כותרות וסגנון. האפליקציה מוסיפה בעצמה את ציטוטי המקורות ואת תיבות המשימות. חל מהיצירה או העדכון הבאים.</string>
+    <string name="digest_template_discard">לבטל את השינויים?</string>
+    <string name="digest_template_discard_confirm">בטל שינויים</string>
+</resources>

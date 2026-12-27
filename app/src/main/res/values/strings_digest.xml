@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="digest_button_summarize">Summarize</string>
+    <string name="digest_button_view">View summary</string>
+    <string name="digest_button_running">Summarizing…</string>
+
+    <string name="digest_sheet_title">Summarize %1$s</string>
+    <string name="digest_sheet_lead">Built from the saved summaries of these recordings; transcripts and audio are not sent. Each point links back to its recording.</string>
+    <string name="digest_sheet_none">No recordings in this range.</string>
+    <plurals name="digest_included">
+        <item quantity="one">Included · %d</item>
+        <item quantity="other">Included · %d</item>
+    </plurals>
+    <plurals name="digest_not_included">
+        <item quantity="one">Not included · %d without a summary</item>
+        <item quantity="other">Not included · %d without a summary</item>
+    </plurals>
+    <string name="digest_summarize_first">Summarize first</string>
+    <string name="digest_not_transcribed">Not transcribed yet</string>
+    <string name="digest_estimate">About %1$s tokens to your LLM · %2$s</string>
+    <plurals name="digest_llm_calls">
+        <item quantity="one">%d call</item>
+        <item quantity="other">%d calls</item>
+    </plurals>
+    <string name="digest_cancel">Cancel</string>
+    <string name="digest_generate">Generate</string>
+    <string name="digest_range_week">Last week</string>
+    <string name="digest_range_month">Last month</string>
+    <string name="digest_range_all">All</string>
+
+    <string name="digest_back">Back</string>
+    <string name="digest_share">Share</string>
+    <string name="digest_regenerate">Regenerate</string>
+    <string name="digest_delete">Delete</string>
+    <string name="digest_delete_title">Delete this summary?</string>
+    <string name="digest_delete_text">The saved overview is removed. The recording summaries are kept.</string>
+    <string name="digest_delete_confirm">Delete</string>
+    <string name="digest_subtitle_saved">%1$s · saved %2$s</string>
+    <plurals name="digest_recordings">
+        <item quantity="one">%d recording</item>
+        <item quantity="other">%d recordings</item>
+    </plurals>
+    <string name="digest_section_recordings">Recordings</string>
+    <string name="digest_source_label">%1$s %2$s</string>
+    <string name="digest_share_sources">Sources</string>
+    <string name="digest_share_chooser">Share summary</string>
+
+    <string name="digest_running_title">Summarizing…</string>
+    <string name="digest_running_progress">Step %1$d of %2$d</string>
+    <string name="digest_running_hint">You can leave this screen. The result is saved when it finishes.</string>
+    <string name="digest_running_cancel">Cancel</string>
+
+    <string name="digest_error_title">Couldn\'t create the summary</string>
+    <string name="digest_dismiss">Dismiss</string>
+    <string name="digest_retry">Retry</string>
+
+    <string name="digest_empty_title">No summary yet</string>
+    <string name="digest_empty_text">Combine the recording summaries into one overview with sources.</string>
+
+    <string name="digest_outdated">Out of date: %1$s</string>
+    <plurals name="digest_changes_added">
+        <item quantity="one">%d new recording</item>
+        <item quantity="other">%d new recordings</item>
+    </plurals>
+    <plurals name="digest_changes_changed">
+        <item quantity="one">%d changed</item>
+        <item quantity="other">%d changed</item>
+    </plurals>
+    <plurals name="digest_changes_removed">
+        <item quantity="one">%d removed</item>
+        <item quantity="other">%d removed</item>
+    </plurals>
+    <string name="digest_update">Update</string>
+
+    <string name="digest_add_tasks">Add to tasks</string>
+    <plurals name="digest_tasks_added">
+        <item quantity="one">%d task added</item>
+        <item quantity="other">%d tasks added</item>
+    </plurals>
+    <string name="digest_setting_templates">Day &amp; person summaries</string>
+    <string name="digest_template_day">Day summary</string>
+    <string name="digest_template_person">Person summary</string>
+    <string name="digest_template_help">Language, sections and style. The app adds the source citations and task checkboxes itself. Applies to the next Generate or Update.</string>
+    <string name="digest_template_discard">Discard your changes?</string>
+    <string name="digest_template_discard_confirm">Discard</string>
+</resources>

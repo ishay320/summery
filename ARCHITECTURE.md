@@ -185,3 +185,11 @@ Tapping Update downloads the release `.apk` and opens the Android installer (use
 - A group is a `recordings` row with source `GROUP` and empty `audioPath`; `group_parts` (groupId, recordingId, position; a recording is in at most one group) links the parts. Contract: `GroupRepository`, `RecordingRepository.observeLibrary`, `Pipeline.mergeSummarize`.
 - The group's transcript and speaker names are a stored copy built by `GroupTranscript.combine` (speakers unified by name, else stored voice), rebuilt by `refresh` when the group is opened. It is read-only in the UI; edit the part.
 - "Separate" deletes only the group row. Deleting a part removes it from its group; a group with fewer than 2 parts is dissolved.
+
+## Day and person summaries ("digests", DB v19)
+- Contract: `domain/Digest.kt`.
+- The language/sections part of the prompt is user-editable (Settings → Prompt presets; `AppSettings.digestDayTemplate` / `digestPersonTemplate`, blank = `defaultDigestTemplate`, Hebrew). Citation and task-line rules are always appended by `DigestPrompt`. These are not `PromptPreset`s, so they stay out of the preset pickers.
+- One row per day or person in `digests` (PK `kind`, `groupKey`): the last finished result and the pending request are stored separately as JSON, so a running or failed update keeps the old result. A person's key is the library's person group key, so it changes when the caller/voice alias changes.
+- Input is the saved per-recording summaries, never transcripts. `summarize/DigestWorker` -> `DigestGenerator` -> `LlmCompletion`; one call, map-reduce with `TranscriptChunker` when too long. The reply cites recordings as `[n]` = `DigestRequest.cited[n - 1]` and writes tasks as `- [ ]` lines.
+- "Out of date" is computed on screen (`digestChanges`) from the recordings stored with the result versus the group's current summaries; nothing regenerates by itself.
+- UI: `ui/digest` (confirm sheet, screen); entry buttons on the library's day and person headers. Group membership comes from `LibraryOrganizer` over the unfiltered library.

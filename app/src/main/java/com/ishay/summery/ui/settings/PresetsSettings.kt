@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ishay.summery.R
 import com.ishay.summery.domain.AppSettings
+import com.ishay.summery.domain.DigestKind
+import com.ishay.summery.domain.defaultDigestTemplate
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
 import com.ishay.summery.domain.SettingsRepository
@@ -79,6 +81,27 @@ class PresetsViewModel @Inject constructor(
     val defaultId: StateFlow<String?> =
         settingsRepository.settings.map { it.defaultPresetId }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    suspend fun digestTemplate(kind: DigestKind): String = settingsRepository.current().let {
+        when (kind) {
+            DigestKind.DAY -> it.digestDayTemplate
+            DigestKind.PERSON -> it.digestPersonTemplate
+        }
+    }.ifBlank { defaultDigestTemplate(kind) }
+
+    /** The default text is stored as blank, so it keeps following the shipped one. */
+    fun saveDigestTemplate(kind: DigestKind, text: String, onDone: () -> Unit) {
+        val stored = if (text == defaultDigestTemplate(kind)) "" else text
+        viewModelScope.launch {
+            settingsRepository.update {
+                when (kind) {
+                    DigestKind.DAY -> it.copy(digestDayTemplate = stored)
+                    DigestKind.PERSON -> it.copy(digestPersonTemplate = stored)
+                }
+            }
+            onDone()
+        }
+    }
 
     fun setDefault(id: String) {
         settingsWriteScope.launch { settingsRepository.update { it.copy(defaultPresetId = id) } }
@@ -108,7 +131,7 @@ class PresetsViewModel @Inject constructor(
 }
 
 @Composable
-fun PresetsSettingsScreen(onBack: () -> Unit, onEdit: (String?) -> Unit) {
+fun PresetsSettingsScreen(onBack: () -> Unit, onEdit: (String?) -> Unit, onEditDigest: (DigestKind) -> Unit) {
     val vm: PresetsViewModel = hiltViewModel()
     val presets by vm.presets.collectAsStateWithLifecycle()
     val defaultId by vm.defaultId.collectAsStateWithLifecycle()
@@ -168,6 +191,14 @@ fun PresetsSettingsScreen(onBack: () -> Unit, onEdit: (String?) -> Unit) {
                     onClick = { onEdit(null) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 ) { Text(stringResource(R.string.set_presets_new)) }
+            }
+            item { SectionHeader(stringResource(R.string.digest_setting_templates)) }
+            items(DigestKind.entries, key = { "digest_" + it.name }) { kind ->
+                ListItem(
+                    headlineContent = { Text(stringResource(digestTemplateTitle(kind))) },
+                    modifier = Modifier.clickable { onEditDigest(kind) },
+                )
+                HorizontalDivider()
             }
         }
     }

@@ -24,6 +24,8 @@ import com.ishay.summery.data.db.MIGRATION_14_15
 import com.ishay.summery.data.db.MIGRATION_15_16
 import com.ishay.summery.data.db.MIGRATION_16_17
 import com.ishay.summery.data.db.MIGRATION_17_18
+import com.ishay.summery.data.db.MIGRATION_18_19
+import com.ishay.summery.data.db.DigestDao
 import com.ishay.summery.data.db.RecordingDao
 import com.ishay.summery.data.db.SummaryDao
 import com.ishay.summery.data.db.SummaryNoteDao
@@ -34,6 +36,7 @@ import com.ishay.summery.data.db.TaskDao
 import com.ishay.summery.data.db.TagDao
 import com.ishay.summery.data.feedback.FirestoreFeedbackRepository
 import com.ishay.summery.data.presets.PromptPresetRepositoryImpl
+import com.ishay.summery.data.repo.DigestRepositoryImpl
 import com.ishay.summery.data.repo.RecordingRepositoryImpl
 import com.ishay.summery.data.repo.GroupRepositoryImpl
 import com.ishay.summery.data.repo.SpeakerRegistryImpl
@@ -46,6 +49,7 @@ import com.ishay.summery.data.repo.TaskRepositoryImpl
 import com.ishay.summery.data.repo.TaskSyncStoreImpl
 import com.ishay.summery.data.settings.SettingsRepositoryImpl
 import com.ishay.summery.data.update.GitHubUpdateChecker
+import com.ishay.summery.domain.DigestRepository
 import com.ishay.summery.domain.FeedbackRepository
 import com.ishay.summery.domain.GroupRepository
 import com.ishay.summery.domain.PromptPresetRepository
@@ -94,12 +98,13 @@ abstract class DataModule {
     @Binds abstract fun taskSync(impl: TaskSyncStoreImpl): TaskSyncStore
     @Binds abstract fun feedback(impl: FirestoreFeedbackRepository): FeedbackRepository
     @Binds abstract fun updateChecker(impl: GitHubUpdateChecker): UpdateChecker
+    @Binds abstract fun digests(impl: DigestRepositoryImpl): DigestRepository
 
     companion object {
         @Provides @Singleton
         fun database(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "summery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
                 .build()
 
         @Provides fun recordingDao(db: AppDatabase): RecordingDao = db.recordingDao()
@@ -110,6 +115,7 @@ abstract class DataModule {
         @Provides fun usageDao(db: AppDatabase): UsageDao = db.usageDao()
         @Provides fun taskDao(db: AppDatabase): TaskDao = db.taskDao()
         @Provides fun tagDao(db: AppDatabase): TagDao = db.tagDao()
+        @Provides fun digestDao(db: AppDatabase): DigestDao = db.digestDao()
 
         @Provides @Singleton @SettingsStore
         fun settingsStore(@ApplicationContext context: Context): DataStore<Preferences> =

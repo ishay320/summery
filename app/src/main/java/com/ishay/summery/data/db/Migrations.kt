@@ -289,3 +289,15 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
         )
     }
 }
+
+/** v18 -> v19: day and person digests (combined LLM summaries of several recordings), one row per kind and key. */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `digests` (" +
+                "`kind` TEXT NOT NULL, `groupKey` TEXT NOT NULL, `resultJson` TEXT, `pendingJson` TEXT, `error` TEXT, " +
+                "`callsDone` INTEGER NOT NULL, `callsTotal` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`kind`, `groupKey`))",
+        )
+    }
+}

@@ -26,6 +26,7 @@ import com.ishay.summery.domain.AppSettings
 import com.ishay.summery.domain.ModelManager
 import com.ishay.summery.domain.PromptPreset
 import com.ishay.summery.domain.PromptPresetRepository
+import com.ishay.summery.domain.DigestKind
 import com.ishay.summery.domain.SettingsRepository
 import com.ishay.summery.domain.TranscriptionEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +44,7 @@ private const val ROUTE_PROVIDER = "provider"
 private const val ROUTE_PRESETS = "presets"
 private const val ROUTE_PRESET_PREFIX = "preset:"
 private const val ROUTE_PRESET_NEW = "preset:new"
+private const val ROUTE_DIGEST_PREFIX = "preset:digest:"
 private const val ROUTE_AUTOMATION = "automation"
 private const val ROUTE_USAGE = "usage"
 private const val ROUTE_TASKS = "tasks"
@@ -84,6 +86,11 @@ fun SettingsScreen(onBack: () -> Unit) {
         route == ROUTE_PRESETS -> PresetsSettingsScreen(
             onBack = toMain,
             onEdit = { id -> route = if (id == null) ROUTE_PRESET_NEW else ROUTE_PRESET_PREFIX + id },
+            onEditDigest = { kind -> route = ROUTE_DIGEST_PREFIX + kind.name },
+        )
+        route.startsWith(ROUTE_DIGEST_PREFIX) -> DigestTemplateScreen(
+            kind = DigestKind.valueOf(route.removePrefix(ROUTE_DIGEST_PREFIX)),
+            onClose = { route = ROUTE_PRESETS },
         )
         route.startsWith(ROUTE_PRESET_PREFIX) -> PresetEditorScreen(
             presetId = route.removePrefix(ROUTE_PRESET_PREFIX).takeIf { route != ROUTE_PRESET_NEW },

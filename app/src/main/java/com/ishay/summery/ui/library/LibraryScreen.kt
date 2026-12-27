@@ -93,6 +93,12 @@ import com.ishay.summery.ui.library.components.LibraryView
 import com.ishay.summery.ui.library.components.PersonHeader
 import com.ishay.summery.ui.library.components.SectionHeader
 import com.ishay.summery.ui.library.components.dayKeyOf
+import com.ishay.summery.domain.DigestKind
+import com.ishay.summery.domain.digestDayKey
+import com.ishay.summery.ui.digest.DigestConfirmSheet
+import com.ishay.summery.ui.library.components.DigestButton
+import com.ishay.summery.ui.library.components.DigestButtonState
+import com.ishay.summery.ui.library.components.digestButtonStateOf
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +106,7 @@ import kotlinx.coroutines.launch
 fun LibraryScreen(
     onOpenRecording: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDigest: (DigestKind, String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -132,6 +139,7 @@ fun LibraryScreen(
     ) { mutableStateListOf<String>() }
     val partCounts by viewModel.partCounts.collectAsStateWithLifecycle()
     val mergeReady by viewModel.mergeReady.collectAsStateWithLifecycle()
+    val digests by viewModel.digests.collectAsStateWithLifecycle()
 
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val selecting = selection.isNotEmpty()
@@ -143,6 +151,19 @@ fun LibraryScreen(
     var showFeedback by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var merging by remember { mutableStateOf<List<Recording>?>(null) }
+    var summarizing by remember { mutableStateOf<Pair<DigestKind, String>?>(null) }
+    val onDigestClick: (DigestKind, String) -> Unit = { kind, key ->
+        if (digestButtonStateOf(digests[kind to key]) == DigestButtonState.SUMMARIZE) {
+            summarizing = kind to key
+        } else {
+            onOpenDigest(kind, key)
+        }
+    }
+    val digestSlot: (DigestKind, String) -> @Composable () -> Unit = { kind, key ->
+        val state = digestButtonStateOf(digests[kind to key])
+        val slot: @Composable () -> Unit = { DigestButton(state = state, onClick = { onDigestClick(kind, key) }) }
+        slot
+    }
 
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
 
@@ -413,7 +434,12 @@ fun LibraryScreen(
                         val org = organized
                         if (org != null && view == LibraryView.DATE) {
                             org.entries.groupBy { dayKeyOf(it.startMs) }.forEach { (day, dayEntries) ->
-                                item(key = "day_$day") { DayHeader(dayEntries.first().startMs) }
+                                item(key = "day_$day") {
+                                    DayHeader(
+                                        dayEntries.first().startMs,
+                                        trailing = digestSlot(DigestKind.DAY, digestDayKey(dayEntries.first().startMs)),
+                                    )
+                                }
                                 items(dayEntries, key = { "d_${it.recording.id}" }) { entry -> renderEntry(entry, false) }
                             }
                         } else if (org != null) {
@@ -426,6 +452,7 @@ fun LibraryScreen(
                                         onToggle = {
                                             if (isOpen) expandedPeople.remove(person.key) else expandedPeople.add(person.key)
                                         },
+                                        action = digestSlot(DigestKind.PERSON, person.key),
                                     )
                                 }
                                 if (isOpen) {
@@ -445,6 +472,18 @@ fun LibraryScreen(
 
     if (showFeedback) {
         FeedbackDialog(onDismiss = { showFeedback = false })
+    }
+
+    summarizing?.let { (kind, key) ->
+        DigestConfirmSheet(
+            kind = kind,
+            key = key,
+            onDismiss = { summarizing = null },
+            onStarted = {
+                summarizing = null
+                onOpenDigest(kind, key)
+            },
+        )
     }
 
     if (showUpdateDialog) {

@@ -23,7 +23,13 @@ data class LibraryEntry(
 /** A person in the 'By person' view. [voiceAlias] = the saved voice name when it differs from the caller [name]. */
 data class PersonGroup(val key: String, val name: String, val voiceAlias: String?, val entries: List<LibraryEntry>)
 
-data class OrganizedLibrary(val entries: List<LibraryEntry>, val people: List<PersonGroup>, val unidentified: List<LibraryEntry>)
+/** [owner] = the saved voice detected as the phone's owner, null when unknown. */
+data class OrganizedLibrary(
+    val entries: List<LibraryEntry>,
+    val people: List<PersonGroup>,
+    val unidentified: List<LibraryEntry>,
+    val owner: String? = null,
+)
 
 /**
  * Library views derived from file names and saved voices. Mirrors the rules of lab/demo_order/build_data.py; display only, nothing
@@ -108,7 +114,7 @@ object LibraryOrganizer {
                 entries = list,
             )
         }.sortedByDescending { it.entries.first().startMs }
-        return OrganizedLibrary(entries, groups, unidentified)
+        return OrganizedLibrary(entries, groups, unidentified, owner)
     }
 
     /**

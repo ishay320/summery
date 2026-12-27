@@ -18,6 +18,9 @@ import com.ishay.summery.domain.RecorderController
 import com.ishay.summery.domain.RecorderState
 import com.ishay.summery.domain.Recording
 import com.ishay.summery.domain.GroupRepository
+import com.ishay.summery.domain.Digest
+import com.ishay.summery.domain.DigestKind
+import com.ishay.summery.domain.DigestRepository
 import com.ishay.summery.domain.RecordingSource
 import com.ishay.summery.domain.SpeakerProgressState
 import com.ishay.summery.domain.SpeakerProgress
@@ -97,6 +100,7 @@ class LibraryViewModel @Inject constructor(
     private val presetRepository: PromptPresetRepository,
     private val summarizer: Summarizer,
     private val speakerRegistry: SpeakerRegistry,
+    private val digestRepository: DigestRepository,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -193,6 +197,11 @@ class LibraryViewModel @Inject constructor(
             .flowOn(Dispatchers.IO)
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val digests: StateFlow<Map<Pair<DigestKind, String>, Digest>> = digestRepository.observeAll()
+        .map { list -> list.associateBy { it.kind to it.key } }
+        .catch { emit(emptyMap()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _events = Channel<LibraryEvent>(Channel.UNLIMITED)
     val events: Flow<LibraryEvent> = _events.receiveAsFlow()

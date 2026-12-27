@@ -14,6 +14,8 @@ import com.ishay.summery.domain.Summarizer
 import com.ishay.summery.summarize.ProviderModelListerImpl
 import com.ishay.summery.summarize.SecretStoreImpl
 import com.ishay.summery.summarize.SummarizerImpl
+import com.ishay.summery.domain.DigestScheduler
+import com.ishay.summery.summarize.DigestSchedulerImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -54,6 +56,10 @@ abstract class SummarizeModule {
     @Binds
     @Singleton
     abstract fun bindPricingFetcher(impl: GeminiPricingFetcher): PricingFetcher
+
+    @Binds
+    @Singleton
+    abstract fun bindDigestScheduler(impl: DigestSchedulerImpl): DigestScheduler
 
     companion object {
         /** Retries are handled by LlmHttp (429/5xx only), so OkHttp's own connection retry stays at its default. */
